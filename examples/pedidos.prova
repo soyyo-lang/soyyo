@@ -1,0 +1,71 @@
+suite "Pedidos" { tags: ["api"] }
+
+use "lib/pedidos.prova" as pedidos
+
+let base = pedidos.base
+
+before {
+  # Sobe a API de exemplo; ela é encerrada no fim da suite.
+  exec "sobe a API" { cmd: ["go", "run", "./api"], background: true }
+  http "espera a API" { get: "${base}/saude", eventually: 60s }
+  let sessao = pedidos.login { user: "ana" }
+}
+
+scenario "cria um pedido" {
+  tags: ["smoke"]
+
+  let novo = http "cria" {
+    post: "${base}/pedidos"
+    auth: { bearer: sessao.token }
+    body: { item: "livro", qtd: 2 }
+
+    expect {
+      status: 201
+      time: <500ms
+      headers: { "content-type": =~"json" }
+      body: pedidos.Pedido + { item: "livro", cupom?: string, senha: absent }
+    }
+  }
+
+  check novo.body.total == novo.body.qtd * 10, "total errado"
+}
+
+scenario "o pagamento é confirmado" {
+  let pedido = pedidos.pedido_temporario { token: sessao.token, qtd: 3 }
+
+  http "espera ficar pago" {
+    get: "${base}/pedidos/${pedido.id}"
+    auth: { bearer: sessao.token }
+    eventually: 3s
+    every: 100ms
+    expect { body.situacao: "pago" }
+  }
+}
+
+scenario "recusa ${c.nome}" for c in [
+  { nome: "quantidade zero", body: { item: "livro", qtd: 0 } },
+  { nome: "quantidade negativa", body: { item: "livro", qtd: -1 } },
+  { nome: "pedido sem item", body: { qtd: 1 } },
+] {
+  http {
+    post: "${base}/pedidos"
+    auth: { bearer: sessao.token }
+    body: c.body
+    expect { status: 422, body.erro: contains("obrigatórios") }
+  }
+}
+
+scenario "exige autenticação" {
+  parallel {
+    http { get: "${base}/pedidos/1", expect { status: 401 } }
+    http { post: "${base}/pedidos", body: {}, expect { status: 401 } }
+  }
+}
+
+scenario "consulta é rápida" {
+  tags: ["perf"]
+  repeat: 100
+  perf: { p95: <300ms, error_rate: <1% }
+
+  http "consulta" { get: "${base}/pedidos/0", auth: { bearer: sessao.token }, expect { status: 404 } }
+}

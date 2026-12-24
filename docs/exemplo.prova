@@ -1,0 +1,29 @@
+# Rode com: prova run exemplo.prova
+suite "Exemplo" { tags: ["demo"] }
+
+var base = env("BASE_URL", "https://httpbin.org")
+
+scenario "devolve o que enviei" {
+  let resposta = http "envia um pedido" {
+    post: "${base}/post"
+    body: { item: "livro", qtd: 2 }
+
+    expect {
+      status: 200
+      time: <5s
+      body.json: { item: "livro", qtd: int & >0 }
+    }
+  }
+
+  check resposta.body.json.qtd == 2
+}
+
+scenario "responde ${c.codigo}" for c in [
+  { codigo: 200 },
+  { codigo: 404 },
+] {
+  http {
+    get: "${base}/status/${c.codigo}"
+    expect { status: c.codigo }
+  }
+}

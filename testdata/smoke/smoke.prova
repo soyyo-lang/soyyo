@@ -1,0 +1,12 @@
+# Roda igual em Linux, macOS e Windows: sem shell e sem rede.
+suite "Smoke" { tags: ["smoke"] }
+
+scenario "executa um programa" {
+  exec "go version" { cmd: ["go", "version"], expect { out: =~"^go version" } }
+}
+
+scenario "compara formas" {
+  let pedido = { id: 1, itens: [{ preco: 10 }, { preco: 2.5 }] }
+  check pedido is { id: int & >0, itens: [...{ preco: >0 }] }
+  check sum(pluck(pedido.itens, "preco")) == 12.5
+}

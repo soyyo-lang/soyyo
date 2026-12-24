@@ -1,0 +1,94 @@
+min_version = "2026.9.0"
+
+[tools]
+go = "1.27.5"
+node = "22.24.0" # só para a extensão do VS Code
+
+[settings]
+lockfile = true
+
+[env]
+CGO_ENABLED = "0"
+
+[tasks.build]
+description = "Compila ./prova"
+run = 'go build -trimpath -o prova .'
+
+[tasks.test]
+description = "Roda os testes com o detector de corrida"
+env = { CGO_ENABLED = "1" }
+run = "go test -race ./..."
+
+[tasks.fmt]
+description = "Formata Go e .prova"
+run = ["gofmt -w .", "go run . fmt examples docs testdata"]
+
+[tasks.lint]
+description = "Formatação, go vet e verificação dos .prova"
+run = [
+  'test -z "$(gofmt -l .)" || { echo "rode: mise run fmt"; gofmt -l .; exit 1; }',
+  "go vet ./...",
+  "go run . fmt --check examples docs testdata",
+  "go run . check examples docs testdata",
+]
+
+[tasks.check]
+description = "Tudo o que o CI exige antes de um commit"
+run = [{ task = "lint" }, { task = "test" }]
+
+[tasks.fuzz]
+description = "Fuzzing do parser e do LSP, 30s cada"
+run = [
+  "go test -run xxx -fuzz FuzzParse -fuzztime 30s -fuzzminimizetime 1x .",
+  "go test -run xxx -fuzz FuzzLSPContext -fuzztime 30s -fuzzminimizetime 1x .",
+]
+
+[tasks."infra:up"]
+description = "Sobe Postgres e Redis para os exemplos (Docker)"
+run = "docker compose up -d --wait"
+
+[tasks."infra:down"]
+description = "Derruba Postgres e Redis"
+run = "docker compose down -v"
+
+[tasks.examples]
+description = "Executa examples/; sem DATABASE_URL e REDIS_URL, pula banco e cache"
+run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
+
+[tasks."ext:build"]
+description = "Gera editors/vscode/prova.vsix"
+dir = "editors/vscode"
+run = ["npm ci", "npm run package"]
+
+[tasks.dist]
+description = "Gera em dist/ os binários de todas as plataformas e os checksums"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+version="${VERSION:-$(git describe --tags --always --dirty)}"
+version="${version#v}"
+module="$(go list -m)"
+rm -rf dist && mkdir dist
+for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; do
+  os="${target%/*}" arch="${target#*/}" ext=""
+  [ "$os" = windows ] && ext=.exe
+  echo "$target $version"
+  GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X $module/internal/engine.Version=$version" -o "dist/prova-$os-$arch$ext" .
+done
+cd dist
+if command -v sha256sum >/dev/null; then sha256sum prova-* > SHA256SUMS; else shasum -a 256 prova-* > SHA256SUMS; fi
+'''
+
+[tasks."module:rename"]
+description = "Troca o caminho do módulo Go, ex.: mise run module:rename github.com/voce/prova"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+new="${1:?informe o novo caminho, ex.: github.com/voce/prova}"
+old="$(go list -m)"
+go mod edit -module "$new"
+OLD="$old" NEW="$new" perl -pi -e 's{"\Q$ENV{OLD}\E/internal/}{"$ENV{NEW}/internal/}g' $(git ls-files '*.go')
+gofmt -w .
+go build -o /dev/null .
+echo "módulo: $old -> $new"
+'''

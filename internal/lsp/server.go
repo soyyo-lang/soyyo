@@ -1,0 +1,472 @@
+// Package lsp implementa o Language Server Protocol para arquivos .prova.
+package lsp
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
+
+	"prova/internal/lang"
+	"prova/internal/rpc"
+)
+
+type doc struct {
+	uri, path, text string
+}
+
+type server struct {
+	conn     *rpc.Conn
+	reg      *lang.Registry
+	version  string
+	docs     map[string]*doc       // por URI
+	good     map[string]*lang.File // última versão válida de cada arquivo
+	snippets bool
+	lens     bool
+	down     bool
+}
+
+type position struct {
+	Line      int `json:"line"`
+	Character int `json:"character"`
+}
+type rng struct {
+	Start position `json:"start"`
+	End   position `json:"end"`
+}
+type location struct {
+	URI   string `json:"uri"`
+	Range rng    `json:"range"`
+}
+type textEdit struct {
+	Range   rng    `json:"range"`
+	NewText string `json:"newText"`
+}
+type diagnostic struct {
+	Range    rng    `json:"range"`
+	Severity int    `json:"severity"`
+	Source   string `json:"source"`
+	Message  string `json:"message"`
+}
+type item struct {
+	Label    string    `json:"label"`
+	Kind     int       `json:"kind"`
+	Detail   string    `json:"detail,omitempty"`
+	Doc      any       `json:"documentation,omitempty"`
+	Sort     string    `json:"sortText,omitempty"`
+	Format   int       `json:"insertTextFormat,omitempty"`
+	TextEdit *textEdit `json:"textEdit,omitempty"`
+	insert   string
+}
+
+// Serve atende até o cliente mandar exit. Devolve o código de saída do processo.
+func Serve(r io.Reader, w io.Writer, reg *lang.Registry, version string) int {
+	s := &server{conn: rpc.New(r, w, true), reg: reg, version: version, docs: map[string]*doc{}, good: map[string]*lang.File{}}
+	for {
+		m, err := s.conn.Read()
+		if err != nil {
+			var re *rpc.Error
+			if errors.As(err, &re) {
+				s.conn.Reply(nil, nil, re)
+				continue
+			}
+			return 1
+		}
+		if m.Method == "exit" {
+			if s.down {
+				return 0
+			}
+			return 1
+		}
+		s.handle(m)
+	}
+}
+
+func (s *server) handle(m *rpc.Msg) {
+	defer func() {
+		if p := recover(); p != nil { // um erro em uma requisição não derruba o editor
+			fmt.Fprintln(os.Stderr, "prova lsp:", m.Method, p)
+			if m.ID != nil {
+				s.conn.Reply(m.ID, nil, &rpc.Error{Code: -32603, Message: fmt.Sprint(p)})
+			}
+		}
+	}()
+	var p struct {
+		TextDocument struct {
+			URI  string `json:"uri"`
+			Text string `json:"text"`
+		} `json:"textDocument"`
+		Position       position `json:"position"`
+		ContentChanges []struct {
+			Text string `json:"text"`
+		} `json:"contentChanges"`
+		Context struct {
+			Diagnostics []diagnostic `json:"diagnostics"`
+		} `json:"context"`
+		Capabilities struct {
+			TextDocument struct {
+				Completion struct {
+					Item struct {
+						Snippet bool `json:"snippetSupport"`
+					} `json:"completionItem"`
+				} `json:"completion"`
+			} `json:"textDocument"`
+		} `json:"capabilities"`
+		Init struct {
+			CodeLens bool `json:"codeLens"`
+		} `json:"initializationOptions"`
+	}
+	json.Unmarshal(m.Params, &p)
+	uri := p.TextDocument.URI
+	d := s.docs[uri]
+	var res any
+	switch m.Method {
+	case "initialize":
+		s.snippets, s.lens = p.Capabilities.TextDocument.Completion.Item.Snippet, p.Init.CodeLens
+		caps := map[string]any{
+			"textDocumentSync":           map[string]any{"openClose": true, "change": 1, "save": true},
+			"completionProvider":         map[string]any{"triggerCharacters": []string{".", "{", "\"", "/"}},
+			"hoverProvider":              true,
+			"definitionProvider":         true,
+			"documentSymbolProvider":     true,
+			"documentFormattingProvider": true,
+			"codeActionProvider":         map[string]any{"codeActionKinds": []string{"quickfix"}},
+		}
+		if s.lens {
+			caps["codeLensProvider"] = map[string]any{}
+		}
+		res = map[string]any{"capabilities": caps, "serverInfo": map[string]any{"name": "prova", "version": s.version}}
+	case "shutdown":
+		s.down = true
+	case "textDocument/didOpen":
+		s.docs[uri] = &doc{uri: uri, path: toPath(uri), text: p.TextDocument.Text}
+		s.diagnose()
+	case "textDocument/didChange":
+		if d != nil && len(p.ContentChanges) > 0 {
+			d.text = p.ContentChanges[len(p.ContentChanges)-1].Text
+			s.diagnose()
+		}
+	case "textDocument/didSave", "workspace/didChangeWatchedFiles":
+		s.diagnose()
+	case "textDocument/didClose":
+		delete(s.docs, uri)
+		s.conn.Notify("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": []diagnostic{}})
+	case "textDocument/completion", "textDocument/hover", "textDocument/definition", "textDocument/documentSymbol",
+		"textDocument/formatting", "textDocument/codeAction", "textDocument/codeLens":
+		if d == nil {
+			break
+		}
+		switch strings.TrimPrefix(m.Method, "textDocument/") {
+		case "completion":
+			res = s.complete(d, p.Position)
+		case "hover":
+			if t := s.target(d, p.Position); t != nil && t.md != "" {
+				res = map[string]any{"contents": map[string]string{"kind": "markdown", "value": t.md}}
+			}
+		case "definition":
+			if t := s.target(d, p.Position); t != nil && t.path != "" {
+				res = s.location(t.path, t.pos)
+			}
+		case "documentSymbol":
+			res = s.symbols(d)
+		case "formatting":
+			edits := []textEdit{}
+			if out, err := lang.Format(d.path, d.text); err == nil && out != d.text {
+				edits = append(edits, textEdit{rng{End: d.pos(len(d.text))}, out})
+			}
+			res = edits
+		case "codeAction":
+			res = s.fixes(d, p.Context.Diagnostics)
+		case "codeLens":
+			res = s.lenses(d)
+		}
+	default:
+		if m.ID != nil {
+			s.conn.Reply(m.ID, nil, &rpc.Error{Code: -32601, Message: "método não suportado: " + m.Method})
+		}
+		return
+	}
+	if m.ID != nil {
+		s.conn.Reply(m.ID, res, nil)
+	}
+}
+
+// ---- posições: o LSP conta unidades UTF-16; o lexer conta caracteres; o texto é UTF-8 ----
+
+func (d *doc) line(n int) (start, end int) {
+	for i := 0; i < n; i++ {
+		k := strings.IndexByte(d.text[start:], '\n')
+		if k < 0 {
+			return len(d.text), len(d.text)
+		}
+		start += k + 1
+	}
+	if k := strings.IndexByte(d.text[start:], '\n'); k >= 0 {
+		return start, start + k
+	}
+	return start, len(d.text)
+}
+
+func (d *doc) offset(p position) int {
+	s, e := d.line(p.Line)
+	n := 0
+	for i, r := range d.text[s:e] {
+		if n >= p.Character {
+			return s + i
+		}
+		n += max(1, utf16.RuneLen(r))
+	}
+	return e
+}
+
+func (d *doc) pos(off int) position {
+	s := strings.LastIndexByte(d.text[:off], '\n') + 1
+	n := 0
+	for _, r := range d.text[s:off] {
+		n += max(1, utf16.RuneLen(r))
+	}
+	return position{strings.Count(d.text[:off], "\n"), n}
+}
+
+func (d *doc) langOff(p lang.Pos) int {
+	s, e := d.line(max(0, p.Line-1))
+	for i := 1; i < p.Col && s < e; i++ {
+		_, n := utf8.DecodeRuneInString(d.text[s:])
+		s += n
+	}
+	return s
+}
+
+func (d *doc) span(p lang.Pos, n int) rng {
+	o := d.langOff(p)
+	return rng{d.pos(o), d.pos(min(len(d.text), o+n))}
+}
+
+func toPath(uri string) string {
+	u, err := url.Parse(uri)
+	if err != nil || u.Scheme != "file" {
+		return uri
+	}
+	p := u.Path
+	if runtime.GOOS == "windows" {
+		if u.Host != "" {
+			p = "//" + u.Host + p
+		} else {
+			p = strings.TrimPrefix(p, "/")
+		}
+	}
+	return filepath.FromSlash(p)
+}
+
+func toURI(path string) string {
+	p := filepath.ToSlash(path)
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return (&url.URL{Scheme: "file", Path: p}).String()
+}
+
+func (s *server) byPath(path string) *doc {
+	path = filepath.Clean(path)
+	for _, d := range s.docs {
+		if filepath.Clean(d.path) == path {
+			return d
+		}
+	}
+	return nil
+}
+
+// read prefere o que está aberto no editor ao que está no disco.
+func (s *server) read(path string) ([]byte, error) {
+	if d := s.byPath(path); d != nil {
+		return []byte(d.text), nil
+	}
+	return os.ReadFile(path)
+}
+
+func (s *server) load(path string) (*lang.File, error) {
+	path = filepath.Clean(path)
+	f, err := lang.LoadWith(path, s.read)
+	if err == nil {
+		s.good[path] = f
+	}
+	return f, err
+}
+
+// file devolve o arquivo atual ou, se estiver quebrado, a última versão válida.
+func (s *server) file(path string) *lang.File {
+	if f, err := s.load(path); err == nil {
+		return f
+	}
+	return s.good[filepath.Clean(path)]
+}
+
+func (s *server) location(path string, p lang.Pos) *location {
+	d := s.byPath(path)
+	if d == nil {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return nil
+		}
+		d = &doc{uri: toURI(path), path: path, text: string(b)}
+	}
+	o := d.langOff(p)
+	return &location{d.uri, rng{d.pos(o), d.pos(o + len(wordRE.FindString(d.text[o:])))}}
+}
+
+// ---- diagnósticos ----
+
+func (s *server) diagnose() {
+	for _, d := range s.docs {
+		out := []diagnostic{}
+		add := func(p lang.Problem) {
+			sev := 1
+			if p.Severity == "warning" {
+				sev = 2
+			}
+			msg := p.Msg
+			if p.Hint != "" {
+				msg += "\n" + p.Hint
+			}
+			out = append(out, diagnostic{d.tokenAt(p.Pos), sev, "prova", msg})
+		}
+		f, err := s.load(d.path)
+		var bad *lang.Diag
+		switch {
+		case errors.As(err, &bad) && filepath.Clean(bad.File) == filepath.Clean(d.path):
+			add(lang.Problem{Diag: bad, Severity: "error"})
+		case bad != nil: // o erro está em um módulo importado
+			at := lang.Pos{Line: 1, Col: 1}
+			toks, _ := lang.LexTolerant(d.text, at)
+			for i, t := range toks {
+				if isID(t, "use") && i+1 < len(toks) && filepath.Base(strings.Trim(toks[i+1].Text, `"'`)) == filepath.Base(bad.File) {
+					at = toks[i+1].Pos
+				}
+			}
+			add(lang.Problem{Diag: &lang.Diag{Pos: at, Msg: fmt.Sprintf("o módulo tem um erro na linha %d: %s", bad.Line, bad.Msg)}, Severity: "error"})
+		case err != nil:
+			add(lang.Problem{Diag: &lang.Diag{Pos: lang.Pos{Line: 1, Col: 1}, Msg: err.Error()}, Severity: "error"})
+		default:
+			for _, p := range lang.CheckFile(f, s.reg) {
+				if filepath.Clean(p.File) == filepath.Clean(d.path) {
+					add(p)
+				}
+			}
+		}
+		s.conn.Notify("textDocument/publishDiagnostics", map[string]any{"uri": d.uri, "diagnostics": out})
+	}
+}
+
+func (d *doc) tokenAt(p lang.Pos) rng {
+	o := d.langOff(p)
+	rest := d.text[o:]
+	n := len(wordRE.FindString(rest))
+	if n == 0 && rest != "" {
+		if toks, _ := lang.LexTolerant(firstLine(rest), lang.Pos{}); len(toks) > 0 {
+			n = len(toks[0].Text)
+		}
+	}
+	return d.span(p, max(n, 1))
+}
+
+func firstLine(s string) string {
+	if k := strings.IndexByte(s, '\n'); k >= 0 {
+		return s[:k]
+	}
+	return s
+}
+
+var fixRE = regexp.MustCompile("você quis dizer `([^`]+)`")
+
+func (s *server) fixes(d *doc, ds []diagnostic) any {
+	out := []any{}
+	for _, x := range ds {
+		m := fixRE.FindStringSubmatch(x.Message)
+		if m == nil {
+			continue
+		}
+		r := x.Range
+		if o := d.offset(r.Start); strings.Contains(m[1], ".") { // acao.componente
+			if c := regexp.MustCompile(`^[\p{L}\p{N}_.]+`).FindString(d.text[o:]); c != "" {
+				r.End = d.pos(o + len(c))
+			}
+		}
+		out = append(out, map[string]any{"title": "Trocar por `" + m[1] + "`", "kind": "quickfix", "isPreferred": true, "diagnostics": []diagnostic{x},
+			"edit": map[string]any{"changes": map[string][]textEdit{d.uri: {{r, m[1]}}}}})
+	}
+	return out
+}
+
+// ---- símbolos e botões de execução ----
+
+func (s *server) symbols(d *doc) any {
+	type symbol struct {
+		Name   string `json:"name"`
+		Detail string `json:"detail,omitempty"`
+		Kind   int    `json:"kind"`
+		Range  rng    `json:"range"`
+		Sel    rng    `json:"selectionRange"`
+	}
+	out := []symbol{}
+	f := s.file(d.path)
+	if f == nil {
+		return out
+	}
+	add := func(n, det string, kind int, p lang.Pos) {
+		if n != "" {
+			r := d.tokenAt(p)
+			out = append(out, symbol{n, det, kind, r, r})
+		}
+	}
+	for _, v := range f.Vars {
+		add(v.Name, "", 13, v.Pos)
+	}
+	for _, c := range f.Components {
+		add(c.Name, signature(c), 12, c.Pos)
+	}
+	for _, c := range f.Scenarios {
+		add(c.NameSrc, "scenario", 6, c.Pos)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Range.Start.Line < out[j].Range.Start.Line })
+	return out
+}
+
+var interpRE = regexp.MustCompile(`\\\$\\\{[^}]*\\\}`)
+
+func (s *server) lenses(d *doc) any {
+	out := []any{}
+	f := s.file(d.path)
+	if f == nil || len(f.Scenarios) == 0 {
+		return out
+	}
+	add := func(r rng, title string, args ...any) {
+		out = append(out, map[string]any{"range": r, "command": map[string]any{"title": title, "command": "prova.run", "arguments": args}})
+	}
+	add(rng{}, "▶ rodar arquivo", d.path)
+	for _, c := range f.Scenarios {
+		re := "^" + interpRE.ReplaceAllString(regexp.QuoteMeta(c.NameSrc), ".*") + "$"
+		add(d.tokenAt(c.Pos), "▶ rodar", d.path, re)
+	}
+	return out
+}
+
+func signature(c *lang.Component) string {
+	var p []string
+	for _, x := range c.Params {
+		n := x.Name
+		if x.Default != nil {
+			n += "?"
+		}
+		p = append(p, n)
+	}
+	return c.Name + "(" + strings.Join(p, ", ") + ")"
+}

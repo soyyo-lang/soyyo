@@ -1,0 +1,58 @@
+# Banco, cache e plugin. Defina DATABASE_URL e REDIS_URL para rodar tudo.
+suite "Infra" { tags: ["infra"] }
+
+plugin inverte = ["python3", "./plugins/inverte.py"]
+
+let db = secret(env("DATABASE_URL", ""))
+let cache = env("REDIS_URL", "")
+
+scenario "grava e lê no Postgres" {
+  when: db != ""
+
+  let tabela = "t_${random_string(8)}"
+  sql "cria tabela" {
+    dsn: db
+    script: """
+      create table ${tabela} (id serial primary key, nome text, preco numeric(10,2), tags text[], dados jsonb, em timestamptz default now(), ativo bool);
+      insert into ${tabela} (nome) values ('semente');
+    """
+  }
+  after {
+    sql "apaga tabela" { dsn: db, script: "drop table ${tabela}" }
+  }
+
+  sql "insere" {
+    dsn: db
+    query: "insert into ${tabela} (nome, preco, tags, dados, ativo) values ($1, $2, $3, $4, $5) returning id"
+    args: ["O'Reilly", 12.5, ["a", "b\"c"], { cor: "azul" }, true]
+    expect { affected: 1, rows: [{ id: 2 }] }
+  }
+  sql "lê" {
+    dsn: db
+    query: "select * from ${tabela} order by id"
+    expect {
+      rows: [
+        { nome: "semente", preco: null },
+        { nome: "O'Reilly", preco: 12.5, tags: '{a,"b\"c"}', dados.cor: "azul", em: datetime, ativo: true },
+      ]
+    }
+  }
+}
+
+scenario "grava e lê no Redis" {
+  when: cache != ""
+
+  let chave = "prova:${uuid()}"
+  redis { url: cache, cmd: ["SET", chave, "pago", "EX", 30], expect { value: "OK" } }
+  redis { url: cache, cmd: ["GET", chave], expect { value: "pago" } }
+  redis { url: cache, cmd: ["DEL", chave], expect { value: 1 } }
+}
+
+scenario "usa um plugin" {
+  inverte { texto: "avorp", expect { texto: "prova" } }
+}
+
+scenario "roda comandos" {
+  exec { cmd: "echo '{\"versao\": 3}'", expect { json.versao: >=3 } }
+  exec "código esperado" { cmd: "exit 4", expect { code: 4 } }
+}

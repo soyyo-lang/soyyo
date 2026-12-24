@@ -1,0 +1,31 @@
+{
+  "name": "prova",
+  "displayName": "Prova",
+  "description": "Testes de integração em .prova: erros, completar, ajuda, formatação e execução",
+  "version": "0.2.0",
+  "publisher": "prova",
+  "license": "UNLICENSED",
+  "private": true,
+  "engines": { "vscode": "^1.91.0" },
+  "categories": ["Programming Languages", "Testing"],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "languages": [{ "id": "prova", "aliases": ["Prova"], "extensions": [".prova"], "configuration": "./language-configuration.json" }],
+    "grammars": [{ "language": "prova", "scopeName": "source.prova", "path": "./syntaxes/prova.tmLanguage.json" }],
+    "commands": [{ "command": "prova.restart", "title": "Prova: reiniciar o servidor de linguagem" }],
+    "configuration": {
+      "title": "Prova",
+      "properties": {
+        "prova.path": { "type": "string", "default": "prova", "scope": "machine", "description": "Caminho do executável prova" },
+        "prova.runArgs": { "type": "array", "items": { "type": "string" }, "default": ["-v"], "scope": "machine", "description": "Opções extras ao rodar pelo editor" }
+      }
+    },
+    "configurationDefaults": { "[prova]": { "editor.tabSize": 2, "editor.insertSpaces": true, "editor.formatOnSave": true } }
+  },
+  "scripts": {
+    "build": "esbuild extension.js --bundle --platform=node --external:vscode --minify --outfile=dist/extension.js",
+    "package": "npm run build && vsce package --no-dependencies --skip-license -o prova.vsix"
+  },
+  "devDependencies": { "@vscode/vsce": "^4.1.1", "esbuild": "^0.28.2", "vscode-languageclient": "^12.0.0" }
+}

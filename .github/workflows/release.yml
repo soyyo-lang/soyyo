@@ -1,0 +1,27 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: jdx/mise-action@v5.2.4
+        with: { cache: false } # o que é publicado não passa por cache
+      - run: mise run check
+      - run: mise run dist
+        env:
+          VERSION: ${{ github.ref_name }}
+      - run: mise run ext:build
+      - run: gh release create "$TAG" dist/* editors/vscode/prova.vsix --verify-tag --generate-notes
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}

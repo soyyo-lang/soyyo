@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.prova linguist-language=HCL
+editors/vscode/package-lock.json linguist-generated
+testdata/fuzz/** -text linguist-generated

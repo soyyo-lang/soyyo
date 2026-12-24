@@ -1,0 +1,19 @@
+# compilação
+/prova
+/prova.exe
+/dist/
+/out/
+*.vsix
+/editors/vscode/dist/
+node_modules/
+
+# local
+.env
+.env.*
+!.env.example
+mise.local.toml
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+.DS_Store
+.idea/

@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "prova": { "command": "mise", "args": ["exec", "--", "go", "run", ".", "mcp"] }
+  }
+}

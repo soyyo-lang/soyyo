@@ -1,0 +1,1138 @@
+package engine
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/tls"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"regexp"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"prova/internal/lang"
+)
+
+// Version vem da tag do git, injetada na compilação (veja a tarefa dist em mise.toml).
+var Version = "dev"
+
+type Options struct {
+	Parallel int
+	Repeat   int
+	Tags     []string // "smoke", "!lento"
+	Match    *regexp.Regexp
+	FailFast bool
+	Timeout  time.Duration // por passo
+	Vars     map[string]any
+	OnDone   func(*Suite, *Scenario) // chamado em série
+}
+
+type Engine struct {
+	opt     Options
+	lanes   chan int
+	locksMu sync.Mutex
+	locks   map[string]chan struct{}
+	secMu   sync.RWMutex
+	secrets map[string]bool
+	redact  *strings.Replacer
+	trMu    sync.Mutex
+	trs     map[bool]*http.Transport
+	pgMu    sync.Mutex
+	pgFree  map[string][]*pgConn
+	cbMu    sync.Mutex
+	modMu   sync.Mutex
+	mods    map[*lang.File]*Module
+	stopped atomic.Bool
+	used    map[string]bool // --var que casaram com alguma var
+}
+
+func New(o Options) *Engine {
+	if o.Parallel < 1 {
+		o.Parallel = 1
+	}
+	if o.Repeat < 1 {
+		o.Repeat = 1
+	}
+	if o.Timeout == 0 {
+		o.Timeout = 30 * time.Second
+	}
+	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
+		trs: map[bool]*http.Transport{}, pgFree: map[string][]*pgConn{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+	for i := 0; i < o.Parallel; i++ {
+		e.lanes <- i
+	}
+	return e
+}
+
+func (e *Engine) transport(insecure bool) *http.Transport {
+	e.trMu.Lock()
+	defer e.trMu.Unlock()
+	t := e.trs[insecure]
+	if t == nil {
+		t = http.DefaultTransport.(*http.Transport).Clone()
+		t.MaxIdleConnsPerHost = max(16, e.opt.Parallel*2)
+		t.MaxIdleConns = 512
+		if insecure {
+			t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		}
+		e.trs[insecure] = t
+	}
+	return t
+}
+
+func (e *Engine) pg(ctx context.Context, dsn string) (*pgConn, error) {
+	e.pgMu.Lock()
+	if l := e.pgFree[dsn]; len(l) > 0 {
+		c := l[len(l)-1]
+		e.pgFree[dsn] = l[:len(l)-1]
+		e.pgMu.Unlock()
+		return c, nil
+	}
+	e.pgMu.Unlock()
+	return pgDial(ctx, dsn)
+}
+
+func (e *Engine) pgRelease(dsn string, c *pgConn) {
+	if c.dead {
+		c.c.Close()
+		return
+	}
+	e.pgMu.Lock()
+	e.pgFree[dsn] = append(e.pgFree[dsn], c)
+	e.pgMu.Unlock()
+}
+
+// addSecret registra o valor e as formas em que ele costuma vazar.
+func (e *Engine) addSecret(s string) {
+	if len(s) < 3 {
+		return
+	}
+	e.secMu.Lock()
+	defer e.secMu.Unlock()
+	if e.secrets[s] {
+		return
+	}
+	j, _ := marshal(s)
+	for _, f := range []string{s, strings.Trim(string(j), `"`), url.QueryEscape(s), url.PathEscape(s), base64.StdEncoding.EncodeToString([]byte(s))} {
+		e.secrets[f] = true
+	}
+	keys := sortedKeys(e.secrets)
+	sort.SliceStable(keys, func(i, k int) bool { return len(keys[i]) > len(keys[k]) }) // o mais longo primeiro
+	var kv []string
+	for _, k := range keys {
+		kv = append(kv, k, "***")
+	}
+	e.redact = strings.NewReplacer(kv...)
+}
+
+func (e *Engine) clean(s string) string {
+	e.secMu.RLock()
+	defer e.secMu.RUnlock()
+	if e.redact == nil {
+		return s
+	}
+	return e.redact.Replace(s)
+}
+
+func (e *Engine) cleanFailures(fs []Failure) {
+	for i := range fs {
+		f := &fs[i]
+		f.Message, f.Expected, f.Actual = e.clean(f.Message), e.clean(f.Expected), e.clean(f.Actual)
+	}
+}
+
+func (e *Engine) cleanSteps(st []*Step) {
+	Walk(st, func(s *Step) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.Name, s.Request, s.Response = e.clean(s.Name), e.clean(s.Request), e.clean(s.Response)
+		e.cleanFailures(s.Failures)
+		for k, v := range s.Attrs {
+			if t, ok := v.(string); ok {
+				s.Attrs[k] = e.clean(t)
+			}
+		}
+	})
+}
+
+func (e *Engine) module(f *lang.File) (*Module, error) {
+	if m, ok := e.mods[f]; ok {
+		return m, nil
+	}
+	m := &Module{File: f, vars: map[string]any{}, uses: map[string]*Module{}}
+	for _, u := range f.Uses {
+		d, err := e.module(u.Mod)
+		if err != nil {
+			return nil, err
+		}
+		m.uses[u.As] = d
+	}
+	env := &Env{vars: map[string]any{}, mod: m, eng: e}
+	for _, v := range f.Vars {
+		if v.Override {
+			if o, ok := e.opt.Vars[v.Name]; ok {
+				e.used[v.Name] = true
+				m.vars[v.Name] = o
+				continue
+			}
+		}
+		x, err := env.eval(v.Val)
+		if err != nil {
+			return nil, wrap(v.Pos, err)
+		}
+		m.vars[v.Name] = x
+	}
+	e.mods[f] = m
+	return m, nil
+}
+
+func hexID(n int) string { b := make([]byte, n); rand.Read(b); return hex.EncodeToString(b) }
+
+// Run executa todas as suites. Suites e cenários disputam as mesmas `Parallel` vagas.
+func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
+	r := &Result{Version: Version, RunID: hexID(8), Start: time.Now(), Parallel: e.opt.Parallel}
+	var wg sync.WaitGroup
+	for _, f := range files {
+		su := &Suite{Name: f.Name, File: f.Path, Status: Passed}
+		r.Suites = append(r.Suites, su)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			e.suite(ctx, f, su)
+		}()
+	}
+	wg.Wait()
+	r.Ms = ms(time.Since(r.Start))
+	for _, l := range e.pgFree {
+		for _, c := range l {
+			c.c.Close()
+		}
+	}
+	r.summarize()
+	return r
+}
+
+// UnusedVars lista --var que nenhuma `var` declarou: quase sempre erro de digitação.
+func (e *Engine) UnusedVars() (o []string) {
+	for _, k := range sortedKeys(e.opt.Vars) {
+		if !e.used[k] {
+			o = append(o, k)
+		}
+	}
+	return
+}
+
+func (e *Env) meta(fs []*lang.Field) (*Object, error) {
+	var keep []*lang.Field
+	for _, f := range fs {
+		if f.Path[0] != "perf" { // perf só é avaliado no fim
+			keep = append(keep, f)
+		}
+	}
+	return e.object(keep)
+}
+
+func strList(v any) ([]string, error) {
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case string:
+		return []string{x}, nil
+	case []any:
+		var o []string
+		for _, s := range x {
+			o = append(o, Text(s))
+		}
+		return o, nil
+	}
+	return nil, fmt.Errorf("esperava texto ou lista de textos, recebi %s", typeName(v))
+}
+
+type job struct {
+	sc    *lang.Scenario
+	env   *Env
+	res   *Scenario
+	meta  *Object
+	locks []string
+	tmo   time.Duration
+}
+
+func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
+	su.Start = time.Now()
+	defer func() {
+		su.Ms = ms(time.Since(su.Start))
+		su.Error = e.clean(su.Error)
+	}()
+	bad := func(err error) {
+		su.Status = Errored
+		p := f.Path
+		var ev *evalErr
+		if errors.As(err, &ev) {
+			p = ev.Pos.String()
+		}
+		su.Error = p + ": " + err.Error()
+	}
+	e.modMu.Lock()
+	mod, err := e.module(f)
+	e.modMu.Unlock()
+	if err != nil {
+		bad(err)
+		return
+	}
+	root := &Env{vars: map[string]any{}, mod: mod, eng: e}
+	meta, err := root.meta(f.SuiteMeta)
+	if err != nil {
+		bad(err)
+		return
+	}
+	stags, err := strList(meta.Get("tags"))
+	if err != nil {
+		bad(fmt.Errorf("tags: %w", err))
+		return
+	}
+	slocks, err := strList(meta.Get("lock"))
+	if err != nil {
+		bad(fmt.Errorf("lock: %w", err))
+		return
+	}
+	serial, _ := meta.Get("serial").(bool)
+	stmo, _ := meta.Get("timeout").(time.Duration)
+
+	// Se nenhum cenário puder ser escolhido pelas tags, nem roda o before.
+	if len(e.opt.Tags) > 0 && !slices.ContainsFunc(f.Scenarios, func(s *lang.Scenario) bool {
+		t, err := root.eval(orNull(lang.FindField(s.Meta, "tags")))
+		l, _ := strList(t)
+		return err != nil || e.tagOK(append(append([]string{}, stags...), l...))
+	}) {
+		su.Status = Skipped
+		return
+	}
+
+	x := &run{eng: e, ctx: ctx, traceID: hexID(16), spanID: hexID(8), phase: "before", trail: f.Name}
+	su.TraceID, su.SpanID = x.traceID, x.spanID
+	x.jar, _ = cookiejar.New(nil)
+	node := &node{}
+	defer func() {
+		x.finish(node, ctx)
+		for _, s := range node.steps {
+			if s.Phase == "after" {
+				su.Teardown = append(su.Teardown, s)
+			} else {
+				su.Setup = append(su.Setup, s)
+			}
+		}
+		e.cleanSteps(node.steps)
+		if len(collect(node.steps)) > 0 && su.Status == Passed {
+			su.Status = Failed
+			su.Error = "falha na limpeza da suite"
+		}
+	}()
+	if len(f.After) > 0 {
+		x.addCleanup(cleanup{body: f.After, env: root})
+	}
+	if len(f.Before) > 0 {
+		lane := <-e.lanes
+		_, _, err := x.stmts(f.Before, root, node)
+		e.lanes <- lane
+		if err != nil {
+			su.Status = Failed
+			su.Error = "o before falhou; os cenários não rodaram"
+			for _, sc := range f.Scenarios {
+				su.Scenarios = append(su.Scenarios, &Scenario{Name: sc.NameSrc, Group: sc.NameSrc, File: f.Path, Line: sc.Line, Status: Skipped, Reason: su.Error, Start: time.Now()})
+			}
+			return
+		}
+	}
+
+	var jobs []*job
+	perf := map[string]*lang.Scenario{}
+	perfEnv := map[string]*Env{}
+	for _, sc := range f.Scenarios {
+		cases := []*Env{root.child()}
+		if sc.For != nil {
+			l, err := root.eval(sc.For.In)
+			items, ok := l.([]any)
+			if err == nil && !ok {
+				err = fail(sc.Pos, "o for precisa de uma lista, recebi %s", typeName(l))
+			}
+			if err != nil {
+				bad(wrap(sc.Pos, err))
+				return
+			}
+			cases = nil
+			for _, it := range items {
+				c := root.child()
+				c.vars[sc.For.Var] = it
+				cases = append(cases, c)
+			}
+		}
+		for _, env := range cases {
+			n, err := env.eval(sc.Name)
+			if err != nil {
+				bad(err)
+				return
+			}
+			m, err := env.meta(metaNoWhen(sc.Meta))
+			if err != nil {
+				bad(err)
+				return
+			}
+			tags, err := strList(m.Get("tags"))
+			if err != nil {
+				bad(fail(sc.Pos, "tags: %v", err))
+				return
+			}
+			locks, err := strList(m.Get("lock"))
+			if err != nil {
+				bad(fail(sc.Pos, "lock: %v", err))
+				return
+			}
+			tags = append(append([]string{}, stags...), tags...)
+			locks = append(append([]string{}, slocks...), locks...)
+			sort.Strings(locks)
+			locks = slices.Compact(locks)
+			if !e.tagOK(tags) || e.opt.Match != nil && !e.opt.Match.MatchString(Text(n)) {
+				continue
+			}
+			rep := e.opt.Repeat
+			if v, ok := m.M["repeat"]; ok {
+				k, ok := v.(int64)
+				if !ok || k < 1 {
+					bad(fail(sc.Pos, "`repeat` precisa ser um inteiro maior que zero"))
+					return
+				}
+				rep *= int(k)
+			}
+			tmo := stmo
+			if t, ok := m.Get("timeout").(time.Duration); ok {
+				tmo = t
+			}
+			if lang.FindField(sc.Meta, "perf") != nil {
+				perf[Text(n)], perfEnv[Text(n)] = sc, env
+			}
+			for i := 1; i <= rep; i++ {
+				s := &Scenario{Name: e.clean(Text(n)), Group: e.clean(Text(n)), File: f.Path, Line: sc.Line, Tags: tags, Start: time.Now()}
+				if rep > 1 {
+					s.Iteration = i
+				}
+				su.Scenarios = append(su.Scenarios, s)
+				jobs = append(jobs, &job{sc: sc, env: env.child(), res: s, meta: m, locks: locks, tmo: tmo})
+			}
+		}
+	}
+	if serial {
+		for _, j := range jobs {
+			e.scenario(ctx, f, su, j)
+		}
+	} else {
+		var wg sync.WaitGroup
+		for _, j := range jobs {
+			wg.Add(1)
+			go func() { defer wg.Done(); e.scenario(ctx, f, su, j) }()
+		}
+		wg.Wait()
+	}
+	for _, j := range jobs {
+		if j.res.Failed() {
+			su.Status = Failed
+		}
+	}
+	for _, g := range sortedKeys(perf) {
+		e.perf(su, g, perf[g], perfEnv[g])
+	}
+}
+
+func orNull(f *lang.Field) lang.Expr {
+	if f == nil {
+		return &lang.Lit{}
+	}
+	return f.Val
+}
+
+// when depende de before each e do estado na hora de rodar; não é avaliado no planejamento.
+func metaNoWhen(fs []*lang.Field) (o []*lang.Field) {
+	for _, f := range fs {
+		if f.Path[0] != "when" {
+			o = append(o, f)
+		}
+	}
+	return
+}
+
+func (e *Engine) tagOK(tags []string) bool {
+	pos, hit := false, false
+	for _, t := range e.opt.Tags {
+		if n, neg := strings.CutPrefix(t, "!"); neg {
+			if slices.Contains(tags, n) {
+				return false
+			}
+			continue
+		}
+		pos = true
+		hit = hit || slices.Contains(tags, t)
+	}
+	return !pos || hit
+}
+
+func (e *Engine) perf(su *Suite, group string, sc *lang.Scenario, env *Env) {
+	var d []float64
+	errs := 0
+	for _, s := range su.Scenarios {
+		if s.Group == e.clean(group) && s.Status != Skipped {
+			d = append(d, s.Ms)
+			if s.Failed() {
+				errs++
+			}
+		}
+	}
+	if len(d) == 0 {
+		return
+	}
+	p := &Perf{Group: e.clean(group), File: su.File, Stats: newStat("", "", d, errs)}
+	su.Perf = append(su.Perf, p)
+	pf := lang.FindField(sc.Meta, "perf")
+	want, err := env.eval(pf.Val)
+	if err != nil {
+		p.Failures = append(p.Failures, toFailure(pf.Pos, err))
+	} else {
+		dur := func(x float64) time.Duration { return time.Duration(x * 1e6) }
+		s := p.Stats
+		out := NewObj("p50", dur(s.P50), "p90", dur(s.P90), "p95", dur(s.P95), "p99", dur(s.P99), "min", dur(s.Min), "max", dur(s.Max), "mean", dur(s.Mean), "error_rate", s.ErrorRate)
+		mm, _ := Match(want, out, "", pf.Pos)
+		p.Failures = append(p.Failures, mismatches(mm)...)
+	}
+	if len(p.Failures) > 0 {
+		su.Status = Failed
+	}
+}
+
+// ---- execução de um cenário ----
+
+type cleanup struct {
+	body []lang.Stmt
+	env  *Env
+	fn   func()
+}
+
+type run struct {
+	eng      *Engine
+	ctx      context.Context
+	jar      http.CookieJar
+	traceID  string
+	spanID   string
+	phase    string
+	trail    string // prefixo da chave de estatística
+	depth    int
+	mu       *sync.Mutex
+	cleanups *[]cleanup
+	after    bool
+}
+
+var errStop = errors.New("parar")
+
+func (x *run) addCleanup(c cleanup) {
+	if x.cleanups == nil {
+		x.mu, x.cleanups = &sync.Mutex{}, &[]cleanup{}
+	}
+	x.mu.Lock()
+	*x.cleanups = append(*x.cleanups, c)
+	x.mu.Unlock()
+}
+
+// finish roda os after na ordem inversa, mesmo depois de falha ou Ctrl-C.
+func (x *run) finish(n *node, ctx context.Context) {
+	if x.cleanups == nil {
+		return
+	}
+	for {
+		x.mu.Lock()
+		l := *x.cleanups
+		if len(l) == 0 {
+			x.mu.Unlock()
+			return
+		}
+		c := l[len(l)-1]
+		*x.cleanups = l[:len(l)-1]
+		x.mu.Unlock()
+		if c.fn != nil {
+			c.fn()
+			continue
+		}
+		y := *x
+		cc, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+		y.ctx, y.phase = cc, "after"
+		y.stmts(c.body, c.env.child(), n)
+		cancel()
+	}
+}
+
+type node struct {
+	mu    sync.Mutex
+	steps []*Step
+}
+
+func (n *node) add(s ...*Step) { n.mu.Lock(); n.steps = append(n.steps, s...); n.mu.Unlock() }
+
+func (e *Engine) lock(ctx context.Context, name string) (func(), error) {
+	e.locksMu.Lock()
+	c := e.locks[name]
+	if c == nil {
+		c = make(chan struct{}, 1)
+		e.locks[name] = c
+	}
+	e.locksMu.Unlock()
+	select {
+	case c <- struct{}{}:
+		return func() { <-c }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (e *Engine) scenario(ctx context.Context, f *lang.File, su *Suite, j *job) {
+	s := j.res
+	queued := time.Now()
+	skip := func(r string) { s.Status, s.Reason, s.Start = Skipped, r, time.Now() }
+	done := func() {
+		if e.opt.OnDone != nil {
+			e.cbMu.Lock()
+			e.opt.OnDone(su, s)
+			e.cbMu.Unlock()
+		}
+	}
+	defer done()
+	for _, l := range j.locks { // já ordenados, então não há deadlock
+		rel, err := e.lock(ctx, l)
+		if err != nil {
+			skip("execução interrompida")
+			return
+		}
+		defer rel()
+	}
+	var lane int
+	select {
+	case lane = <-e.lanes:
+	case <-ctx.Done():
+		skip("execução interrompida")
+		return
+	}
+	defer func() { e.lanes <- lane }()
+	if ctx.Err() != nil || e.stopped.Load() {
+		skip("execução interrompida")
+		return
+	}
+	s.Worker, s.Start, s.WaitMs = lane, time.Now(), ms(time.Since(queued))
+	s.TraceID, s.SpanID = hexID(16), hexID(8)
+	cctx := ctx
+	if j.tmo > 0 {
+		var cancel context.CancelFunc
+		cctx, cancel = context.WithTimeoutCause(ctx, j.tmo, fmt.Errorf("o cenário passou do limite de %s", fmtDur(j.tmo)))
+		defer cancel()
+	}
+	x := &run{eng: e, ctx: cctx, traceID: s.TraceID, spanID: s.SpanID, trail: j.sc.NameSrc}
+	x.jar, _ = cookiejar.New(nil)
+	n := &node{}
+	if len(f.AfterEach) > 0 {
+		x.addCleanup(cleanup{body: f.AfterEach, env: j.env})
+	}
+	_, _, err := x.stmts(f.BeforeEach, j.env, n)
+	if err == nil {
+		if w := lang.FindField(j.sc.Meta, "when"); w != nil {
+			v, werr := j.env.eval(w.Val)
+			b, ok := v.(bool)
+			if werr == nil && !ok {
+				werr = fail(w.Pos, "`when` precisa dar true ou false, deu %s", typeName(v))
+			}
+			if werr != nil {
+				n.add(&Step{Action: "when", Name: w.Src, Key: "when", Line: w.Line, File: w.File, Status: Errored, Start: time.Now(), Failures: []Failure{toFailure(w.Pos, werr)}})
+				err = errStop
+			} else if !b {
+				s.Status, s.Reason = Skipped, "when: "+w.Src
+			}
+		}
+	}
+	if err == nil && s.Status != Skipped {
+		x.stmts(j.sc.Body, j.env, n)
+	}
+	x.finish(n, ctx)
+	s.Ms = ms(time.Since(s.Start))
+	s.Steps = n.steps
+	e.cleanSteps(s.Steps)
+	if fs := collect(s.Steps); len(fs) > 0 {
+		s.Status = Failed
+		if !slices.ContainsFunc(fs, func(f Failure) bool { return f.Kind == "assertion" }) {
+			s.Status = Errored
+		}
+		if e.opt.FailFast {
+			e.stopped.Store(true)
+		}
+	} else if s.Status == "" {
+		s.Status = Passed
+	}
+}
+
+func collect(st []*Step) (o []Failure) {
+	Walk(st, func(s *Step) { o = append(o, s.Failures...) })
+	return
+}
+
+func toFailure(p lang.Pos, err error) Failure {
+	var ev *evalErr
+	if errors.As(err, &ev) && ev.Line > 0 {
+		p = ev.Pos
+	}
+	m := err.Error()
+	if errors.Is(err, context.DeadlineExceeded) {
+		m = "tempo esgotado: " + m
+	}
+	return Failure{Kind: "error", Message: m, File: p.File, Line: p.Line}
+}
+
+func mismatches(mm []Mismatch) (o []Failure) {
+	for _, m := range mm {
+		o = append(o, Failure{Kind: "assertion", Path: m.Path, Expected: m.Want, Actual: m.Got, File: m.Pos.File, Line: m.Pos.Line})
+	}
+	return
+}
+
+func (x *run) stmts(b []lang.Stmt, env *Env, n *node) (ret any, returned bool, err error) {
+	for _, st := range b {
+		if x.ctx.Err() != nil {
+			n.add(&Step{Action: "stop", Name: "interrompido", Key: "stop", Phase: x.phase, File: st.At().File, Line: st.At().Line, Status: Errored, Start: time.Now(),
+				Failures: []Failure{{Kind: "error", Message: context.Cause(x.ctx).Error(), File: st.At().File, Line: st.At().Line}}})
+			return nil, false, errStop
+		}
+		inline := func(action, name string, fs []Failure, checks int) *Step {
+			s := &Step{Action: action, Name: name, Key: action, Phase: x.phase, File: st.At().File, Line: st.At().Line, Status: Passed, Start: time.Now(), Checks: checks, Failures: fs}
+			if len(fs) > 0 {
+				s.Status = Failed
+				if fs[0].Kind == "error" {
+					s.Status = Errored
+				}
+			}
+			n.add(s)
+			return s
+		}
+		switch s := st.(type) {
+		case *lang.Let:
+			if s.Step != nil {
+				v, err := x.step(s.Step, env, n)
+				if err != nil {
+					return nil, false, err
+				}
+				env.vars[s.Name] = v
+				continue
+			}
+			v, err := env.eval(s.Val)
+			if err != nil {
+				inline("let", s.Name, []Failure{toFailure(s.Pos, err)}, 0)
+				return nil, false, errStop
+			}
+			env.vars[s.Name] = v
+		case *lang.Step:
+			if _, err := x.step(s, env, n); err != nil {
+				return nil, false, err
+			}
+		case *lang.Check:
+			fs := env.check(s.Cond)
+			if len(fs) > 0 && s.Msg != nil {
+				if m, err := env.eval(s.Msg); err == nil {
+					fs[0].Message = strings.TrimSpace(Text(m) + "  " + fs[0].Message)
+				}
+			}
+			inline("check", s.Src, fs, 1)
+			if len(fs) > 0 {
+				return nil, false, errStop
+			}
+		case *lang.Log:
+			v, err := env.eval(s.Val)
+			if err != nil {
+				inline("log", "", []Failure{toFailure(s.Pos, err)}, 0)
+				return nil, false, errStop
+			}
+			inline("log", Text(v), nil, 0)
+		case *lang.Return:
+			v, err := env.eval(s.Val)
+			if err != nil {
+				inline("return", "", []Failure{toFailure(s.Pos, err)}, 0)
+				return nil, false, errStop
+			}
+			return v, true, nil
+		case *lang.Defer:
+			x.addCleanup(cleanup{body: s.Body, env: env})
+		case *lang.Parallel:
+			if x.cleanups == nil { // cria a lista antes de dividir em goroutines
+				x.mu, x.cleanups = &sync.Mutex{}, &[]cleanup{}
+			}
+			envs, nodes, errs := make([]*Env, len(s.Body)), make([]*node, len(s.Body)), make([]error, len(s.Body))
+			var wg sync.WaitGroup
+			for i, y := range s.Body {
+				envs[i], nodes[i] = env.child(), &node{}
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					_, _, errs[i] = x.stmts([]lang.Stmt{y}, envs[i], nodes[i])
+				}()
+			}
+			wg.Wait()
+			for i := range s.Body {
+				n.add(nodes[i].steps...)
+				for k, v := range envs[i].vars {
+					env.vars[k] = v
+				}
+			}
+			for _, err := range errs {
+				if err != nil {
+					return nil, false, err
+				}
+			}
+		}
+	}
+	return nil, false, nil
+}
+
+// check avalia uma condição e, quando falha, mostra os valores dos dois lados.
+func (e *Env) check(c lang.Expr) []Failure {
+	b, isBin := c.(*lang.Binary)
+	if isBin && b.Op == "&&" {
+		if f := e.check(b.L); len(f) > 0 {
+			return f
+		}
+		return e.check(b.R)
+	}
+	if isBin && b.Op != "??" && b.Op != "||" {
+		l, err := e.eval(b.L)
+		if err != nil {
+			return []Failure{toFailure(b.Pos, err)}
+		}
+		r, err := e.eval(b.R)
+		if err != nil {
+			return []Failure{toFailure(b.Pos, err)}
+		}
+		if b.Op == "is" {
+			mm, _ := Match(r, l, b.LSrc, b.Pos)
+			return mismatches(mm)
+		}
+		if isShape(l) || isShape(r) {
+			return []Failure{toFailure(b.Pos, fmt.Errorf("para comparar com uma forma use `is`: check %s is ...", b.LSrc))}
+		}
+		v, err := e.binary(b)
+		if err != nil {
+			return []Failure{toFailure(b.Pos, err)}
+		}
+		if ok, is := v.(bool); is {
+			if ok {
+				return nil
+			}
+			want := b.Op + " " + clip(Repr(r), 300)
+			if b.Op == "==" {
+				want = clip(Repr(r), 300)
+			}
+			return []Failure{{Kind: "assertion", Path: b.LSrc, Expected: want, Actual: got(l), File: b.File, Line: b.Line}}
+		}
+	}
+	v, err := e.eval(c)
+	if err != nil {
+		return []Failure{toFailure(c.At(), err)}
+	}
+	ok, is := v.(bool)
+	if !is {
+		return []Failure{toFailure(c.At(), fmt.Errorf("check precisa de uma condição true/false, deu %s", typeName(v)))}
+	}
+	if !ok {
+		return []Failure{{Kind: "assertion", Message: "a condição deu false", File: c.At().File, Line: c.At().Line}}
+	}
+	return nil
+}
+
+func (x *run) step(st *lang.Step, env *Env, n *node) (any, error) {
+	if st.For == nil {
+		return x.once(st, env, n)
+	}
+	l, err := env.eval(st.For.In)
+	items, ok := l.([]any)
+	if err == nil && !ok {
+		err = fail(st.Pos, "o for precisa de uma lista, recebi %s", typeName(l))
+	}
+	if err != nil {
+		n.add(&Step{Action: strings.Join(st.Action, "."), Name: "for", Key: "for", Phase: x.phase, File: st.File, Line: st.Line, Status: Errored, Start: time.Now(), Failures: []Failure{toFailure(st.Pos, err)}})
+		return nil, errStop
+	}
+	out := []any{}
+	for _, it := range items {
+		c := env.child()
+		c.vars[st.For.Var] = it
+		v, err := x.once(st, c, n)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, nil
+}
+
+var interpRE = regexp.MustCompile(`\$\{[^}]*\}`)
+
+// stepLabel dá um nome útil a passos sem descrição e uma chave estável para as estatísticas.
+func stepLabel(st *lang.Step, fields *Object) (name, key string) {
+	act := strings.Join(st.Action, ".")
+	switch act {
+	case "http":
+		for _, v := range verbs {
+			if f := lang.FindField(st.Fields, v); f != nil {
+				key = strings.ToUpper(v) + " " + interpRE.ReplaceAllString(strings.Trim(f.Src, `"'`), "*")
+				name = strings.ToUpper(v)
+				if fields != nil {
+					if u, err := url.Parse(Text(fields.M[v])); err == nil {
+						name += " " + u.RequestURI()
+					}
+				}
+			}
+		}
+	default:
+		for _, k := range []string{"query", "script", "cmd", "address", "for"} {
+			if f := lang.FindField(st.Fields, k); f != nil {
+				key = act + " " + clip(strings.Join(strings.Fields(strings.Trim(f.Src, `"'`)), " "), 60)
+				break
+			}
+		}
+		if key == "" {
+			key = act
+		}
+		if name = strings.TrimPrefix(key, act+" "); name == key {
+			name = ""
+		}
+	}
+	if st.Desc != nil {
+		key = st.DescSrc
+	}
+	return
+}
+
+func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
+	act := strings.Join(st.Action, ".")
+	s := &Step{Action: act, Phase: x.phase, File: st.File, Line: st.Line, Start: time.Now(), SpanID: hexID(8), Status: Passed}
+	s.Name, s.Key = stepLabel(st, nil)
+	s.Key = x.trail + " › " + s.Key
+	n.add(s)
+	t0 := time.Now()
+	end := func(fs ...Failure) (any, error) {
+		s.Ms = ms(time.Since(t0))
+		s.Failures = fs
+		s.Status = Failed
+		if fs[0].Kind == "error" {
+			s.Status = Errored
+		}
+		return nil, errStop
+	}
+	if w := lang.FindField(st.Fields, "when"); w != nil {
+		v, err := env.eval(w.Val)
+		b, ok := v.(bool)
+		if err == nil && !ok {
+			err = fail(w.Pos, "`when` precisa dar true ou false, deu %s", typeName(v))
+		}
+		if err != nil {
+			return end(toFailure(w.Pos, err))
+		}
+		if !b {
+			s.Status = Skipped
+			return nil, nil
+		}
+	}
+	if st.Desc != nil {
+		v, err := env.eval(st.Desc)
+		if err != nil {
+			return end(toFailure(st.Pos, err))
+		}
+		s.Name = Text(v)
+	}
+	var args, metaF []*lang.Field
+	var expect *lang.Field
+	for _, f := range st.Fields {
+		switch {
+		case len(f.Path) == 1 && f.Path[0] == "expect":
+			expect = f
+		case slices.Contains(lang.StepMeta, f.Path[0]):
+			if f.Path[0] != "when" {
+				metaF = append(metaF, f)
+			}
+		default:
+			args = append(args, f)
+		}
+	}
+	m, err := env.object(metaF)
+	if err != nil {
+		return end(toFailure(st.Pos, err))
+	}
+	fields, err := env.object(args)
+	if err != nil {
+		return end(toFailure(st.Pos, err))
+	}
+	if st.Desc == nil {
+		s.Name, _ = stepLabel(st, fields)
+	}
+	dur := func(k string, def time.Duration) (time.Duration, error) {
+		v, ok := m.M[k]
+		if !ok {
+			return def, nil
+		}
+		d, ok := v.(time.Duration)
+		if !ok {
+			return 0, fail(st.Pos, "`%s` precisa ser uma duração, recebi %s", k, typeName(v))
+		}
+		return d, nil
+	}
+	timeout, e1 := dur("timeout", x.eng.opt.Timeout)
+	eventually, e2 := dur("eventually", 0)
+	every, e3 := dur("every", 250*time.Millisecond)
+	if err := errors.Join(e1, e2, e3); err != nil {
+		return end(toFailure(st.Pos, err))
+	}
+
+	comp, cmod := resolve(env.mod, st.Action)
+	var a *action
+	if comp == nil {
+		if a = actions[act]; a == nil {
+			for _, p := range env.mod.File.Plugins {
+				if p.Name == act {
+					v, err := (&Env{vars: map[string]any{}, mod: env.mod, eng: x.eng}).eval(p.Val)
+					var argv []string
+					if err == nil {
+						argv, err = strList(v)
+					}
+					if err != nil || len(argv) == 0 {
+						return end(toFailure(p.Pos, fmt.Errorf("plugin %s inválido: use um caminho ou uma lista", act)))
+					}
+					a = &action{run: doPlugin(argv)}
+				}
+			}
+		}
+		if a == nil {
+			return end(toFailure(st.Pos, fmt.Errorf("a ação `%s` não existe", act)))
+		}
+	}
+
+	attempt := func(ctx context.Context) (any, []Failure) {
+		s.Checks = 0
+		var out any
+		if comp != nil {
+			child := &node{}
+			y := *x
+			y.ctx, y.spanID, y.depth, y.trail = ctx, s.SpanID, x.depth+1, act
+			if y.depth > 50 {
+				return nil, []Failure{toFailure(st.Pos, fmt.Errorf("componentes aninhados demais; há recursão?"))}
+			}
+			if x.cleanups == nil {
+				x.mu, x.cleanups = &sync.Mutex{}, &[]cleanup{}
+			}
+			y.mu, y.cleanups = x.mu, x.cleanups // o after do componente roda no fim de quem chamou
+			ce := &Env{vars: map[string]any{}, mod: cmod, eng: x.eng}
+			for _, p := range comp.Params {
+				if v, ok := fields.M[p.Name]; ok {
+					ce.vars[p.Name] = v
+				} else if p.Default != nil {
+					v, err := ce.eval(p.Default)
+					if err != nil {
+						return nil, []Failure{toFailure(p.Pos, err)}
+					}
+					ce.vars[p.Name] = v
+				} else {
+					return nil, []Failure{toFailure(st.Pos, fmt.Errorf("falta o parâmetro `%s`", p.Name))}
+				}
+			}
+			v, _, err := y.stmts(comp.Body, ce, child)
+			s.Steps = child.steps
+			if err != nil {
+				return nil, nil // a falha está nos subpassos
+			}
+			out = v
+		} else {
+			o, err := a.run(ctx, &callCtx{x: x, env: env, step: s, traceparent: "00-" + x.traceID + "-" + s.SpanID + "-01"}, fields)
+			if err != nil {
+				if ctx.Err() != nil && x.ctx.Err() != nil {
+					err = context.Cause(x.ctx)
+				} else if ctx.Err() != nil {
+					err = fmt.Errorf("passou do limite de %s: %w", fmtDur(timeout), err)
+				}
+				return nil, []Failure{toFailure(st.Pos, err)}
+			}
+			out = o
+			if a.implicit != nil && !mentions(expect, a.implicitField) {
+				mm, _ := Match(a.implicit, o.M[a.implicitField], a.implicitField, st.Pos)
+				s.Checks++
+				if len(mm) > 0 {
+					mm[0].Want += " (padrão; declare em expect para mudar)"
+					return out, mismatches(mm)
+				}
+			}
+		}
+		if expect == nil {
+			return out, nil
+		}
+		want, err := env.eval(expect.Val)
+		if err != nil {
+			return nil, []Failure{toFailure(expect.Pos, err)}
+		}
+		mm, c := Match(want, out, "", expect.Pos)
+		s.Checks += c
+		return out, mismatches(mm)
+	}
+
+	deadline := time.Now().Add(eventually)
+	for {
+		s.Attempts++
+		to := timeout
+		if comp != nil {
+			if _, set := m.M["timeout"]; !set {
+				to = 24 * time.Hour // o limite padrão vale para cada passo interno
+			}
+		}
+		ctx, cancel := context.WithTimeout(x.ctx, to)
+		out, fs := attempt(ctx)
+		cancel()
+		inner := comp != nil && len(collect(s.Steps)) > 0
+		if len(fs) == 0 && !inner {
+			s.Ms = ms(time.Since(t0))
+			return out, nil
+		}
+		// A última tentativa acontece no fim do prazo, não antes dele.
+		if left := time.Until(deadline); left <= 0 || x.ctx.Err() != nil || wait(x.ctx, min(every, left)) != nil {
+			if eventually > 0 && len(fs) > 0 {
+				fs[0].Message = strings.TrimSpace(fmt.Sprintf("%s (não aconteceu em %s, %d tentativas)", fs[0].Message, fmtDur(eventually), s.Attempts))
+			}
+			if inner && len(fs) == 0 {
+				s.Ms, s.Status = ms(time.Since(t0)), Failed
+				return nil, errStop
+			}
+			return end(fs...)
+		}
+	}
+}
+
+func mentions(expect *lang.Field, field string) bool {
+	if expect == nil {
+		return false
+	}
+	o, ok := expect.Val.(*lang.Object)
+	if !ok {
+		return true // uma forma nomeada: não dá para saber, então vale só o que ela diz
+	}
+	return slices.ContainsFunc(o.Fields, func(f *lang.Field) bool { return f.Path[0] == field })
+}
+
+func resolve(m *Module, act []string) (*lang.Component, *Module) {
+	k := lang.Resolve(m.File, act)
+	if k != nil && len(act) == 2 {
+		m = m.uses[act[0]]
+	}
+	return k, m
+}
