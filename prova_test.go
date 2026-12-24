@@ -306,6 +306,40 @@ scenario "c" {
 	}
 }
 
+func TestPickByLine(t *testing.T) {
+	p := write1(t, "l.prova", "suite \"s\"\nscenario \"a\" {\n  log 1\n}\n\nscenario \"b\" {\n  log 2\n}\n")
+	for line, want := range map[string]string{"2": "a", "5": "a", "6": "b", "99": "b", "1": ""} {
+		fs, _, err := load([]string{p + ":" + line})
+		got := ""
+		if err == nil {
+			for _, s := range fs[0].Scenarios {
+				got += s.NameSrc
+			}
+		}
+		if got != want || (want == "") != (err != nil) {
+			t.Errorf("linha %s: %q %v", line, got, err)
+		}
+	}
+	if fs, _, err := load([]string{p + ":2", p + ":6"}); err != nil || len(fs) != 1 || len(fs[0].Scenarios) != 2 {
+		t.Error(fs, err)
+	}
+}
+
+// Os editores colorem os tipos por uma lista própria; ela não pode ficar para trás.
+func TestEditorsKnowAllTypes(t *testing.T) {
+	for _, p := range []string{"editors/tree-sitter-prova/queries/highlights.scm", "editors/zed/languages/prova/highlights.scm", "editors/vscode/syntaxes/prova.tmLanguage.json"} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for n := range engine.Types {
+			if !regexp.MustCompile(`["|(]` + n + `["|)]`).Match(b) {
+				t.Errorf("%s não conhece o tipo %s", p, n)
+			}
+		}
+	}
+}
+
 func TestFailFast(t *testing.T) {
 	r := exec1(t, "scenario \"a\" { check false }\nscenario \"b\" {\n repeat: 5\n sleep { for: 1ms }\n}\nsuite \"s\" { serial: true }", engine.Options{FailFast: true})
 	if r.Totals.Failed != 1 || r.Totals.Skipped != 5 {

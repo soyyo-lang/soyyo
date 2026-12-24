@@ -1,0 +1,8 @@
+{
+  "name": "tree-sitter-prova",
+  "version": "0.2.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": { "build": "tree-sitter generate --abi 14", "test": "tree-sitter test" },
+  "devDependencies": { "tree-sitter-cli": "0.27.3" }
+}

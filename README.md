@@ -57,7 +57,8 @@ A comparação usa o p95 quando há 20 ou mais amostras dos dois lados, senão a
 | `internal/engine` | avaliação, formas, ações, execução paralela |
 | `internal/report` | console, HTML, JUnit, JSON, OTLP |
 | `internal/lsp`, `mcp.go` | servidor de linguagem e servidor MCP |
-| `editors/vscode` | extensão do VS Code |
+| `editors/vscode`, `editors/zed` | extensões de editor |
+| `editors/tree-sitter-prova` | gramática usada pelo Zed; serve também a Neovim e Helix |
 | `CLAUDE.md`, `.claude`, `.mcp.json` | configuração para o Claude Code |
 
 Para criar uma ação nativa, acrescente uma entrada no mapa de `internal/engine/actions.go`: verificador e `prova docs` passam a conhecê-la.

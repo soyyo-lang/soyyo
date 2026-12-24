@@ -35,7 +35,8 @@ var starter string
 const usage = `prova: testes de integração legíveis, em um binário só
 
 Uso:
-  prova run [arquivos ou pastas]    executa os cenários (padrão: pasta atual)
+  prova run [arquivos ou pastas]    executa os cenários (padrão: pasta atual);
+                                    arquivo.prova:12 roda só o cenário da linha 12
   prova check [arquivos ou pastas]  confere os arquivos sem executar nada
   prova fmt [--check] [caminhos]    formata os arquivos
   prova list [caminhos]             lista cenários e tags
@@ -178,7 +179,9 @@ func diags(err error) []lang.Problem {
 }
 
 // load lê e verifica tudo, sem repetir problemas de módulos importados por vários arquivos.
+// Um caminho pode terminar em :linha para escolher só o cenário que contém aquela linha.
 func load(paths []string) (files []*lang.File, probs []lang.Problem, err error) {
+	paths, lines := splitLines(paths)
 	list, err := find(paths)
 	if err != nil {
 		return nil, nil, err
@@ -193,6 +196,11 @@ func load(paths []string) (files []*lang.File, probs []lang.Problem, err error) 
 		} else {
 			files = append(files, f)
 			ps = lang.CheckFile(f, reg)
+			if a, _ := filepath.Abs(p); len(lines[a]) > 0 {
+				if err := pick(f, lines[a]); err != nil {
+					return nil, nil, err
+				}
+			}
 		}
 		for _, x := range ps {
 			if k := x.Error(); !seen[k] {
@@ -202,6 +210,42 @@ func load(paths []string) (files []*lang.File, probs []lang.Problem, err error) 
 		}
 	}
 	return files, probs, nil
+}
+
+var lineRE = regexp.MustCompile(`^(.+):(\d+)$`)
+
+func splitLines(paths []string) (out []string, lines map[string][]int) {
+	lines = map[string][]int{}
+	for _, p := range paths {
+		if m := lineRE.FindStringSubmatch(p); m != nil {
+			if _, err := os.Stat(p); err != nil { // um arquivo pode mesmo ter : no nome
+				p = m[1]
+				a, _ := filepath.Abs(p)
+				n, _ := strconv.Atoi(m[2])
+				lines[a] = append(lines[a], n)
+			}
+		}
+		out = append(out, p)
+	}
+	return
+}
+
+// pick deixa no arquivo só os cenários das linhas pedidas. Cada cenário vai até o início do próximo.
+func pick(f *lang.File, lines []int) error {
+	var keep []*lang.Scenario
+	for i, s := range f.Scenarios {
+		for _, n := range lines {
+			if n >= s.Line && (i == len(f.Scenarios)-1 || n < f.Scenarios[i+1].Line) {
+				keep = append(keep, s)
+				break
+			}
+		}
+	}
+	if len(keep) == 0 {
+		return fmt.Errorf("%s: nenhum cenário na linha %d", f.Path, lines[0])
+	}
+	f.Scenarios = keep
+	return nil
 }
 
 func show(probs []lang.Problem) (errs int) {

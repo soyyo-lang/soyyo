@@ -234,7 +234,7 @@ const docsURI = "prova://docs/linguagem"
 func (s *mcpServer) tools() []obj {
 	str := func(d string) obj { return obj{"type": "string", "description": d} }
 	list := func(d string) obj { return obj{"type": "array", "items": obj{"type": "string"}, "description": d} }
-	paths := list("Arquivos ou pastas, relativos à raiz do servidor. Padrão: a raiz inteira")
+	paths := list("Arquivos ou pastas, relativos à raiz do servidor; arquivo.prova:12 escolhe o cenário da linha 12. Padrão: a raiz inteira")
 	tool := func(name, title, desc string, ann, props obj, req ...string) obj {
 		sc := obj{"type": "object", "properties": props, "additionalProperties": false}
 		if len(req) > 0 {

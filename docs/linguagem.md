@@ -203,6 +203,10 @@ scenario "publica evento" {
 }
 ```
 
+## Rodar
+
+`prova run pasta`, `prova run arquivo.prova` ou `prova run arquivo.prova:12`, que roda só o cenário da linha 12.
+
 ## Boas práticas
 
 - Um comportamento por cenário, com nome que descreve o comportamento.

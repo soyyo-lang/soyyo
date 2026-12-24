@@ -10,6 +10,28 @@ code --install-extension prova.vsix
 
 Se o `prova` não estiver no PATH, ajuste `prova.path` nas configurações. Para gerar a extensão: `cd editors/vscode && npm install && npm run package`.
 
+## Zed
+
+Precisa do [rustup](https://rustup.rs), porque o Zed compila a extensão na sua máquina, e do `prova` no PATH.
+
+1. `mise run ext:zed`, na raiz do projeto. A gramática precisa estar em um commit, que pode ser só local.
+2. No Zed, abra a paleta de comandos, rode `zed: install dev extension` e escolha a pasta `editors/zed`.
+3. Se algo falhar, veja o motivo com `zed: open log`.
+
+O que vem junto: cores, erros, completar, formatação, lista de símbolos e o botão de rodar ao lado de cada `scenario` e de `suite`. Repita os passos 1 e 2 quando a gramática mudar.
+
+Para usar um executável fora do PATH, em `settings.json`:
+
+```json
+{ "lsp": { "prova": { "binary": { "path": "/caminho/do/prova" } } } }
+```
+
+O botão de rodar sempre usa o `prova` do PATH. Para o assistente do Zed usar o servidor MCP, no mesmo arquivo:
+
+```json
+{ "context_servers": { "prova": { "command": "prova", "args": ["mcp"] } } }
+```
+
 ## Neovim 0.11 ou mais novo
 
 ```lua
