@@ -60,6 +60,33 @@ description = "Gera editors/vscode/prova.vsix"
 dir = "editors/vscode"
 run = ["npm ci", "npm run package"]
 
+[tasks.grammar]
+description = "Regenera e testa a gramática tree-sitter e atualiza a cópia do Zed"
+dir = "editors/tree-sitter-prova"
+run = [
+  "npm ci",
+  "npm run build",
+  "npm test",
+  "cp queries/highlights.scm ../zed/languages/prova/highlights.scm",
+]
+
+[tasks."ext:zed"]
+description = "Prepara editors/zed para o comando `zed: install dev extension`"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+dir=editors/tree-sitter-prova
+if [ -n "$(git status --porcelain -- $dir)" ]; then
+  echo "faça commit de $dir antes: o Zed lê a gramática do git, não da pasta" >&2
+  exit 1
+fi
+rev="$(git log -1 --format=%H -- $dir)"
+[ -n "$rev" ] || { echo "a gramática ainda não está em nenhum commit" >&2; exit 1; }
+repo="${ZED_REPOSITORY:-file://$PWD}"
+sed -e "s|@REPOSITORY@|$repo|g" -e "s|@REV@|$rev|g" editors/zed/extension.toml.in > editors/zed/extension.toml
+echo "pronto. No Zed: comando 'zed: install dev extension' e escolha $PWD/editors/zed"
+'''
+
 [tasks.dist]
 description = "Gera em dist/ os binários de todas as plataformas e os checksums"
 run = '''

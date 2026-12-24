@@ -6,6 +6,11 @@
 *.vsix
 /editors/vscode/dist/
 node_modules/
+# gerados por mise run ext:zed e pelo Zed
+/editors/zed/extension.toml
+/editors/zed/extension.wasm
+/editors/zed/grammars/
+/editors/zed/target/
 
 # local
 .env

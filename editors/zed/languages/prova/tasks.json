@@ -1,0 +1,14 @@
+[
+  {
+    "label": "prova: cenário da linha $ZED_ROW",
+    "command": "prova",
+    "args": ["run", "$ZED_FILE:$ZED_ROW", "-v"],
+    "tags": ["prova-scenario"]
+  },
+  {
+    "label": "prova: $ZED_FILENAME",
+    "command": "prova",
+    "args": ["run", "$ZED_FILE"],
+    "tags": ["prova-file"]
+  }
+]

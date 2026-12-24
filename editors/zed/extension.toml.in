@@ -1,0 +1,16 @@
+id = "prova"
+name = "Prova"
+version = "0.2.0"
+schema_version = 1
+authors = ["Natan"]
+description = "Testes de integração em .prova: cores, erros, completar, formatação e execução"
+repository = "@REPOSITORY@"
+
+[language_servers.prova]
+name = "Prova"
+languages = ["Prova"]
+
+[grammars.prova]
+repository = "@REPOSITORY@"
+rev = "@REV@"
+path = "editors/tree-sitter-prova"

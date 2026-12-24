@@ -8,3 +8,7 @@ updates:
     directory: /editors/vscode
     schedule: { interval: monthly }
     cooldown: { default-days: 7 }
+  - package-ecosystem: cargo
+    directory: /editors/zed
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
