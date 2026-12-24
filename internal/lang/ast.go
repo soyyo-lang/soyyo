@@ -1,0 +1,167 @@
+package lang
+
+type Expr interface{ At() Pos }
+
+type (
+	Lit struct {
+		Pos
+		V any
+	}
+	Interp struct {
+		Pos
+		Parts []Expr
+	} // Lit(string) ou expressão
+	Ident struct {
+		Pos
+		Name string
+	}
+	Select struct {
+		Pos
+		X    Expr
+		Name string
+	}
+	Index struct {
+		Pos
+		X, I Expr
+	}
+	Call struct {
+		Pos
+		Fn   string
+		Args []Expr
+	}
+	Unary struct {
+		Pos
+		Op string
+		X  Expr
+	} // -x  !x  e as restrições >x <x >=x <=x !=x =~x !~x
+	Binary struct {
+		Pos
+		Op         string
+		L, R       Expr
+		LSrc, RSrc string
+	}
+	List struct {
+		Pos
+		Elems []Expr
+		Open  bool
+		Rest  Expr
+	} // [a, b, ...T]
+	Object struct {
+		Pos
+		Fields []*Field
+	}
+)
+
+func (p Pos) At() Pos { return p }
+
+type Field struct {
+	Pos
+	Path     []string // body.items.0.id
+	Optional bool
+	Val      Expr
+	Src      string // texto original do valor
+}
+
+type For struct {
+	Var string
+	In  Expr
+}
+
+type Stmt interface{ At() Pos }
+
+type (
+	Let struct {
+		Pos
+		Name string
+		Val  Expr
+		Step *Step
+	}
+	Step struct {
+		Pos
+		Action  []string
+		Desc    Expr
+		DescSrc string
+		For     *For
+		Fields  []*Field
+	}
+	Check struct {
+		Pos
+		Cond Expr
+		Msg  Expr
+		Src  string
+	}
+	Parallel struct {
+		Pos
+		Body []Stmt
+	}
+	Defer struct {
+		Pos
+		Body []Stmt
+	}
+	Return struct {
+		Pos
+		Val Expr
+	}
+	Log struct {
+		Pos
+		Val Expr
+	}
+)
+
+type Param struct {
+	Pos
+	Name    string
+	Default Expr
+}
+
+type Component struct {
+	Pos
+	Name   string
+	Doc    string
+	Params []Param
+	Body   []Stmt
+}
+
+type Scenario struct {
+	Pos
+	Name    Expr
+	NameSrc string
+	For     *For
+	Meta    []*Field
+	Body    []Stmt
+}
+
+type Use struct {
+	Pos
+	Path, As string
+	Mod      *File
+}
+
+type VarDecl struct {
+	Pos
+	Name     string
+	Val      Expr
+	Override bool // var (aceita --var) x let
+}
+
+type File struct {
+	Path                                 string
+	Src                                  string
+	Name                                 string
+	SuiteMeta                            []*Field
+	Uses                                 []*Use
+	Plugins                              []*VarDecl
+	Vars                                 []*VarDecl
+	Components                           []*Component
+	Before, BeforeEach, After, AfterEach []Stmt
+	Scenarios                            []*Scenario
+}
+
+func FindField(fs []*Field, name string) *Field {
+	for _, f := range fs {
+		if len(f.Path) == 1 && f.Path[0] == name {
+			return f
+		}
+	}
+	return nil
+}

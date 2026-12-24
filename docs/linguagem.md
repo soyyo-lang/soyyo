@@ -1,0 +1,211 @@
+# A linguagem Prova
+
+Arquivos `.prova` descrevem testes de integração. Três regras cobrem quase tudo:
+
+1. `let nome = valor` dá nome a um valor.
+2. `campo: valor` descreve qualquer coisa: requisição, corpo ou assertion.
+3. `acao "descrição" { campos }` é um passo. A descrição é opcional.
+
+Comentários começam com `#` ou `//`. Campos se separam por vírgula ou quebra de linha.
+
+```prova
+suite "Pedidos" { tags: ["api"] }
+
+var base = env("BASE_URL", "http://localhost:8080")
+
+scenario "cria um pedido" {
+  let pedido = http "cria" {
+    post: "${base}/pedidos"
+    body: { item: "livro", qtd: 2 }
+    expect {
+      status: 201
+      time: <500ms
+      body: { id: int & >0, situacao: "novo" | "pago" }
+    }
+  }
+  check pedido.body.total == pedido.body.qtd * 10, "total errado"
+}
+```
+
+## Estrutura de um arquivo
+
+| Declaração | Para que serve |
+|---|---|
+| `suite "nome" { ... }` | nome e opções: `tags`, `serial`, `timeout`, `lock` |
+| `use "lib/x.prova" as x` | importa componentes, `var` e `let` de outro arquivo |
+| `var nome = padrão` | valor que `--var nome=...` pode trocar |
+| `let nome = valor` | valor fixo ou forma reutilizável |
+| `plugin nome = "./programa"` | cria uma ação a partir de um programa externo |
+| `component nome(a, b = 1) { ... }` | passos reutilizáveis |
+| `before { }` / `after { }` | uma vez por suite; os `let` do before valem em todos os cenários |
+| `before each { }` / `after each { }` | em volta de cada cenário |
+| `scenario "nome" { ... }` | um teste |
+
+Um arquivo sem `scenario` é uma biblioteca: pode ser importado, mas não roda sozinho.
+
+## Passos
+
+Dentro de um bloco:
+
+| Instrução | Efeito |
+|---|---|
+| `acao "descrição" { ... }` | executa |
+| `let r = acao { ... }` | executa e guarda o resultado |
+| `let x = valor` | guarda um valor |
+| `check condição, "mensagem"` | compara valores entre si |
+| `parallel { ... }` | roda as instruções ao mesmo tempo |
+| `after { ... }` | agenda limpeza para o fim do cenário |
+| `log "texto"` | aparece na saída |
+
+Campos que todo passo aceita, inclusive chamadas a componentes:
+
+- `expect`: a forma esperada do resultado
+- `eventually: 5s`: tenta de novo até passar ou acabar o prazo; `every: 100ms` muda o intervalo (padrão 250ms)
+- `timeout: 2s`: limite de cada tentativa (padrão 30s)
+- `when: condição`: pula o passo se for falsa
+
+Repetição de um passo: `http "apaga ${id}" for id in [1, 2] { ... }`. O resultado é uma lista.
+
+O primeiro passo que falha encerra o cenário. Um `expect` mostra todas as diferenças de uma vez.
+
+**Padrões que evitam testes que passam por engano:** sem `expect.status`, `http` exige status < 400; sem `expect.code`, `exec` exige código 0.
+
+## Assertions
+
+Escreva a forma do resultado. Um valor exato é só a forma mais restrita.
+
+| Forma | Aceita |
+|---|---|
+| `201`, `"livro"`, `true`, `null` | exatamente isso |
+| `>0`, `<=500ms`, `!=""` | comparação |
+| `=~'^PED-\d+$'`, `!~'erro'` | regex, casa ou não casa |
+| `int`, `string`, `uuid`, `datetime`... | tipo ou formato |
+| `int & >0 & <100` | todas as condições |
+| `"novo" \| "pago"` | qualquer uma |
+| `!"cancelado"` | tudo menos isso |
+| `{ a: int }` | objeto com esses campos; campos extras são aceitos |
+| `{ a?: int }` | campo opcional |
+| `{ a: absent }` | o campo não pode existir |
+| `exact({ a: int })` | recusa campos extras |
+| `[1, 2]` | exatamente esses itens |
+| `[...int]` | lista de qualquer tamanho, todos int |
+| `[1, ...]` | começa com 1 |
+| `contains({ id: 3 })` | algum item casa; em texto, contém o trecho |
+| `len(>2)` | tamanho |
+
+Caminhos com ponto evitam aninhar: `body.itens.0.id: 7`. Chaves com hífen precisam de aspas: `"content-type": =~"json"`.
+
+Formas são valores: dê nome com `let`, junte com `+`, use `is` dentro de um `check`.
+
+```prova
+let Pedido = { id: int & >0, total: >=0 }
+
+scenario "formas" {
+  let r = { id: 1, total: 10, item: "livro" }
+  check r is Pedido
+  check r is Pedido + { item: string }
+}
+```
+
+## Reuso
+
+```prova
+let base = "http://localhost:8080"
+
+component pedido_temporario(token, item = "livro") {
+  doc: "Cria um pedido e o apaga no fim do cenário"
+  let r = http "cria" {
+    post: "${base}/pedidos"
+    auth: { bearer: token }
+    body: { item: item }
+    expect { status: 201 }
+  }
+  after { http "apaga" { delete: "${base}/pedidos/${r.body.id}", auth: { bearer: token } } }
+  return r.body
+}
+
+scenario "usa o componente" {
+  let pedido = pedido_temporario { token: "abc" }
+  check pedido.id > 0
+}
+```
+
+O `after` de um componente roda no fim do cenário que o chamou, mesmo se ele falhar. As limpezas rodam da última para a primeira. Registre o `after` logo depois do passo que cria o recurso: ele só vale a partir do ponto em que aparece.
+
+De outro arquivo, chame com o nome do módulo:
+
+```prova
+use "lib/pedidos.prova" as pedidos
+
+scenario "usa o módulo" {
+  let sessao = pedidos.login { user: "ana" }
+  pedidos.pedido_temporario { token: sessao.token, qtd: 3 }
+}
+```
+
+## Um cenário para vários dados
+
+```prova
+scenario "recusa ${c.nome}" for c in [
+  { nome: "zero", qtd: 0 },
+  { nome: "negativo", qtd: -1 },
+] {
+  http { post: "http://localhost:8080/pedidos", body: { qtd: c.qtd }, expect { status: 422 } }
+}
+```
+
+A lista pode vir de um arquivo: `for c in json(file("casos.json"))`.
+
+## Paralelismo
+
+Cenários de todos os arquivos rodam em paralelo, até `--parallel N` de cada vez. Por isso cada cenário deve criar os próprios dados.
+
+- `suite "x" { serial: true }`: os cenários desse arquivo rodam em ordem, um por vez
+- `lock: "estoque"`: cenários com o mesmo lock nunca rodam juntos, mesmo em arquivos diferentes
+- `parallel { ... }`: passos simultâneos dentro de um cenário
+
+## Desempenho
+
+```prova
+scenario "consulta rápida" {
+  repeat: 100
+  perf: { p95: <300ms, error_rate: <1% }
+  http { get: "http://localhost:8080/pedidos" }
+}
+```
+
+`perf` avalia a duração do cenário somando todas as repetições. Campos: `p50`, `p90`, `p95`, `p99`, `min`, `max`, `mean`, `error_rate`. Qualquer repetição que falhe ainda reprova a execução.
+
+## Opções de um cenário
+
+`tags`, `repeat`, `perf`, `lock`, `timeout`, `when`, `doc`.
+
+## Valores
+
+- Texto: `"com ${interpolação}"`, `'literal, bom para regex'`, `"""várias linhas"""`. Para escrever `${` literal use `\${`.
+- Números `10`, `1.5`; durações `500ms`, `2s`, `1m30s`; porcentagem `1%`; tamanho `10kb`.
+- Acesso: `r.body.itens.0.id`, `r.body.itens[-1]`, `r.headers."content-type"`.
+- `valor ?? padrão` cobre null e campo inexistente.
+- `secret(valor)` esconde o valor em toda saída, relatório e telemetria.
+- `+` soma números, junta listas e junta objetos (o da direita vence).
+
+Não existe `if` nem definição de funções. Use `when`, `for` e componentes; para lógica de verdade, um `exec` ou um plugin.
+
+## Plugins
+
+Um plugin é qualquer programa. Ele recebe na entrada padrão `{"fields": {...}, "dir": "...", "traceparent": "..."}` e escreve um objeto JSON na saída padrão. Sair com código diferente de zero é erro, e o stderr vira a mensagem.
+
+```prova
+plugin kafka = ["python3", "./plugins/kafka.py"]
+
+scenario "publica evento" {
+  kafka "lê o tópico" { topico: "pedidos", eventually: 10s, expect { mensagens: contains({ id: 1 }) } }
+}
+```
+
+## Boas práticas
+
+- Um comportamento por cenário, com nome que descreve o comportamento.
+- `eventually` no lugar de `sleep`.
+- Verifique só o que importa para o cenário: formas aceitam campos extras de propósito.
+- Rode `prova check` depois de editar: ele acha nomes, campos e parâmetros errados sem executar nada.

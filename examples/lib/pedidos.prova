@@ -1,0 +1,38 @@
+# Componentes e formas compartilhados pelas suites de pedidos.
+
+var base = env("BASE_URL", "http://127.0.0.1:8099")
+
+let Pedido = {
+  id: int & >0
+  item: string & !=""
+  qtd: int & >0
+  total: >=0
+  situacao: "novo" | "pago"
+  criado_em: datetime
+}
+
+component login(user, senha = "segredo123") {
+  doc: "Autentica e devolve { token }"
+
+  let r = http "login" {
+    post: "${base}/login"
+    body: { usuario: user, senha: secret(senha) }
+    expect { body.token: string }
+  }
+  return { token: r.body.token }
+}
+
+component pedido_temporario(token, item = "livro", qtd = 1) {
+  doc: "Cria um pedido e o apaga no fim do cenário, mesmo se ele falhar"
+
+  let r = http "cria pedido" {
+    post: "${base}/pedidos"
+    auth: { bearer: token }
+    body: { item: item, qtd: qtd }
+    expect { status: 201, body: Pedido }
+  }
+  after {
+    http "apaga pedido" { delete: "${base}/pedidos/${r.body.id}", auth: { bearer: token } }
+  }
+  return r.body
+}

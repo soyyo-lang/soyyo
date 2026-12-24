@@ -1,0 +1,287 @@
+package lsp
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"prova/internal/lang"
+)
+
+// sym é um nome visível em um ponto do arquivo.
+type sym struct {
+	name   string
+	kind   string // let, var, parâmetro, for, módulo, plugin
+	action []string
+	path   string // módulo: caminho do use
+	pos    lang.Pos
+}
+
+// frame é um bloco aberto. O contexto do cursor é a pilha de frames mais a instrução em andamento.
+type frame struct {
+	kind    string // top suite body step expect perf object list paren params
+	name    string // body: scenario, component, before, after, parallel, each
+	action  []string
+	inShape bool
+	vars    []sym
+	pend    []sym
+	keys    []string
+	stmt    []lang.Token
+}
+
+type scan struct {
+	frames []*frame
+	suite  []sym // definidos em before e visíveis nos cenários
+}
+
+func isOp(t lang.Token, s ...string) bool { return t.Kind == lang.OP && slices.Contains(s, t.Text) }
+func isID(t lang.Token, s ...string) bool {
+	return t.Kind == lang.IDENT && (len(s) == 0 || slices.Contains(s, t.Text))
+}
+
+// asStep reconhece `acao.nome` seguido de texto, de for ou do fim.
+func asStep(s []lang.Token) []string {
+	if len(s) == 0 || !isID(s[0]) || isID(s[0], "check", "log", "return", "let") {
+		return nil
+	}
+	p := []string{s[0].Text}
+	i := 1
+	for i+1 < len(s) && isOp(s[i], ".") && isID(s[i+1]) {
+		p = append(p, s[i+1].Text)
+		i += 2
+	}
+	if i == len(s) || s[i].Kind == lang.STRING || isID(s[i], "for") || isOp(s[i], "}") {
+		return p
+	}
+	return nil
+}
+
+func afterLet(s []lang.Token) []lang.Token {
+	if len(s) >= 3 && isID(s[0], "let") && isOp(s[2], "=") {
+		return s[3:]
+	}
+	return s
+}
+
+func forVar(s []lang.Token) (o []sym) {
+	for i := 0; i+2 < len(s); i++ {
+		if isID(s[i], "for") && isID(s[i+1]) && isID(s[i+2], "in") {
+			o = append(o, sym{name: s[i+1].Text, kind: "for", pos: s[i+1].Pos})
+		}
+	}
+	return
+}
+
+// end encerra a instrução atual e registra o que ela define.
+func (f *frame) end() {
+	s := f.stmt
+	f.stmt = nil
+	if len(s) == 0 {
+		return
+	}
+	switch {
+	case f.kind == "params" && isID(s[0]):
+		f.pend = append(f.pend, sym{name: s[0].Text, kind: "parâmetro", pos: s[0].Pos})
+	case (f.kind == "top" || f.kind == "body") && len(s) >= 2 && isID(s[0], "let", "var", "plugin") && isID(s[1]):
+		v := sym{name: s[1].Text, kind: s[0].Text, pos: s[1].Pos}
+		if f.kind == "body" {
+			v.action = asStep(afterLet(s))
+		}
+		f.vars = append(f.vars, v)
+	case f.kind == "top" && isID(s[0], "use") && len(s) >= 2 && s[1].Kind == lang.STRING:
+		p := strings.Trim(s[1].Text, `"'`)
+		v := sym{name: strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".prova"), kind: "módulo", path: p, pos: s[1].Pos}
+		if len(s) >= 4 && isID(s[2], "as") {
+			v.name, v.pos = s[3].Text, s[3].Pos
+		}
+		f.vars = append(f.vars, v)
+	case f.kind != "top" && f.kind != "body" && f.kind != "list" && f.kind != "paren":
+		f.keys = append(f.keys, strings.Trim(s[0].Text, `"'`))
+	}
+}
+
+func (f *frame) open(br string) *frame {
+	s := f.stmt
+	n := &frame{kind: "object", inShape: f.inShape || f.kind == "expect" || f.kind == "perf"}
+	if br == "(" || br == "[" {
+		n.kind = map[string]string{"(": "paren", "[": "list"}[br]
+		if br == "(" && f.kind == "top" && len(s) > 0 && isID(s[0], "component") {
+			n.kind = "params"
+		}
+		return n
+	}
+	switch f.kind {
+	case "top":
+		if len(s) == 0 {
+			break
+		}
+		switch t := s[0].Text; t {
+		case "suite":
+			n.kind = "suite"
+		case "scenario", "component", "before", "after":
+			n.kind, n.name = "body", t
+			if len(s) > 1 && isID(s[1], "each") {
+				n.name = "each"
+			}
+			n.vars = append(forVar(s), f.pend...)
+			f.pend = nil
+		}
+	case "body":
+		if len(s) == 1 && isID(s[0], "parallel", "after") {
+			n.kind, n.name = "body", s[0].Text
+		} else if len(s) > 0 && isID(s[0], "perf") {
+			n.kind = "perf"
+		} else if a := asStep(afterLet(s)); a != nil {
+			n.kind, n.action, n.vars = "step", a, forVar(s)
+		}
+	case "step":
+		if len(s) > 0 && isID(s[0], "expect") {
+			n.kind, n.action = "expect", f.action
+		}
+	}
+	return n
+}
+
+func scanTokens(toks []lang.Token) *scan {
+	sc := &scan{frames: []*frame{{kind: "top"}}}
+	for i, t := range toks {
+		f := sc.frames[len(sc.frames)-1]
+		switch {
+		case t.Kind == lang.EOF || t.Kind == lang.COMMENT:
+		case t.Kind == lang.NL:
+			cont := i > 0 && (isOp(toks[i-1], "=", ":", "&", "|", "&&", "||", "??", "==", "!=", "<", ">", "<=", ">=", "+", "-", "*", "/"))
+			if f.kind != "list" && f.kind != "paren" && f.kind != "params" && !cont {
+				f.end()
+			}
+		case isOp(t, ","):
+			f.end()
+		case isOp(t, "{", "[", "("):
+			sc.frames = append(sc.frames, f.open(t.Text))
+		case isOp(t, "}", "]", ")"):
+			if len(sc.frames) == 1 {
+				continue
+			}
+			f.end()
+			sc.frames = sc.frames[:len(sc.frames)-1]
+			up := sc.frames[len(sc.frames)-1]
+			switch {
+			case f.kind == "params":
+				up.pend = f.pend
+			case f.kind == "body" && f.name == "parallel":
+				up.vars = append(up.vars, f.vars...)
+			case f.kind == "body" && (f.name == "before" || f.name == "each"):
+				sc.suite = append(sc.suite, f.vars...)
+			}
+			up.stmt = append(up.stmt, lang.Token{Kind: lang.OP, Text: "}", Pos: t.Pos})
+		default:
+			f.stmt = append(f.stmt, t)
+		}
+	}
+	return sc
+}
+
+func (s *scan) top() *frame { return s.frames[len(s.frames)-1] }
+
+// visible lista os nomes do escopo mais interno para o mais externo.
+func (s *scan) visible() (o []sym) {
+	for i := len(s.frames) - 1; i > 0; i-- {
+		for j := len(s.frames[i].vars) - 1; j >= 0; j-- {
+			o = append(o, s.frames[i].vars[j])
+		}
+	}
+	if len(s.frames) > 1 && s.frames[1].name != "component" {
+		o = append(o, s.suite...)
+	}
+	for j := len(s.frames[0].vars) - 1; j >= 0; j-- {
+		o = append(o, s.frames[0].vars[j])
+	}
+	return
+}
+
+func (s *scan) find(n string) *sym {
+	for _, v := range s.visible() {
+		if v.name == n {
+			return &v
+		}
+	}
+	return nil
+}
+
+// point é tudo o que se sabe sobre uma posição do cursor.
+type point struct {
+	*scan
+	chain   []string // a.b.c até a palavra do cursor
+	idx     int      // qual parte está sob o cursor
+	start   int      // onde a palavra atual começa
+	dotted  bool     // vem depois de um ponto que não faz parte de chain
+	inStr   bool     // dentro de aspas, fora de ${}
+	call    bool     // seguido de (
+	comment bool
+}
+
+var chainRE = regexp.MustCompile(`[\p{L}_][\p{L}\p{N}_]*(\.[\p{L}\p{N}_]*)*$`)
+var wordRE = regexp.MustCompile(`^[\p{L}\p{N}_]+`)
+var lineForRE = regexp.MustCompile(`for\s+([\p{L}_][\p{L}\p{N}_]*)\s+in\b`)
+
+// at analisa a posição off. Com whole, a palavra vai até o fim (hover); sem, até o cursor (completar).
+func at(src string, off int, whole bool) *point {
+	end := off
+	if whole {
+		end += len(wordRE.FindString(src[off:]))
+	}
+	c := chainRE.FindString(src[:end])
+	begin := end - len(c)
+	p := &point{start: end}
+	if c != "" {
+		p.chain = strings.Split(c, ".")
+		p.idx = len(p.chain) - 1
+		p.start = end - len(p.chain[p.idx])
+	}
+	p.dotted = begin > 0 && src[begin-1] == '.'
+	p.call = strings.HasPrefix(src[end:], "(")
+	head := src[:begin]
+	toks, open := lang.LexTolerant(head, lang.Pos{Line: 1, Col: 1})
+	if n := len(toks); open < 0 && n > 1 && toks[n-2].Kind == lang.COMMENT {
+		p.comment = true
+	}
+	p.scan = scanTokens(toks)
+	if open >= 0 {
+		frag := head[open:]
+		k := strings.LastIndex(frag, "${")
+		if frag[0] == '\'' || k < 0 || strings.Contains(frag[k:], "}") {
+			p.inStr = true
+			return p
+		}
+		in, _ := lang.LexTolerant(frag[k+2:], lang.Pos{})
+		f := &frame{kind: "paren", stmt: nil}
+		for _, t := range in {
+			if t.Kind != lang.EOF {
+				f.stmt = append(f.stmt, t)
+			}
+		}
+		// Em `scenario "x ${c.nome}" for c in ...` o nome só é definido depois.
+		rest := src[end:]
+		if n := strings.IndexByte(rest, '\n'); n >= 0 {
+			rest = rest[:n]
+		}
+		if m := lineForRE.FindStringSubmatchIndex(rest); m != nil {
+			line := strings.Count(src[:end], "\n") + 1
+			ls := strings.LastIndexByte(src[:end], '\n') + 1
+			f.vars = []sym{{name: rest[m[2]:m[3]], kind: "for", pos: lang.Pos{Line: line, Col: utf8.RuneCountInString(src[ls:end+m[2]]) + 1}}}
+		}
+		p.frames = append(p.frames, f)
+	}
+	return p
+}
+
+// actionPos: aqui começa um passo. keyPos: aqui começa um campo.
+func (p *point) actionPos() bool {
+	f := p.top()
+	return f.kind == "body" && len(afterLet(f.stmt)) == 0
+}
+
+func (p *point) keyPos() bool {
+	f := p.top()
+	return len(f.stmt) == 0 && slices.Contains([]string{"suite", "step", "expect", "perf", "object"}, f.kind)
+}
