@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 // sym é um nome visível em um ponto do arquivo.
@@ -91,7 +91,7 @@ func (f *frame) end() {
 		f.vars = append(f.vars, v)
 	case f.kind == "top" && isID(s[0], "use") && len(s) >= 2 && s[1].Kind == lang.STRING:
 		p := strings.Trim(s[1].Text, `"'`)
-		v := sym{name: strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".prova"), kind: "módulo", path: p, pos: s[1].Pos}
+		v := sym{name: strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".soyyo"), kind: "módulo", path: p, pos: s[1].Pos}
 		if len(s) >= 4 && isID(s[2], "as") {
 			v.name, v.pos = s[3].Text, s[3].Pos
 		}

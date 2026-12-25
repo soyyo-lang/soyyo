@@ -1,4 +1,4 @@
-// Prova: testes de integração legíveis, em um binário só.
+// Soyyo: testes de integração legíveis, em um binário só.
 package main
 
 import (
@@ -20,33 +20,33 @@ import (
 	"syscall"
 	"time"
 
-	"prova/internal/engine"
-	"prova/internal/lang"
-	"prova/internal/lsp"
-	"prova/internal/report"
+	"soyyo/internal/engine"
+	"soyyo/internal/lang"
+	"soyyo/internal/lsp"
+	"soyyo/internal/report"
 )
 
 //go:embed docs/linguagem.md
 var guide string
 
-//go:embed docs/exemplo.prova
+//go:embed docs/exemplo.soyyo
 var starter string
 
-const usage = `prova: testes de integração legíveis, em um binário só
+const usage = `soyyo: testes de integração legíveis, em um binário só
 
 Uso:
-  prova run [arquivos ou pastas]    executa os cenários (padrão: pasta atual);
-                                    arquivo.prova:12 roda só o cenário da linha 12
-  prova check [arquivos ou pastas]  confere os arquivos sem executar nada
-  prova fmt [--check] [caminhos]    formata os arquivos
-  prova list [caminhos]             lista cenários e tags
-  prova init [pasta]                cria um exemplo para começar
-  prova docs [--json]               mostra a linguagem inteira (bom para dar a uma IA)
-  prova report run.json --html x    gera HTML ou JUnit a partir de um JSON
-  prova compare antes.json depois.json [--max-regression 20%]
-  prova lsp                         servidor de linguagem para editores
-  prova mcp [--root pasta] [--read-only]  servidor MCP para assistentes de IA
-  prova version
+  soyyo run [arquivos ou pastas]    executa os cenários (padrão: pasta atual);
+                                    arquivo.soyyo:12 roda só o cenário da linha 12
+  soyyo check [arquivos ou pastas]  confere os arquivos sem executar nada
+  soyyo fmt [--check] [caminhos]    formata os arquivos
+  soyyo list [caminhos]             lista cenários e tags
+  soyyo init [pasta]                cria um exemplo para começar
+  soyyo docs [--json]               mostra a linguagem inteira (bom para dar a uma IA)
+  soyyo report run.json --html x    gera HTML ou JUnit a partir de um JSON
+  soyyo compare antes.json depois.json [--max-regression 20%]
+  soyyo lsp                         servidor de linguagem para editores
+  soyyo mcp [--root pasta] [--read-only]  servidor MCP para assistentes de IA
+  soyyo version
 
 Opções de run:
   --tag smoke        só com a tag; repita para somar; --tag '!lento' exclui
@@ -98,12 +98,12 @@ func main() {
 	case run != nil:
 		os.Exit(run(args))
 	case cmd == "version" || cmd == "--version":
-		fmt.Printf("prova %s %s/%s\n", engine.Version, runtime.GOOS, runtime.GOARCH)
+		fmt.Printf("soyyo %s %s/%s\n", engine.Version, runtime.GOOS, runtime.GOARCH)
 	case cmd == "help" || cmd == "-h" || cmd == "--help":
 		fmt.Print(usage)
 	default:
 		h := lang.Suggest(cmd, []string{"run", "check", "fmt", "list", "init", "docs", "report", "compare", "lsp", "mcp", "version"})
-		fmt.Fprintf(os.Stderr, "comando desconhecido: %s. %s\nVeja prova help.\n", cmd, h)
+		fmt.Fprintf(os.Stderr, "comando desconhecido: %s. %s\nVeja soyyo help.\n", cmd, h)
 		os.Exit(2)
 	}
 }
@@ -113,7 +113,7 @@ func die(err error) int { fmt.Fprintln(os.Stderr, "erro:", err); return 2 }
 // parse aceita opções antes e depois dos caminhos.
 func parse(f *flag.FlagSet, args []string) ([]string, error) {
 	f.SetOutput(os.Stderr)
-	f.Usage = func() { fmt.Fprintln(os.Stderr, "veja prova help") }
+	f.Usage = func() { fmt.Fprintln(os.Stderr, "veja soyyo help") }
 	var pos []string
 	for {
 		if err := f.Parse(args); err != nil {
@@ -155,7 +155,7 @@ func find(paths []string) ([]string, error) {
 			if d.IsDir() && q != p && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules" || d.Name() == "vendor") {
 				return filepath.SkipDir
 			}
-			if !d.IsDir() && strings.HasSuffix(q, ".prova") {
+			if !d.IsDir() && strings.HasSuffix(q, ".soyyo") {
 				add(q)
 			}
 			return nil
@@ -165,7 +165,7 @@ func find(paths []string) ([]string, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("nenhum arquivo .prova encontrado")
+		return nil, fmt.Errorf("nenhum arquivo .soyyo encontrado")
 	}
 	return out, nil
 }
@@ -418,14 +418,14 @@ func cmdInit(args []string) int {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return die(err)
 	}
-	p := filepath.Join(dir, "exemplo.prova")
+	p := filepath.Join(dir, "exemplo.soyyo")
 	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		return die(err)
 	}
 	defer f.Close()
 	f.WriteString(starter)
-	fmt.Printf("criei %s\nrode: prova run %s\n", p, p)
+	fmt.Printf("criei %s\nrode: soyyo run %s\n", p, p)
 	return 0
 }
 
@@ -662,7 +662,7 @@ func cmdReport(args []string) int {
 		return 2
 	}
 	if len(pos) != 1 || *html == "" && *junit == "" {
-		return die(errors.New("uso: prova report run.json --html relatorio.html"))
+		return die(errors.New("uso: soyyo report run.json --html relatorio.html"))
 	}
 	r, err := report.ReadJSON(pos[0])
 	if err != nil {
@@ -687,7 +687,7 @@ func cmdCompare(args []string) int {
 		return 2
 	}
 	if len(pos) != 2 {
-		return die(errors.New("uso: prova compare antes.json depois.json"))
+		return die(errors.New("uso: soyyo compare antes.json depois.json"))
 	}
 	a, err := report.ReadJSON(pos[0])
 	if err != nil {

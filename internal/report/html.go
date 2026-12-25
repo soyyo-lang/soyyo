@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"prova/internal/engine"
+	"soyyo/internal/engine"
 )
 
 //go:embed report.html

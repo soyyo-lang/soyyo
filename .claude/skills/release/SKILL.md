@@ -1,6 +1,6 @@
 ---
 name: release
-description: Publica uma nova versão do Prova criando a tag que dispara o workflow de release.
+description: Publica uma nova versão do Soyyo criando a tag que dispara o workflow de release.
 disable-model-invocation: true
 argument-hint: "[versão, ex.: 0.3.0]"
 ---

@@ -772,7 +772,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "zed_prova"
+name = "zed_soyyo"
 version = "0.2.0"
 dependencies = [
  "zed_extension_api",

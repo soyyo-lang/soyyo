@@ -1,13 +1,13 @@
 use zed_extension_api::{self as zed, settings::LspSettings, LanguageServerId, Result};
 
-struct Prova;
+struct Soyyo;
 
-impl zed::Extension for Prova {
+impl zed::Extension for Soyyo {
     fn new() -> Self {
-        Prova
+        Soyyo
     }
 
-    /// Usa `lsp.prova.binary` das configurações; sem isso, o `prova` do PATH do projeto (inclusive via mise).
+    /// Usa `lsp.soyyo.binary` das configurações; sem isso, o `soyyo` do PATH do projeto (inclusive via mise).
     fn language_server_command(
         &mut self,
         id: &LanguageServerId,
@@ -17,8 +17,8 @@ impl zed::Extension for Prova {
             .ok()
             .and_then(|s| s.binary);
         let (path, args) = binary.map(|b| (b.path, b.arguments)).unwrap_or_default();
-        let command = path.or_else(|| worktree.which("prova")).ok_or(
-            "não encontrei o executável `prova`: coloque-o no PATH ou configure lsp.prova.binary.path",
+        let command = path.or_else(|| worktree.which("soyyo")).ok_or(
+            "não encontrei o executável `soyyo`: coloque-o no PATH ou configure lsp.soyyo.binary.path",
         )?;
         Ok(zed::Command {
             command,
@@ -28,4 +28,4 @@ impl zed::Extension for Prova {
     }
 }
 
-zed::register_extension!(Prova);
+zed::register_extension!(Soyyo);

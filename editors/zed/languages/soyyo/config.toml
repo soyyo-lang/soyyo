@@ -1,6 +1,6 @@
-name = "Prova"
-grammar = "prova"
-path_suffixes = ["prova"]
+name = "Soyyo"
+grammar = "soyyo"
+path_suffixes = ["soyyo"]
 line_comments = ["# ", "// "]
 tab_size = 2
 hard_tabs = false

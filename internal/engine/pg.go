@@ -107,7 +107,7 @@ func pgDial(ctx context.Context, dsn string) (*pgConn, error) {
 		db = user
 	}
 	body := []byte{0, 3, 0, 0}
-	kv := []string{"user", user, "database", db, "client_encoding", "UTF8", "DateStyle", "ISO", "application_name", "prova"}
+	kv := []string{"user", user, "database", db, "client_encoding", "UTF8", "DateStyle", "ISO", "application_name", "soyyo"}
 	for k := range q {
 		if k != "sslmode" && k != "host" && k != "application_name" {
 			kv = append(kv, k, q.Get(k))

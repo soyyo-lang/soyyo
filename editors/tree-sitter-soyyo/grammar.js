@@ -1,5 +1,5 @@
 /// <reference types="tree-sitter-cli/dsl" />
-// Gramática para editores: aceita um pouco mais do que `prova check`, que é quem aponta os erros.
+// Gramática para editores: aceita um pouco mais do que `soyyo check`, que é quem aponta os erros.
 // Quebras de linha são espaço comum; nenhuma instrução depende delas para ser reconhecida.
 
 const LETTER = /[\p{L}_]/;
@@ -10,7 +10,7 @@ const bracedList = (rule) => seq('{', repeat(choice(rule, ',')), '}');
 const commaSep = (rule) => optional(seq(rule, repeat(seq(',', rule)), optional(',')));
 
 module.exports = grammar({
-  name: 'prova',
+  name: 'soyyo',
   word: ($) => $.identifier,
   extras: ($) => [/\s/, $.comment],
   conflicts: ($) => [[$._expression, $.action], [$._key, $.action]],

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"prova/internal/engine"
-	"prova/internal/lang"
+	"soyyo/internal/engine"
+	"soyyo/internal/lang"
 )
 
 func write1(t *testing.T, name, src string) string {
@@ -28,7 +28,7 @@ func write1(t *testing.T, name, src string) string {
 
 func exec1(t *testing.T, src string, o engine.Options) *engine.Result {
 	t.Helper()
-	f, err := lang.Load(write1(t, "t.prova", src))
+	f, err := lang.Load(write1(t, "t.soyyo", src))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestSyntaxErrors(t *testing.T) {
 		"let a = 5dias":                                         "unidade desconhecida",
 		"let a = \"${1 +}\"":                                    "esperava um valor",
 	} {
-		_, err := lang.Parse("x.prova", src)
+		_, err := lang.Parse("x.soyyo", src)
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v (queria %q)", src, err, want)
 		}
@@ -122,7 +122,7 @@ func TestSyntaxErrors(t *testing.T) {
 
 func TestStaticCheck(t *testing.T) {
 	src := "component c(a, b = 1) { return a }\nscenario \"x\" {\n let r = http { gett: \"x\", expect { stauts: 200, body.id: strng } }\n check r.staus == 200\n c { d: 1 }\n htp { get: \"x\" }\n sleep { for: 1ms, eventually: 5 }\n log uper(\"a\")\n}"
-	f, err := lang.Parse("x.prova", src)
+	f, err := lang.Parse("x.soyyo", src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ scenario "c" {
 }
 
 func TestPickByLine(t *testing.T) {
-	p := write1(t, "l.prova", "suite \"s\"\nscenario \"a\" {\n  log 1\n}\n\nscenario \"b\" {\n  log 2\n}\n")
+	p := write1(t, "l.soyyo", "suite \"s\"\nscenario \"a\" {\n  log 1\n}\n\nscenario \"b\" {\n  log 2\n}\n")
 	for line, want := range map[string]string{"2": "a", "5": "a", "6": "b", "99": "b", "1": ""} {
 		fs, _, err := load([]string{p + ":" + line})
 		got := ""
@@ -327,7 +327,7 @@ func TestPickByLine(t *testing.T) {
 
 // Os editores colorem os tipos por uma lista própria; ela não pode ficar para trás.
 func TestEditorsKnowAllTypes(t *testing.T) {
-	for _, p := range []string{"editors/tree-sitter-prova/queries/highlights.scm", "editors/zed/languages/prova/highlights.scm", "editors/vscode/syntaxes/prova.tmLanguage.json"} {
+	for _, p := range []string{"editors/tree-sitter-soyyo/queries/highlights.scm", "editors/zed/languages/soyyo/highlights.scm", "editors/vscode/syntaxes/soyyo.tmLanguage.json"} {
 		b, err := os.ReadFile(p)
 		if err != nil {
 			t.Fatal(err)
@@ -376,8 +376,8 @@ func TestFormat(t *testing.T) {
 	if err != nil || got != want {
 		t.Errorf("%v\n%s", err, got)
 	}
-	files, _ := filepath.Glob("examples/*.prova")
-	for _, f := range append(files, "docs/exemplo.prova", "examples/lib/pedidos.prova") {
+	files, _ := filepath.Glob("examples/*.soyyo")
+	for _, f := range append(files, "docs/exemplo.soyyo", "examples/lib/pedidos.soyyo") {
 		b, _ := os.ReadFile(f)
 		once, err := lang.Format(f, string(b))
 		if err != nil {
@@ -392,16 +392,16 @@ func TestFormat(t *testing.T) {
 // Todo bloco de código do guia precisa ao menos passar no verificador.
 func TestGuideExamples(t *testing.T) {
 	b, _ := os.ReadFile("docs/linguagem.md")
-	blocks := regexp.MustCompile("(?s)```prova\n(.*?)```").FindAllStringSubmatch(string(b), -1)
+	blocks := regexp.MustCompile("(?s)```soyyo\n(.*?)```").FindAllStringSubmatch(string(b), -1)
 	if len(blocks) < 5 {
 		t.Fatalf("só %d blocos no guia", len(blocks))
 	}
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "lib"), 0o755)
-	lib, _ := os.ReadFile("examples/lib/pedidos.prova")
-	os.WriteFile(filepath.Join(dir, "lib/pedidos.prova"), lib, 0o644)
+	lib, _ := os.ReadFile("examples/lib/pedidos.soyyo")
+	os.WriteFile(filepath.Join(dir, "lib/pedidos.soyyo"), lib, 0o644)
 	for i, m := range blocks {
-		p := filepath.Join(dir, fmt.Sprintf("b%d.prova", i))
+		p := filepath.Join(dir, fmt.Sprintf("b%d.soyyo", i))
 		os.WriteFile(p, []byte(m[1]), 0o644)
 		f, err := lang.Load(p)
 		if err != nil {
@@ -415,7 +415,7 @@ func TestGuideExamples(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, p := range []string{"examples/pedidos.prova", "examples/infra.prova"} {
+	for _, p := range []string{"examples/pedidos.soyyo", "examples/infra.soyyo"} {
 		b, _ := os.ReadFile(p)
 		f.Add(string(b))
 	}

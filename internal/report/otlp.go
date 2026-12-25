@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"prova/internal/engine"
+	"soyyo/internal/engine"
 )
 
 // pb é um codificador protobuf mínimo; cobre só o que o OTLP usa.
@@ -146,7 +146,7 @@ func (o *OTLP) post(signal string, body []byte) error {
 
 func (o *OTLP) resource(r *engine.Result) func(*pb) {
 	name := os.Getenv("OTEL_SERVICE_NAME")
-	l := []kv{{"telemetry.sdk.name", "prova"}, {"telemetry.sdk.language", "go"}, {"telemetry.sdk.version", r.Version}, {"prova.run.id", r.RunID}}
+	l := []kv{{"telemetry.sdk.name", "soyyo"}, {"telemetry.sdk.language", "go"}, {"telemetry.sdk.version", r.Version}, {"soyyo.run.id", r.RunID}}
 	for _, a := range strings.Split(os.Getenv("OTEL_RESOURCE_ATTRIBUTES"), ",") {
 		if k, v, ok := strings.Cut(a, "="); ok {
 			if k == "service.name" && name == "" {
@@ -157,13 +157,13 @@ func (o *OTLP) resource(r *engine.Result) func(*pb) {
 		}
 	}
 	if name == "" {
-		name = "prova"
+		name = "soyyo"
 	}
 	return func(p *pb) { p.attrs(1, append(l, kv{"service.name", name})...) }
 }
 
 func scope(r *engine.Result) func(*pb) {
-	return func(p *pb) { p.str(1, "prova"); p.str(2, r.Version) }
+	return func(p *pb) { p.str(1, "soyyo"); p.str(2, r.Version) }
 }
 
 func unhex(s string) []byte { b, _ := hex.DecodeString(s); return b }
@@ -226,9 +226,9 @@ func (o *OTLP) Export(r *engine.Result) error {
 			if s.SpanID == "" || s.Status == engine.Skipped {
 				continue
 			}
-			at := []kv{{"prova.step.action", s.Action}, {"prova.step.key", s.Key}, {"prova.step.attempts", s.Attempts}, {"prova.step.checks", s.Checks}, {"code.file.path", s.File}, {"code.line.number", s.Line}}
+			at := []kv{{"soyyo.step.action", s.Action}, {"soyyo.step.key", s.Key}, {"soyyo.step.attempts", s.Attempts}, {"soyyo.step.checks", s.Checks}, {"code.file.path", s.File}, {"code.line.number", s.Line}}
 			for k, v := range s.Phases {
-				at = append(at, kv{"prova.phase." + k + "_ms", v})
+				at = append(at, kv{"soyyo.phase." + k + "_ms", v})
 			}
 			keys := make([]string, 0, len(s.Attrs))
 			for k := range s.Attrs {
@@ -249,7 +249,7 @@ func (o *OTLP) Export(r *engine.Result) error {
 	for _, su := range r.Suites {
 		if all := append(append([]*engine.Step{}, su.Setup...), su.Teardown...); len(all) > 0 {
 			spans = append(spans, span(su.TraceID, su.SpanID, "", "suite "+su.Name, 1, su.Start, su.Ms, su.Status != engine.Passed, nil, true,
-				kv{"test.suite.name", su.Name}, kv{"prova.run.id", r.RunID}))
+				kv{"test.suite.name", su.Name}, kv{"soyyo.run.id", r.RunID}))
 			steps(su.TraceID, su.SpanID, all)
 		}
 		for _, s := range su.Scenarios {
@@ -266,12 +266,12 @@ func (o *OTLP) Export(r *engine.Result) error {
 					loose = append(loose, x.Failures...)
 				}
 			}
-			at := []kv{{"test.suite.name", su.Name}, {"test.case.name", s.Name}, {"test.case.result.status", st}, {"prova.run.id", r.RunID}, {"prova.worker", s.Worker}, {"code.file.path", s.File}, {"code.line.number", s.Line}}
+			at := []kv{{"test.suite.name", su.Name}, {"test.case.name", s.Name}, {"test.case.result.status", st}, {"soyyo.run.id", r.RunID}, {"soyyo.worker", s.Worker}, {"code.file.path", s.File}, {"code.line.number", s.Line}}
 			if len(s.Tags) > 0 {
-				at = append(at, kv{"prova.tags", s.Tags})
+				at = append(at, kv{"soyyo.tags", s.Tags})
 			}
 			if s.Iteration > 0 {
-				at = append(at, kv{"prova.iteration", s.Iteration})
+				at = append(at, kv{"soyyo.iteration", s.Iteration})
 			}
 			spans = append(spans, span(s.TraceID, s.SpanID, "", s.Name, 1, s.Start, s.Ms, s.Failed(), loose, true, at...))
 			steps(s.TraceID, s.SpanID, s.Steps)
@@ -329,12 +329,12 @@ func (o *OTLP) metrics(r *engine.Result) []byte {
 	}
 	visit := func(s *engine.Step) {
 		if s.Checks > 0 {
-			rec(cnt, "prova.checks", float64(s.Checks))
+			rec(cnt, "soyyo.checks", float64(s.Checks))
 		}
 		if s.SpanID != "" && s.Status != engine.Skipped {
-			rec(hs, "prova.step.duration", s.Ms/1000, kv{"prova.step.key", s.Key}, kv{"prova.step.action", s.Action}, kv{"status", string(s.Status)})
+			rec(hs, "soyyo.step.duration", s.Ms/1000, kv{"soyyo.step.key", s.Key}, kv{"soyyo.step.action", s.Action}, kv{"status", string(s.Status)})
 			if s.Attempts > 1 {
-				rec(cnt, "prova.step.retries", float64(s.Attempts-1), kv{"prova.step.key", s.Key})
+				rec(cnt, "soyyo.step.retries", float64(s.Attempts-1), kv{"soyyo.step.key", s.Key})
 			}
 		}
 	}
@@ -342,9 +342,9 @@ func (o *OTLP) metrics(r *engine.Result) []byte {
 		engine.Walk(su.Setup, visit)
 		engine.Walk(su.Teardown, visit)
 		for _, s := range su.Scenarios {
-			rec(cnt, "prova.scenarios", 1, kv{"test.suite.name", su.Name}, kv{"status", string(s.Status)})
+			rec(cnt, "soyyo.scenarios", 1, kv{"test.suite.name", su.Name}, kv{"status", string(s.Status)})
 			if s.Status != engine.Skipped {
-				rec(hs, "prova.scenario.duration", s.Ms/1000, kv{"test.suite.name", su.Name}, kv{"test.case.name", s.Group}, kv{"status", string(s.Status)})
+				rec(hs, "soyyo.scenario.duration", s.Ms/1000, kv{"test.suite.name", su.Name}, kv{"test.case.name", s.Group}, kv{"status", string(s.Status)})
 			}
 			engine.Walk(s.Steps, visit)
 		}

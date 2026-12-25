@@ -1,6 +1,6 @@
 suite "Pedidos" { tags: ["api"] }
 
-use "lib/pedidos.prova" as pedidos
+use "lib/pedidos.soyyo" as pedidos
 
 let base = pedidos.base
 

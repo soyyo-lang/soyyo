@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 // Object é um mapa que preserva a ordem. Em uma forma, guarda também quais campos são opcionais.

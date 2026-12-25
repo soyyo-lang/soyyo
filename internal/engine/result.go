@@ -129,7 +129,7 @@ type Regression struct {
 }
 
 type Result struct {
-	Version     string       `json:"prova"`
+	Version     string       `json:"soyyo"`
 	RunID       string       `json:"run_id"`
 	Start       time.Time    `json:"start"`
 	Ms          float64      `json:"duration_ms"`

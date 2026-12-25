@@ -21,7 +21,7 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
       - run: mise run ext:build
-      - run: gh release create "$TAG" dist/* editors/vscode/prova.vsix --verify-tag --generate-notes
+      - run: gh release create "$TAG" dist/* editors/vscode/soyyo.vsix --verify-tag --generate-notes
         env:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}

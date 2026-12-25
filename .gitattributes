@@ -1,6 +1,6 @@
 * text=auto eol=lf
-*.prova linguist-language=HCL
+*.soyyo linguist-language=HCL
 editors/vscode/package-lock.json linguist-generated
 testdata/fuzz/** -text linguist-generated
-editors/tree-sitter-prova/src/** linguist-generated -diff
+editors/tree-sitter-soyyo/src/** linguist-generated -diff
 editors/zed/Cargo.lock linguist-generated

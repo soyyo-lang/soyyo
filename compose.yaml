@@ -1,9 +1,9 @@
-# Serviços para examples/infra.prova. Os valores combinam com .env.example.
+# Serviços para examples/infra.soyyo. Os valores combinam com .env.example.
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_PASSWORD: prova
+      POSTGRES_PASSWORD: soyyo
     ports: ["127.0.0.1:5432:5432"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]

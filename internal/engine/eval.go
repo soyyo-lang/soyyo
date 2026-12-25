@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 type Module struct {
@@ -426,7 +426,7 @@ func binop(op string, l, r any, _ any) (any, error) {
 var Funcs = map[string]string{
 	"env":           `env("NOME", padrao?) lê uma variável de ambiente; sem padrão, a falta dela é erro`,
 	"secret":        `secret(valor) devolve o valor e o esconde de todos os relatórios`,
-	"file":          `file("dados.json") lê um arquivo como texto, relativo ao .prova`,
+	"file":          `file("dados.json") lê um arquivo como texto, relativo ao .soyyo`,
 	"json":          `json(texto) interpreta JSON`,
 	"to_json":       `to_json(valor) gera JSON`,
 	"uuid":          `uuid() gera um UUID v4`,

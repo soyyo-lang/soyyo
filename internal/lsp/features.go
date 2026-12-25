@@ -8,12 +8,12 @@ import (
 	"sort"
 	"strings"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 var keywordDocs = map[string]string{
 	"suite":     "Nome e opções do arquivo: `suite \"nome\" { tags: [\"api\"] }`",
-	"use":       "Importa outro arquivo: `use \"lib/x.prova\" as x`",
+	"use":       "Importa outro arquivo: `use \"lib/x.soyyo\" as x`",
 	"var":       "Valor que `--var nome=...` pode trocar",
 	"let":       "Dá nome a um valor ou ao resultado de um passo",
 	"plugin":    "Cria uma ação a partir de um programa externo: `plugin kafka = \"./kafka.py\"`",
@@ -118,7 +118,7 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 }
 
 func componentMD(c *lang.Component) string {
-	md := "```prova\ncomponent " + signature(c) + "\n```"
+	md := "```soyyo\ncomponent " + signature(c) + "\n```"
 	if c.Doc != "" {
 		md += "\n" + c.Doc
 	}
@@ -141,7 +141,7 @@ func actionMD(a *lang.ActionSpec) string {
 		}
 		b.WriteString("`" + f.Name + "`")
 	}
-	return b.String() + "\n```prova\n" + a.Example + "\n```"
+	return b.String() + "\n```soyyo\n" + a.Example + "\n```"
 }
 
 type targetInfo struct {
@@ -261,7 +261,7 @@ func codeLine(src string, n int) string {
 	if n < 1 || n > len(l) {
 		return ""
 	}
-	return "```prova\n" + strings.TrimSpace(l[n-1]) + "\n```"
+	return "```soyyo\n" + strings.TrimSpace(l[n-1]) + "\n```"
 }
 
 func (s *server) symTarget(d *doc, v *sym) *targetInfo {
@@ -492,7 +492,7 @@ func (s *server) completePath(d *doc, p *point, off int, add func(int, string, i
 		}
 		if e.IsDir() {
 			add(2, e.Name()+"/", kFile, "pasta", "", "")
-		} else if strings.HasSuffix(e.Name(), ".prova") {
+		} else if strings.HasSuffix(e.Name(), ".soyyo") {
 			add(1, e.Name(), kFile, "", "", "")
 		}
 	}

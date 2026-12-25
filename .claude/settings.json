@@ -12,10 +12,10 @@
       "Bash(go vet *)",
       "Bash(go build *)",
       "Bash(go run . check *)",
-      "mcp__prova__prova_docs",
-      "mcp__prova__prova_check",
-      "mcp__prova__prova_list",
-      "mcp__prova__prova_format"
+      "mcp__soyyo__soyyo_docs",
+      "mcp__soyyo__soyyo_check",
+      "mcp__soyyo__soyyo_list",
+      "mcp__soyyo__soyyo_format"
     ],
     "ask": ["Bash(git push *)", "Bash(git tag *)", "Bash(gh release *)"],
     "deny": ["Read(./.env)", "Read(./.env.local)", "Read(./mise.local.toml)"]

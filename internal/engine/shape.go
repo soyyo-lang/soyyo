@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 // Shape é uma restrição: qualquer coisa que pode aceitar ou recusar um valor.

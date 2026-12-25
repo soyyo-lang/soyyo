@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"prova/internal/engine"
+	"soyyo/internal/engine"
 )
 
 type Console struct {
@@ -204,6 +204,9 @@ func (c *Console) Summary(r *engine.Result) {
 	}
 	fmt.Fprintf(c.W, "\n%s  %s  %s\n", st, strings.Join(parts, ", "),
 		c.p("2", fmt.Sprintf("%d passos, %d verificações em %s (paralelismo %d, ganho %.1fx)", t.Steps, t.Checks, Dur(r.Ms), r.Parallel, t.Speedup)))
+	if r.Status == engine.Passed && t.Passed > 0 {
+		fmt.Fprintln(c.W, c.p("32", "La garantía soy yo."))
+	}
 }
 
 type Fail struct {
@@ -262,10 +265,10 @@ func ReadJSON(path string) (*engine.Result, error) {
 	}
 	var r engine.Result
 	if err := json.Unmarshal(b, &r); err != nil {
-		return nil, fmt.Errorf("%s não é um relatório JSON do prova: %w", path, err)
+		return nil, fmt.Errorf("%s não é um relatório JSON do soyyo: %w", path, err)
 	}
 	if r.RunID == "" {
-		return nil, fmt.Errorf("%s não é um relatório JSON do prova (gere com --report json=arquivo)", path)
+		return nil, fmt.Errorf("%s não é um relatório JSON do soyyo (gere com --report json=arquivo)", path)
 	}
 	return &r, nil
 }
@@ -303,7 +306,7 @@ func JUnit(w io.Writer, r *engine.Result) error {
 		Suites  []jSuite `xml:"testsuite"`
 	}
 	sec := func(ms float64) string { return fmt.Sprintf("%.3f", ms/1000) }
-	doc := root{Name: "prova", Time: sec(r.Ms)}
+	doc := root{Name: "soyyo", Time: sec(r.Ms)}
 	for _, su := range r.Suites {
 		js := jSuite{Name: su.Name, Time: sec(su.Ms), Stamp: su.Start.Format("2006-01-02T15:04:05")}
 		put := func(c jCase) {

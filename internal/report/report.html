@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório Prova</title>
+<title>Relatório Soyyo</title>
 <style>
 :root{color-scheme:light;--bg:#f6f6f4;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e1;--track:#efefec;--series:#257de0;--wait:#b6d5f8;--bad:#dc3c3d;--good:#006c10;--warn:#8a5a00;--code:#f3f3f0}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#2e2e2e;--track:#242424;--series:#338ced;--wait:#0f4a96;--bad:#eb6263;--good:#3cc552;--warn:#e0a93a;--code:#222}}
@@ -87,7 +87,7 @@ function hint(e,txt){
 const all=[];(R.suites||[]).forEach(su=>(su.scenarios||[]).forEach(s=>all.push({su,s})));
 const T=R.totals,okRun=R.status==='passed';
 app.append($('h1','',$('span',okRun?'ok':'ko',okRun?'✓ Passou':'✗ Falhou')),
-  $('p','sub',`${new Date(R.start).toLocaleString('pt-BR')} · duração ${ms(R.duration_ms)} · paralelismo ${R.parallel} · execução ${R.run_id}`));
+  $('p','sub',`${okRun&&T.passed?'La garantía soy yo · ':''}${new Date(R.start).toLocaleString('pt-BR')} · duração ${ms(R.duration_ms)} · paralelismo ${R.parallel} · execução ${R.run_id}`));
 const tile=(v,l,c)=>$('div','tile',$('b',c||'',v),$('span','',l));
 app.append($('div','tiles',tile(nf(T.scenarios),'cenários'),tile(nf(T.passed),'passaram'),
   tile(nf(T.failed+T.errored),'falharam',T.failed+T.errored?'ko':''),T.skipped?tile(nf(T.skipped),'pulados'):null,T.flaky?tile(nf(T.flaky),'instáveis','wa'):null,

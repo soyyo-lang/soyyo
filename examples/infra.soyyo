@@ -42,14 +42,14 @@ scenario "grava e lê no Postgres" {
 scenario "grava e lê no Redis" {
   when: cache != ""
 
-  let chave = "prova:${uuid()}"
+  let chave = "soyyo:${uuid()}"
   redis { url: cache, cmd: ["SET", chave, "pago", "EX", 30], expect { value: "OK" } }
   redis { url: cache, cmd: ["GET", chave], expect { value: "pago" } }
   redis { url: cache, cmd: ["DEL", chave], expect { value: 1 } }
 }
 
 scenario "usa um plugin" {
-  inverte { texto: "avorp", expect { texto: "prova" } }
+  inverte { texto: "oyyos", expect { texto: "soyyo" } }
 }
 
 scenario "roda comandos" {
