@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "prova": { "command": "mise", "args": ["exec", "--", "go", "run", ".", "mcp"] }
+    "soyyo": { "command": "mise", "args": ["exec", "--", "go", "run", ".", "mcp"] }
   }
 }

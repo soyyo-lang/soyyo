@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"prova/internal/engine"
-	"prova/internal/lsp"
-	"prova/internal/rpc"
+	"soyyo/internal/engine"
+	"soyyo/internal/lsp"
+	"soyyo/internal/rpc"
 )
 
 // client conversa com um servidor em memória, como um editor ou assistente faria.
@@ -101,10 +101,10 @@ component login(user, senha = "x") {
 func lspClient(t *testing.T) (*client, string) {
 	dir := t.TempDir()
 	os.Mkdir(filepath.Join(dir, "lib"), 0o755)
-	os.WriteFile(filepath.Join(dir, "lib", "auth.prova"), []byte(lspLib), 0o644)
+	os.WriteFile(filepath.Join(dir, "lib", "auth.soyyo"), []byte(lspLib), 0o644)
 	c := start(t, true, func(r io.Reader, w io.Writer) { lsp.Serve(r, w, engine.Registry(), "t") })
 	c.call("initialize", obj{"capabilities": obj{"textDocument": obj{"completion": obj{"completionItem": obj{"snippetSupport": true}}}}, "initializationOptions": obj{"codeLens": true}})
-	return c, "file://" + filepath.ToSlash(filepath.Join(dir, "t.prova"))
+	return c, "file://" + filepath.ToSlash(filepath.Join(dir, "t.soyyo"))
 }
 
 // open abre o texto; | marca o cursor. Devolve a posição e os diagnósticos.
@@ -123,7 +123,7 @@ func (c *client) open(uri, src string) (obj, []any) {
 
 func TestLSPCompletion(t *testing.T) {
 	c, uri := lspClient(t)
-	use := "use \"lib/auth.prova\" as auth\n"
+	use := "use \"lib/auth.soyyo\" as auth\n"
 	for _, x := range []struct{ src, has, not string }{
 		{"|", "scenario component use before", "http let-x status"},
 		{"sc|", "scenario", ""},
@@ -151,8 +151,8 @@ func TestLSPCompletion(t *testing.T) {
 		{"scenario \"n ${|}\" for caso in [1] {\n}", "caso", ""},
 		{"scenario \"x\" for caso in [{ a: 1 }] {\n  log |\n}", "caso", ""},
 		{"scenario \"a\" {\n  let some = 1\n}\nscenario \"x\" {\n  log |\n}", "", "some"},
-		{"use \"|", "lib/", "t.prova"},
-		{"use \"lib/|", "auth.prova", ""},
+		{"use \"|", "lib/", "t.soyyo"},
+		{"use \"lib/|", "auth.soyyo", ""},
 		{"# comentário |", "", "scenario"},
 		{"scenario \"x\" {\n  log 1 # nota |\n}", "", "http"},
 	} {
@@ -176,19 +176,19 @@ func TestLSPCompletion(t *testing.T) {
 
 func TestLSPHoverAndDefinition(t *testing.T) {
 	c, uri := lspClient(t)
-	use := "use \"lib/auth.prova\" as auth\n"
+	use := "use \"lib/auth.soyyo\" as auth\n"
 	for _, x := range []struct{ src, hover, def string }{
 		{"scenario \"x\" {\n  ht|tp { get: \"x\" }\n}", "Requisição HTTP", ""},
 		{"scenario \"x\" {\n  http { get: \"x\", even|tually: 1s }\n}", "Tenta de novo", ""},
 		{"scenario \"x\" {\n  http { get: \"x\", expect { sta|tus: 200 } }\n}", "int", ""},
-		{use + "scenario \"x\" {\n  auth.log|in { user: \"a\" }\n}", "Autentica", "auth.prova:3:11"},
-		{use + "scenario \"x\" {\n  au|th.login { user: \"a\" }\n}", "login(user, senha?)", "auth.prova:1:1"},
-		{use + "scenario \"x\" {\n  auth.login { us|er: \"a\" }\n}", "obrigatório", "auth.prova:3:17"},
-		{use + "let p = auth.Ped|ido", "let Pedido", "auth.prova:2:5"},
-		{"scenario \"é😀\" {\n  let valor = 1\n  log \"é😀 ${val|or}\"\n}", "let valor = 1", "t.prova:2:7"},
+		{use + "scenario \"x\" {\n  auth.log|in { user: \"a\" }\n}", "Autentica", "auth.soyyo:3:11"},
+		{use + "scenario \"x\" {\n  au|th.login { user: \"a\" }\n}", "login(user, senha?)", "auth.soyyo:1:1"},
+		{use + "scenario \"x\" {\n  auth.login { us|er: \"a\" }\n}", "obrigatório", "auth.soyyo:3:17"},
+		{use + "let p = auth.Ped|ido", "let Pedido", "auth.soyyo:2:5"},
+		{"scenario \"é😀\" {\n  let valor = 1\n  log \"é😀 ${val|or}\"\n}", "let valor = 1", "t.soyyo:2:7"},
 		{"let a = uu|id()", "UUID v4", ""},
 		{"let a = { b: uu|id }", "formato UUID", ""},
-		{"use \"lib/au|th.prova\" as auth", "", "auth.prova:1:1"},
+		{"use \"lib/au|th.soyyo\" as auth", "", "auth.soyyo:1:1"},
 		{"sce|nario \"x\" {}", "Um teste", ""},
 		{"scenario \"ht|tp\" {}", "", ""},
 	} {
@@ -229,12 +229,12 @@ func TestLSPDiagnosticsFixFormat(t *testing.T) {
 		t.Error(d)
 	}
 	// O erro em um módulo aberto e não salvo aparece no use de quem importa.
-	lib := strings.Replace(uri, "t.prova", "lib/auth.prova", 1)
-	c.open(uri, "use \"lib/auth.prova\" as auth\nscenario \"x\" { log 1 }")
+	lib := strings.Replace(uri, "t.soyyo", "lib/auth.soyyo", 1)
+	c.open(uri, "use \"lib/auth.soyyo\" as auth\nscenario \"x\" { log 1 }")
 	c.send(map[string]any{"method": "textDocument/didOpen", "params": obj{"textDocument": obj{"uri": lib, "text": "let = 1"}}})
 	c.wait(func(m map[string]any) bool {
 		s := fmt.Sprint(m["params"])
-		return strings.Contains(s, "t.prova") && strings.Contains(s, "o módulo tem um erro na linha 1")
+		return strings.Contains(s, "t.soyyo") && strings.Contains(s, "o módulo tem um erro na linha 1")
 	})
 	p, _ = c.open(uri, "scenario \"x ${c}\" for c in [1] {\nlog   c\n}")
 	f, _ := json.Marshal(c.call("textDocument/formatting", p)["result"])
@@ -298,23 +298,23 @@ func TestMCPProtocol(t *testing.T) {
 
 func TestMCPTools(t *testing.T) {
 	c, dir := mcpClient(t, false)
-	os.WriteFile("a.prova", []byte("var n = 1\nscenario \"soma\" {\n  check n == 1\n}\nscenario \"outro\" { log n }"), 0o644)
-	if s, e := c.tool("prova_docs", obj{}); e || !strings.Contains(s, "Três regras") || !strings.Contains(s, "### http") {
+	os.WriteFile("a.soyyo", []byte("var n = 1\nscenario \"soma\" {\n  check n == 1\n}\nscenario \"outro\" { log n }"), 0o644)
+	if s, e := c.tool("soyyo_docs", obj{}); e || !strings.Contains(s, "Três regras") || !strings.Contains(s, "### http") {
 		t.Error(clip(s))
 	}
-	if s, e := c.tool("prova_docs", obj{"topic": "redis"}); e || !strings.HasPrefix(s, "### redis") || strings.Contains(s, "### sql") {
+	if s, e := c.tool("soyyo_docs", obj{"topic": "redis"}); e || !strings.HasPrefix(s, "### redis") || strings.Contains(s, "### sql") {
 		t.Error(clip(s))
 	}
-	if s, _ := c.tool("prova_check", obj{"source": "scenario \"x\" { htpp { } }"}); !strings.Contains(s, `"ok": false`) || !strings.Contains(s, "`http`") {
+	if s, _ := c.tool("soyyo_check", obj{"source": "scenario \"x\" { htpp { } }"}); !strings.Contains(s, `"ok": false`) || !strings.Contains(s, "`http`") {
 		t.Error(s)
 	}
-	if s, _ := c.tool("prova_list", obj{}); !strings.Contains(s, `"soma"`) {
+	if s, _ := c.tool("soyyo_list", obj{}); !strings.Contains(s, `"soma"`) {
 		t.Error(s)
 	}
-	if s, _ := c.tool("prova_run", obj{}); !strings.Contains(s, `"status": "passed"`) || !strings.Contains(s, `"passed": 2`) {
+	if s, _ := c.tool("soyyo_run", obj{}); !strings.Contains(s, `"status": "passed"`) || !strings.Contains(s, `"passed": 2`) {
 		t.Error(s)
 	}
-	if s, _ := c.tool("prova_run", obj{"vars": obj{"n": 2}, "match": "soma", "html_report": "out/r.html"}); !strings.Contains(s, `"status": "failed"`) || !strings.Contains(s, `"actual": "2"`) {
+	if s, _ := c.tool("soyyo_run", obj{"vars": obj{"n": 2}, "match": "soma", "html_report": "out/r.html"}); !strings.Contains(s, `"status": "failed"`) || !strings.Contains(s, `"actual": "2"`) {
 		t.Error(s)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "out/r.html")); err != nil {
@@ -322,7 +322,7 @@ func TestMCPTools(t *testing.T) {
 	}
 	os.Symlink("/etc", "fora")
 	for _, a := range []obj{{"paths": []string{"../x"}}, {"paths": []string{"/etc"}}, {"paths": []string{"fora"}}, {"html_report": "../x.html"}, {"tags": []string{"nao"}}, {"inventado": 1}} {
-		if s, e := c.tool("prova_run", a); !e {
+		if s, e := c.tool("soyyo_run", a); !e {
 			t.Errorf("%v deveria dar erro: %s", a, s)
 		}
 	}
@@ -332,9 +332,9 @@ func clip(s string) string { return s[:min(200, len(s))] }
 
 func TestMCPCancelProgressReadOnly(t *testing.T) {
 	c, _ := mcpClient(t, false)
-	os.WriteFile("a.prova", []byte("scenario \"rapido\" { log 1 }\nscenario \"lento\" {\n  after { exec { cmd: \"echo x > limpou\" } }\n  exec { cmd: \"sleep 30\" }\n}"), 0o644)
+	os.WriteFile("a.soyyo", []byte("scenario \"rapido\" { log 1 }\nscenario \"lento\" {\n  after { exec { cmd: \"echo x > limpou\" } }\n  exec { cmd: \"sleep 30\" }\n}"), 0o644)
 	m := obj{metaVersion: mcpModern, metaCaps: obj{}, "progressToken": "p"}
-	c.send(map[string]any{"id": "longa", "method": "tools/call", "params": obj{"name": "prova_run", "arguments": obj{}, "_meta": m}})
+	c.send(map[string]any{"id": "longa", "method": "tools/call", "params": obj{"name": "soyyo_run", "arguments": obj{}, "_meta": m}})
 	c.wait(func(m map[string]any) bool { return m["method"] == "notifications/progress" })
 	c.send(map[string]any{"method": "notifications/cancelled", "params": obj{"requestId": "longa"}})
 	for i := 0; ; i++ {
@@ -347,22 +347,22 @@ func TestMCPCancelProgressReadOnly(t *testing.T) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	c2, _ := mcpClient(t, true)
-	if s := fmt.Sprint(c2.call("tools/list", obj{"_meta": modernMeta})); strings.Contains(s, "prova_run") {
-		t.Error("--read-only não deveria oferecer prova_run")
+	if s := fmt.Sprint(c2.call("tools/list", obj{"_meta": modernMeta})); strings.Contains(s, "soyyo_run") {
+		t.Error("--read-only não deveria oferecer soyyo_run")
 	}
-	if c2.call("tools/call", obj{"name": "prova_run", "_meta": modernMeta})["error"] == nil {
-		t.Error("--read-only deveria recusar prova_run")
+	if c2.call("tools/call", obj{"name": "soyyo_run", "_meta": modernMeta})["error"] == nil {
+		t.Error("--read-only deveria recusar soyyo_run")
 	}
 }
 
 func FuzzLSPContext(f *testing.F) {
-	b, _ := os.ReadFile("examples/pedidos.prova")
+	b, _ := os.ReadFile("examples/pedidos.soyyo")
 	f.Add(string(b), 300)
 	f.Fuzz(func(t *testing.T, s string, n int) {
 		if n < 0 {
 			n = -n
 		}
-		q := obj{"textDocument": obj{"uri": "file:///x.prova", "text": s}, "position": obj{"line": n % 40, "character": n % 50}, "contentChanges": []obj{}}
+		q := obj{"textDocument": obj{"uri": "file:///x.soyyo", "text": s}, "position": obj{"line": n % 40, "character": n % 50}, "contentChanges": []obj{}}
 		var in, out strings.Builder
 		c := rpc.New(strings.NewReader(""), &in, true)
 		c.Notify("textDocument/didOpen", q)

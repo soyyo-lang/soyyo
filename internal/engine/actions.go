@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 // callCtx é o que uma ação recebe além dos campos.
@@ -67,7 +67,7 @@ func init() {
 		"exec": {run: doExec, implicitField: "code", implicit: cmpC{op: "==", v: int64(0)}, ActionSpec: lang.ActionSpec{
 			Doc:   "Executa um comando. Texto roda no shell; lista roda direto, sem shell. Sem expect.code, exige código 0.",
 			OneOf: []string{"cmd"},
-			Fields: fs("cmd", "texto (shell) ou lista [programa, args...]", "env", "objeto com variáveis extras", "dir", "diretório, relativo ao .prova",
+			Fields: fs("cmd", "texto (shell) ou lista [programa, args...]", "env", "objeto com variáveis extras", "dir", "diretório, relativo ao .soyyo",
 				"stdin", "texto de entrada", "background", "true deixa rodando até o fim do cenário (ou da suite, se estiver em before)"),
 			Outputs: fs("code", "int", "out", "stdout", "err", "stderr", "json", "stdout interpretado como JSON, ou null", "pid", "int", "time", "duração"),
 			Example: "exec \"versão\" { cmd: [\"git\", \"--version\"], expect { out: =~'^git' } }"}},
@@ -101,7 +101,7 @@ func init() {
 	}
 }
 
-// Registry expõe ações, funções e tipos para o verificador e para `prova docs`.
+// Registry expõe ações, funções e tipos para o verificador e para `soyyo docs`.
 func Registry() *lang.Registry {
 	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: Funcs, Types: Types}
 	for n, a := range actions {
@@ -251,7 +251,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	if ctype != "" {
 		req.Header.Set("Content-Type", ctype)
 	}
-	req.Header.Set("User-Agent", "prova/"+Version)
+	req.Header.Set("User-Agent", "soyyo/"+Version)
 	req.Header.Set("Traceparent", c.traceparent)
 	auth, err := objField(f, "auth")
 	if err != nil {

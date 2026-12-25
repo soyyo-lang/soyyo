@@ -1,0 +1,32 @@
+{
+  "name": "Soyyo",
+  "scopeName": "source.soyyo",
+  "patterns": [{ "include": "#code" }],
+  "repository": {
+    "code": { "patterns": [
+      { "name": "comment.line.soyyo", "match": "(#|//).*$" },
+      { "include": "#strings" },
+      { "match": "\\b(component)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)", "captures": { "1": { "name": "keyword.declaration.soyyo" }, "2": { "name": "entity.name.function.soyyo" } } },
+      { "match": "\\b(let|var|plugin)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)", "captures": { "1": { "name": "keyword.declaration.soyyo" }, "2": { "name": "variable.other.soyyo" } } },
+      { "name": "variable.other.property.soyyo", "match": "[\\p{L}_][\\p{L}\\p{N}_.]*\\??(?=\\s*:)" },
+      { "name": "keyword.control.soyyo", "match": "\\b(suite|use|as|scenario|before|after|each|parallel|check|log|return|expect|perf|for|in|is)\\b" },
+      { "name": "constant.language.soyyo", "match": "\\b(true|false|null)\\b" },
+      { "name": "support.type.soyyo", "match": "(?<!\\.)\\b(any|absent|string|int|number|bool|list|object|uuid|email|url|datetime|date)\\b(?!\\s*[(.])" },
+      { "name": "constant.numeric.soyyo", "match": "\\b\\d[\\d_]*(\\.\\d+)?(us|ms|s|m|h|kb|mb|gb|%)?([0-9]+(us|ms|s|m|h))*" },
+      { "name": "support.function.soyyo", "match": "[\\p{L}_][\\p{L}\\p{N}_]*(?=\\()" },
+      { "name": "entity.name.function.soyyo", "match": "^\\s*[\\p{L}_][\\p{L}\\p{N}_.]*(?=\\s*(\\{|\"|for\\b))" },
+      { "name": "entity.name.function.soyyo", "match": "(?<=[={]\\s)[\\p{L}_][\\p{L}\\p{N}_.]*(?=\\s*(\\{|\"))" },
+      { "name": "keyword.operator.soyyo", "match": "\\.\\.\\.|&&|\\|\\||\\?\\?|=~|!~|[=!<>]=|[<>&|!+*/=-]" }
+    ] },
+    "strings": { "patterns": [
+      { "name": "string.quoted.triple.soyyo", "begin": "\"\"\"", "end": "\"\"\"", "patterns": [{ "include": "#esc" }] },
+      { "name": "string.quoted.triple.literal.soyyo", "begin": "'''", "end": "'''" },
+      { "name": "string.quoted.double.soyyo", "begin": "\"", "end": "\"|$", "patterns": [{ "include": "#esc" }] },
+      { "name": "string.quoted.single.soyyo", "match": "'[^'\\n]*'" }
+    ] },
+    "esc": { "patterns": [
+      { "name": "constant.character.escape.soyyo", "match": "\\\\." },
+      { "name": "meta.interpolation.soyyo", "begin": "\\$\\{", "end": "\\}", "beginCaptures": { "0": { "name": "punctuation.section.interpolation.soyyo" } }, "endCaptures": { "0": { "name": "punctuation.section.interpolation.soyyo" } }, "patterns": [{ "include": "#code" }] }
+    ] }
+  }
+}

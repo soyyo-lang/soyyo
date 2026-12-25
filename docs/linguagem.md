@@ -1,6 +1,6 @@
-# A linguagem Prova
+# A linguagem Soyyo
 
-Arquivos `.prova` descrevem testes de integração. Três regras cobrem quase tudo:
+Arquivos `.soyyo` descrevem testes de integração. Três regras cobrem quase tudo:
 
 1. `let nome = valor` dá nome a um valor.
 2. `campo: valor` descreve qualquer coisa: requisição, corpo ou assertion.
@@ -8,7 +8,7 @@ Arquivos `.prova` descrevem testes de integração. Três regras cobrem quase tu
 
 Comentários começam com `#` ou `//`. Campos se separam por vírgula ou quebra de linha.
 
-```prova
+```soyyo
 suite "Pedidos" { tags: ["api"] }
 
 var base = env("BASE_URL", "http://localhost:8080")
@@ -32,7 +32,7 @@ scenario "cria um pedido" {
 | Declaração | Para que serve |
 |---|---|
 | `suite "nome" { ... }` | nome e opções: `tags`, `serial`, `timeout`, `lock` |
-| `use "lib/x.prova" as x` | importa componentes, `var` e `let` de outro arquivo |
+| `use "lib/x.soyyo" as x` | importa componentes, `var` e `let` de outro arquivo |
 | `var nome = padrão` | valor que `--var nome=...` pode trocar |
 | `let nome = valor` | valor fixo ou forma reutilizável |
 | `plugin nome = "./programa"` | cria uma ação a partir de um programa externo |
@@ -97,7 +97,7 @@ Caminhos com ponto evitam aninhar: `body.itens.0.id: 7`. Chaves com hífen preci
 
 Formas são valores: dê nome com `let`, junte com `+`, use `is` dentro de um `check`.
 
-```prova
+```soyyo
 let Pedido = { id: int & >0, total: >=0 }
 
 scenario "formas" {
@@ -109,7 +109,7 @@ scenario "formas" {
 
 ## Reuso
 
-```prova
+```soyyo
 let base = "http://localhost:8080"
 
 component pedido_temporario(token, item = "livro") {
@@ -134,8 +134,8 @@ O `after` de um componente roda no fim do cenário que o chamou, mesmo se ele fa
 
 De outro arquivo, chame com o nome do módulo:
 
-```prova
-use "lib/pedidos.prova" as pedidos
+```soyyo
+use "lib/pedidos.soyyo" as pedidos
 
 scenario "usa o módulo" {
   let sessao = pedidos.login { user: "ana" }
@@ -145,7 +145,7 @@ scenario "usa o módulo" {
 
 ## Um cenário para vários dados
 
-```prova
+```soyyo
 scenario "recusa ${c.nome}" for c in [
   { nome: "zero", qtd: 0 },
   { nome: "negativo", qtd: -1 },
@@ -166,7 +166,7 @@ Cenários de todos os arquivos rodam em paralelo, até `--parallel N` de cada ve
 
 ## Desempenho
 
-```prova
+```soyyo
 scenario "consulta rápida" {
   repeat: 100
   perf: { p95: <300ms, error_rate: <1% }
@@ -195,7 +195,7 @@ Não existe `if` nem definição de funções. Use `when`, `for` e componentes; 
 
 Um plugin é qualquer programa. Ele recebe na entrada padrão `{"fields": {...}, "dir": "...", "traceparent": "..."}` e escreve um objeto JSON na saída padrão. Sair com código diferente de zero é erro, e o stderr vira a mensagem.
 
-```prova
+```soyyo
 plugin kafka = ["python3", "./plugins/kafka.py"]
 
 scenario "publica evento" {
@@ -205,11 +205,11 @@ scenario "publica evento" {
 
 ## Rodar
 
-`prova run pasta`, `prova run arquivo.prova` ou `prova run arquivo.prova:12`, que roda só o cenário da linha 12.
+`soyyo run pasta`, `soyyo run arquivo.soyyo` ou `soyyo run arquivo.soyyo:12`, que roda só o cenário da linha 12.
 
 ## Boas práticas
 
 - Um comportamento por cenário, com nome que descreve o comportamento.
 - `eventually` no lugar de `sleep`.
 - Verifique só o que importa para o cenário: formas aceitam campos extras de propósito.
-- Rode `prova check` depois de editar: ele acha nomes, campos e parâmetros errados sem executar nada.
+- Rode `soyyo check` depois de editar: ele acha nomes, campos e parâmetros errados sem executar nada.

@@ -1,4 +1,0 @@
-{
-  "grammars": [{ "name": "prova", "camelcase": "Prova", "scope": "source.prova", "path": ".", "file-types": ["prova"], "highlights": "queries/highlights.scm" }],
-  "metadata": { "version": "0.2.0", "description": "Gramática tree-sitter da linguagem Prova" }
-}

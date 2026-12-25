@@ -1,16 +1,16 @@
-id = "prova"
-name = "Prova"
+id = "soyyo"
+name = "Soyyo"
 version = "0.2.0"
 schema_version = 1
 authors = ["Natan"]
-description = "Testes de integração em .prova: cores, erros, completar, formatação e execução"
+description = "Testes de integração em .soyyo: cores, erros, completar, formatação e execução"
 repository = "@REPOSITORY@"
 
-[language_servers.prova]
-name = "Prova"
-languages = ["Prova"]
+[language_servers.soyyo]
+name = "Soyyo"
+languages = ["Soyyo"]
 
-[grammars.prova]
+[grammars.soyyo]
 repository = "@REPOSITORY@"
 rev = "@REV@"
-path = "editors/tree-sitter-prova"
+path = "editors/tree-sitter-soyyo"

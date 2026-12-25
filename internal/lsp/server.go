@@ -1,4 +1,4 @@
-// Package lsp implementa o Language Server Protocol para arquivos .prova.
+// Package lsp implementa o Language Server Protocol para arquivos .soyyo.
 package lsp
 
 import (
@@ -16,8 +16,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"prova/internal/lang"
-	"prova/internal/rpc"
+	"soyyo/internal/lang"
+	"soyyo/internal/rpc"
 )
 
 type doc struct {
@@ -94,7 +94,7 @@ func Serve(r io.Reader, w io.Writer, reg *lang.Registry, version string) int {
 func (s *server) handle(m *rpc.Msg) {
 	defer func() {
 		if p := recover(); p != nil { // um erro em uma requisição não derruba o editor
-			fmt.Fprintln(os.Stderr, "prova lsp:", m.Method, p)
+			fmt.Fprintln(os.Stderr, "soyyo lsp:", m.Method, p)
 			if m.ID != nil {
 				s.conn.Reply(m.ID, nil, &rpc.Error{Code: -32603, Message: fmt.Sprint(p)})
 			}
@@ -144,7 +144,7 @@ func (s *server) handle(m *rpc.Msg) {
 		if s.lens {
 			caps["codeLensProvider"] = map[string]any{}
 		}
-		res = map[string]any{"capabilities": caps, "serverInfo": map[string]any{"name": "prova", "version": s.version}}
+		res = map[string]any{"capabilities": caps, "serverInfo": map[string]any{"name": "soyyo", "version": s.version}}
 	case "shutdown":
 		s.down = true
 	case "textDocument/didOpen":
@@ -337,7 +337,7 @@ func (s *server) diagnose() {
 			if p.Hint != "" {
 				msg += "\n" + p.Hint
 			}
-			out = append(out, diagnostic{d.tokenAt(p.Pos), sev, "prova", msg})
+			out = append(out, diagnostic{d.tokenAt(p.Pos), sev, "soyyo", msg})
 		}
 		f, err := s.load(d.path)
 		var bad *lang.Diag
@@ -449,7 +449,7 @@ func (s *server) lenses(d *doc) any {
 		return out
 	}
 	add := func(r rng, title string, args ...any) {
-		out = append(out, map[string]any{"range": r, "command": map[string]any{"title": title, "command": "prova.run", "arguments": args}})
+		out = append(out, map[string]any{"range": r, "command": map[string]any{"title": title, "command": "soyyo.run", "arguments": args}})
 	}
 	add(rng{}, "▶ rodar arquivo", d.path)
 	for _, c := range f.Scenarios {

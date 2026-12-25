@@ -1,4 +1,4 @@
-// Package lang contém o lexer, o parser, o verificador estático e o formatador da linguagem Prova.
+// Package lang contém o lexer, o parser, o verificador estático e o formatador da linguagem Soyyo.
 package lang
 
 import (

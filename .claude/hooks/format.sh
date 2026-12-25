@@ -4,6 +4,6 @@ cd "$CLAUDE_PROJECT_DIR" || exit 0
 input="$(cat)"
 case "$input" in
   *.go\"*) mise exec -- gofmt -w main.go mcp.go ./*_test.go internal examples ;;
-  *.prova\"*) mise exec -- go run . fmt examples docs testdata ;;
+  *.soyyo\"*) mise exec -- go run . fmt examples docs testdata ;;
 esac >/dev/null 2>&1
 exit 0

@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"prova/internal/lang"
+	"soyyo/internal/lang"
 )
 
 // Version vem da tag do git, injetada na compilação (veja a tarefa dist em mise.toml).

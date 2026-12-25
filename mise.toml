@@ -11,8 +11,8 @@ lockfile = true
 CGO_ENABLED = "0"
 
 [tasks.build]
-description = "Compila ./prova"
-run = 'go build -trimpath -o prova .'
+description = "Compila ./soyyo"
+run = 'go build -trimpath -o soyyo .'
 
 [tasks.test]
 description = "Roda os testes com o detector de corrida"
@@ -20,11 +20,11 @@ env = { CGO_ENABLED = "1" }
 run = "go test -race ./..."
 
 [tasks.fmt]
-description = "Formata Go e .prova"
+description = "Formata Go e .soyyo"
 run = ["gofmt -w .", "go run . fmt examples docs testdata"]
 
 [tasks.lint]
-description = "Formatação, go vet e verificação dos .prova"
+description = "Formatação, go vet e verificação dos .soyyo"
 run = [
   'test -z "$(gofmt -l .)" || { echo "rode: mise run fmt"; gofmt -l .; exit 1; }',
   "go vet ./...",
@@ -56,18 +56,18 @@ description = "Executa examples/; sem DATABASE_URL e REDIS_URL, pula banco e cac
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
 [tasks."ext:build"]
-description = "Gera editors/vscode/prova.vsix"
+description = "Gera editors/vscode/soyyo.vsix"
 dir = "editors/vscode"
 run = ["npm ci", "npm run package"]
 
 [tasks.grammar]
 description = "Regenera e testa a gramática tree-sitter e atualiza a cópia do Zed"
-dir = "editors/tree-sitter-prova"
+dir = "editors/tree-sitter-soyyo"
 run = [
   "npm ci",
   "npm run build",
   "npm test",
-  "cp queries/highlights.scm ../zed/languages/prova/highlights.scm",
+  "cp queries/highlights.scm ../zed/languages/soyyo/highlights.scm",
 ]
 
 [tasks."ext:zed"]
@@ -75,7 +75,7 @@ description = "Prepara editors/zed para o comando `zed: install dev extension`"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-dir=editors/tree-sitter-prova
+dir=editors/tree-sitter-soyyo
 if [ -n "$(git status --porcelain -- $dir)" ]; then
   echo "faça commit de $dir antes: o Zed lê a gramática do git, não da pasta" >&2
   exit 1
@@ -100,18 +100,18 @@ for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; d
   os="${target%/*}" arch="${target#*/}" ext=""
   [ "$os" = windows ] && ext=.exe
   echo "$target $version"
-  GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X $module/internal/engine.Version=$version" -o "dist/prova-$os-$arch$ext" .
+  GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X $module/internal/engine.Version=$version" -o "dist/soyyo-$os-$arch$ext" .
 done
 cd dist
-if command -v sha256sum >/dev/null; then sha256sum prova-* > SHA256SUMS; else shasum -a 256 prova-* > SHA256SUMS; fi
+if command -v sha256sum >/dev/null; then sha256sum soyyo-* > SHA256SUMS; else shasum -a 256 soyyo-* > SHA256SUMS; fi
 '''
 
 [tasks."module:rename"]
-description = "Troca o caminho do módulo Go, ex.: mise run module:rename github.com/voce/prova"
+description = "Troca o caminho do módulo Go, ex.: mise run module:rename github.com/voce/soyyo"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-new="${1:?informe o novo caminho, ex.: github.com/voce/prova}"
+new="${1:?informe o novo caminho, ex.: github.com/voce/soyyo}"
 old="$(go list -m)"
 go mod edit -module "$new"
 OLD="$old" NEW="$new" perl -pi -e 's{"\Q$ENV{OLD}\E/internal/}{"$ENV{NEW}/internal/}g' $(git ls-files '*.go')

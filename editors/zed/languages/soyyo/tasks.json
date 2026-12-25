@@ -1,0 +1,14 @@
+[
+  {
+    "label": "soyyo: cenário da linha $ZED_ROW",
+    "command": "soyyo",
+    "args": ["run", "$ZED_FILE:$ZED_ROW", "-v"],
+    "tags": ["soyyo-scenario"]
+  },
+  {
+    "label": "soyyo: $ZED_FILENAME",
+    "command": "soyyo",
+    "args": ["run", "$ZED_FILE"],
+    "tags": ["soyyo-file"]
+  }
+]

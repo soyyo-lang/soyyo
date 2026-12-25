@@ -1,4 +1,4 @@
-# Prova
+# Soyyo
 
 DSL e executor de testes de integração, em Go. Um binário único: CLI, servidor LSP e servidor MCP.
 
@@ -15,13 +15,13 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 - **A linguagem fica pequena.** Sem `if`, sem funções do usuário; lógica de verdade vai em `exec` ou plugin. Sintaxe nova precisa ser combinada antes.
 - Palavras-chave da linguagem em inglês; mensagens, documentação e comentários em português.
 - Toda mensagem de erro diz onde e, quando dá, como corrigir (`Hint`).
-- Mudar o formato do JSON de `--report json` quebra `--baseline` e `prova compare` de quem guardou execuções antigas.
+- Mudar o formato do JSON de `--report json` quebra `--baseline` e `soyyo compare` de quem guardou execuções antigas.
 
 ## Armadilhas
 
-- `internal/engine/actions.go` é a fonte única das ações: verificador, LSP, MCP e `prova docs` leem dali. Não repita listas de campos em outro lugar.
-- Os blocos ```prova de `docs/linguagem.md` são verificados por teste. O guia vai embutido no binário e é o que as IAs leem por `prova docs`.
-- Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-prova/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
+- `internal/engine/actions.go` é a fonte única das ações: verificador, LSP, MCP e `soyyo docs` leem dali. Não repita listas de campos em outro lugar.
+- Os blocos ```soyyo de `docs/linguagem.md` são verificados por teste. O guia vai embutido no binário e é o que as IAs leem por `soyyo docs`.
+- Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-soyyo/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
 - Segredos são mascarados no fim de cada cenário (`cleanSteps`). Um campo novo com texto em `Step` ou `Failure` precisa passar por lá.
 - O detector de corrida precisa de cgo, por isso só a tarefa `test` liga `CGO_ENABLED`.
 - A versão vem da tag do git. Não há número de versão para editar no código Go.
