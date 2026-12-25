@@ -1,0 +1,24 @@
+# Programs and scripts: exit code, output, input, environment.
+suite "Commands"
+
+scenario "checks the output of a program" {
+  # A list runs directly, without a shell: safe for any value.
+  exec { cmd: ["go", "version"], expect { out: =~'^go version' } }
+}
+
+scenario "reads JSON from a program" {
+  let r = exec { cmd: ["go", "env", "-json", "GOOS", "GOARCH"], expect { json: { GOOS: string, GOARCH: string } } }
+  log "running on ${r.json.GOOS}/${r.json.GOARCH}"
+}
+
+scenario "uses the shell, input and environment" {
+  # A text goes through the shell (sh, or cmd on Windows).
+  exec "pipes" { cmd: "echo 'b\na' | sort | head -1", expect { out: "a\n" } }
+  exec "input" { cmd: ["cat"], stdin: "hello", expect { out: "hello" } }
+  exec "environment" { cmd: "echo $GREETING", env: { GREETING: "hi" }, expect { out: contains("hi") } }
+}
+
+scenario "expects a failure" {
+  # Without expect.code, a code other than 0 fails the step.
+  exec { cmd: "echo oops >&2; exit 3", expect { code: 3, err: contains("oops") } }
+}

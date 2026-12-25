@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
 )
 
@@ -35,18 +36,13 @@ type callCtx struct {
 type actionFn func(ctx context.Context, c *callCtx, f *Object) (*Object, error)
 
 type action struct {
-	lang.ActionSpec
-	run actionFn
+	in, out []string // campos aceitos e devolvidos; a descrição está em action.* no catálogo
+	oneOf   []string
+	example string
+	run     actionFn
 	// implicit é verificado quando o expect não menciona o campo.
 	implicitField string
-	implicit      Shape
-}
-
-func fs(kv ...string) (o []lang.FieldSpec) {
-	for i := 0; i < len(kv); i += 2 {
-		o = append(o, lang.FieldSpec{Name: kv[i], Doc: kv[i+1]})
-	}
-	return
+	implicit      any
 }
 
 var verbs = []string{"get", "post", "put", "patch", "delete", "head", "options"}
@@ -55,59 +51,54 @@ var actions map[string]*action
 
 func init() {
 	actions = map[string]*action{
-		"http": {run: doHTTP, implicitField: "status", implicit: cmpC{op: "<", v: int64(400)}, ActionSpec: lang.ActionSpec{
-			Doc:   "Requisição HTTP. Mantém cookies dentro do cenário e envia traceparent. Sem expect.status, exige status < 400.",
-			OneOf: verbs,
-			Fields: fs("get", "URL; também: post, put, patch, delete, head, options", "post", "URL", "put", "URL", "patch", "URL", "delete", "URL", "head", "URL", "options", "URL",
-				"query", "objeto com os parâmetros da URL", "headers", "objeto", "body", "objeto/lista vira JSON; texto vai como está", "form", "objeto enviado como formulário",
-				"multipart", `objeto; valores "@caminho" enviam arquivos`, "auth", `{ bearer: token } ou { basic: [usuario, senha] }`,
-				"follow", "false para não seguir redirecionamentos", "insecure", "true para aceitar certificado inválido"),
-			Outputs: fs("status", "int", "headers", "objeto com nomes em minúsculas", "body", "JSON interpretado, ou texto", "text", "corpo bruto", "time", "duração total", "size", "bytes do corpo"),
-			Example: "http \"cria\" {\n  post: \"${base}/pedidos\"\n  body: { item: \"livro\" }\n  expect { status: 201, body.id: int }\n}"}},
-		"exec": {run: doExec, implicitField: "code", implicit: cmpC{op: "==", v: int64(0)}, ActionSpec: lang.ActionSpec{
-			Doc:   "Executa um comando. Texto roda no shell; lista roda direto, sem shell. Sem expect.code, exige código 0.",
-			OneOf: []string{"cmd"},
-			Fields: fs("cmd", "texto (shell) ou lista [programa, args...]", "env", "objeto com variáveis extras", "dir", "diretório, relativo ao .soyyo",
-				"stdin", "texto de entrada", "background", "true deixa rodando até o fim do cenário (ou da suite, se estiver em before)"),
-			Outputs: fs("code", "int", "out", "stdout", "err", "stderr", "json", "stdout interpretado como JSON, ou null", "pid", "int", "time", "duração"),
-			Example: "exec \"versão\" { cmd: [\"git\", \"--version\"], expect { out: =~'^git' } }"}},
-		"sql": {run: doSQL, ActionSpec: lang.ActionSpec{
-			Doc:     "Consulta PostgreSQL. Use sempre args para valores ($1, $2...).",
-			OneOf:   []string{"query", "script"},
-			Fields:  fs("dsn", "postgres://usuario:senha@host:5432/banco?sslmode=disable", "query", "um comando SQL", "args", "lista de parâmetros", "script", "vários comandos separados por ;"),
-			Outputs: fs("rows", "lista de objetos", "count", "linhas retornadas", "affected", "linhas afetadas", "time", "duração"),
-			Example: "sql { dsn: db, query: \"select total from pedidos where id = $1\", args: [id], expect { rows: [{ total: >0 }] } }"}},
-		"redis": {run: doRedis, ActionSpec: lang.ActionSpec{
-			Doc:     "Um comando Redis.",
-			OneOf:   []string{"cmd"},
-			Fields:  fs("url", "redis://[:senha@]host:6379/0 (ou rediss://)", "cmd", `lista, ex.: ["GET", "chave"]`),
-			Outputs: fs("value", "resposta: texto, int, lista ou null", "time", "duração"),
-			Example: "redis { url: cache, cmd: [\"GET\", \"pedido:1\"], expect { value: \"pago\" } }"}},
-		"tcp": {run: doTCP, ActionSpec: lang.ActionSpec{
-			Doc:     "Confere se uma porta aceita conexão. Combine com eventually para esperar um serviço subir.",
-			OneOf:   []string{"address"},
-			Fields:  fs("address", "host:porta"),
-			Outputs: fs("time", "duração"),
-			Example: "tcp { address: \"localhost:5432\", eventually: 30s }"}},
-		"sleep": {run: doSleep, ActionSpec: lang.ActionSpec{
-			Doc:     "Pausa fixa. Prefira eventually, que termina assim que a condição é atendida.",
-			OneOf:   []string{"for"},
-			Fields:  fs("for", "duração"),
-			Outputs: fs("time", "duração"),
-			Example: "sleep { for: 200ms }"}},
-	}
-	for n, a := range actions {
-		a.Name = n
+		"http": {run: doHTTP, implicitField: "status", implicit: cmpC{op: "<", v: int64(400)}, oneOf: verbs,
+			in:      append(slices.Clone(verbs), "query", "headers", "body", "form", "multipart", "auth", "follow", "insecure"),
+			out:     []string{"status", "headers", "body", "text", "time", "size"},
+			example: "http \"creates an order\" {\n  post: \"${base}/orders\"\n  body: { item: \"book\" }\n  expect { status: 201, body.id: int }\n}"},
+		"exec": {run: doExec, implicitField: "code", implicit: int64(0), oneOf: []string{"cmd"},
+			in:      []string{"cmd", "env", "dir", "stdin", "background"},
+			out:     []string{"code", "out", "err", "json", "pid", "time"},
+			example: "exec \"git version\" { cmd: [\"git\", \"--version\"], expect { out: =~'^git' } }"},
+		"sql": {run: doSQL, oneOf: []string{"query", "script"},
+			in:      []string{"dsn", "query", "args", "script"},
+			out:     []string{"rows", "count", "affected", "time"},
+			example: "sql \"order was saved\" {\n  dsn: db\n  query: \"select total from orders where id = $1\"\n  args: [id]\n  expect { rows: [{ total: >0 }] }\n}"},
+		"redis": {run: doRedis, oneOf: []string{"cmd"},
+			in: []string{"url", "cmd"}, out: []string{"value", "time"},
+			example: "redis { url: cache, cmd: [\"GET\", \"order:1\"], expect { value: \"paid\" } }"},
+		"tcp": {run: doTCP, oneOf: []string{"address"},
+			in: []string{"address"}, out: []string{"time"},
+			example: "tcp { address: \"localhost:5432\", eventually: 30s }"},
+		"sleep": {run: doSleep, oneOf: []string{"for"},
+			in: []string{"for"}, out: []string{"time"},
+			example: "sleep { for: 200ms }"},
 	}
 }
 
-// Registry expõe ações, funções e tipos para o verificador e para `soyyo docs`.
+// Registry descreve ações, funções e tipos no idioma atual, para o verificador, os editores e `soyyo docs`.
 func Registry() *lang.Registry {
-	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: Funcs, Types: Types}
+	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: map[string]string{}, Types: map[string]string{}}
 	for n, a := range actions {
-		r.Actions[n] = &a.ActionSpec
+		s := &lang.ActionSpec{Name: n, Doc: i18n.T("action." + n + ".doc"), OneOf: a.oneOf, Example: a.example}
+		for _, f := range a.in {
+			s.Fields = append(s.Fields, lang.FieldSpec{Name: f, Doc: i18n.T("action." + n + ".in." + f)})
+		}
+		for _, f := range a.out {
+			s.Outputs = append(s.Outputs, lang.FieldSpec{Name: f, Doc: i18n.T("action." + n + ".out." + f)})
+		}
+		r.Actions[n] = s
+	}
+	for _, n := range funcNames {
+		r.Funcs[n] = funcUsage(n)
+	}
+	for _, n := range typeNames {
+		r.Types[n] = i18n.T("type." + n)
 	}
 	return r
+}
+
+func badField(f string, v any, want, example string) error {
+	return i18n.E("field.type", "field", f, "want", i18n.T("kind."+want), "type", kind(v), "example", example)
 }
 
 func strField(f *Object, k string) (string, error) {
@@ -117,7 +108,7 @@ func strField(f *Object, k string) (string, error) {
 	}
 	s, ok := v.(string)
 	if !ok {
-		return "", fmt.Errorf("`%s` precisa ser texto, recebi %s", k, typeName(v))
+		return "", badField(k, v, "string", k+`: "..."`)
 	}
 	return s, nil
 }
@@ -129,7 +120,7 @@ func objField(f *Object, k string) (*Object, error) {
 	}
 	o, ok := v.(*Object)
 	if !ok {
-		return nil, fmt.Errorf("`%s` precisa ser um objeto, recebi %s", k, typeName(v))
+		return nil, badField(k, v, "object", k+`: { "name": "value" }`)
 	}
 	return o, nil
 }
@@ -141,7 +132,7 @@ func boolField(f *Object, k string, def bool) (bool, error) {
 	}
 	b, ok := v.(bool)
 	if !ok {
-		return def, fmt.Errorf("`%s` precisa ser true ou false", k)
+		return def, badField(k, v, "bool", k+": true")
 	}
 	return b, nil
 }
@@ -155,7 +146,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	for _, v := range verbs {
 		if _, ok := f.M[v]; ok {
 			if method != "" {
-				return nil, fmt.Errorf("use só um método: há `%s` e `%s`", method, v)
+				return nil, i18n.E("http.two_methods", "a", method, "b", v)
 			}
 			var err error
 			if target, err = strField(f, v); err != nil {
@@ -166,11 +157,8 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	}
 	method = strings.ToUpper(method)
 	u, err := url.Parse(target)
-	if err != nil {
-		return nil, fmt.Errorf("URL inválida: %v", err)
-	}
-	if u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
-		return nil, fmt.Errorf("URL inválida %q: precisa começar com http:// ou https://", target)
+	if err != nil || u.Host == "" || u.Scheme != "http" && u.Scheme != "https" {
+		return nil, i18n.E("http.bad_url", "url", target)
 	}
 	q, err := objField(f, "query")
 	if err != nil {
@@ -238,7 +226,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		body, ctype = b.Bytes(), w.FormDataContentType()
 	}
 	if kinds > 1 {
-		return nil, fmt.Errorf("use só um entre body, form e multipart")
+		return nil, i18n.E("http.body_kinds")
 	}
 	var rd io.Reader
 	if body != nil {
@@ -270,7 +258,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 				continue
 			}
 		}
-		return nil, fmt.Errorf("auth aceita { bearer: \"token\" } ou { basic: [\"usuario\", \"senha\"] }")
+		return nil, i18n.E("http.auth")
 	}
 	h, err := objField(f, "headers")
 	if err != nil {
@@ -322,20 +310,16 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	t0 := time.Now()
 	resp, err := cl.Do(req)
 	if err != nil {
-		var ue *url.Error
-		if errors.As(err, &ue) {
-			err = ue.Err
-		}
-		return nil, fmt.Errorf("%s %s: %w", method, u.Redacted(), err)
+		return nil, explain(err)
 	}
 	defer resp.Body.Close()
 	tb := time.Now()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
-		return nil, fmt.Errorf("lendo a resposta: %w", err)
+		return nil, i18n.E("http.read_body", "err", err)
 	}
 	if len(data) > maxBody {
-		return nil, fmt.Errorf("resposta maior que 64 MB")
+		return nil, i18n.E("response.too_large", "max", "64 MB")
 	}
 	total := time.Since(t0)
 	mu.Lock()
@@ -367,6 +351,9 @@ var hiddenHeaders = []string{"Authorization", "Cookie", "Set-Cookie", "X-Api-Key
 func headerText(h http.Header) string {
 	var b strings.Builder
 	for _, k := range sortedKeys(h) {
+		if k == "Traceparent" || k == "User-Agent" && strings.HasPrefix(h.Get(k), "soyyo/") {
+			continue // fomos nós que pusemos; só atrapalham a leitura
+		}
 		v := strings.Join(h[k], ", ")
 		if slices.Contains(hiddenHeaders, k) {
 			v = "***"
@@ -426,10 +413,10 @@ func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		}
 		shown = strings.Join(argv, " ")
 	default:
-		return nil, fmt.Errorf("`cmd` precisa ser texto ou lista")
+		return nil, badField("cmd", f.M["cmd"], "text_or_list", `cmd: ["git", "status"]`)
 	}
 	if len(argv) == 0 {
-		return nil, fmt.Errorf("`cmd` está vazio")
+		return nil, i18n.E("exec.empty")
 	}
 	runCtx := ctx
 	var cancel context.CancelFunc
@@ -478,6 +465,9 @@ func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	t0 := time.Now()
 	if err := cmd.Start(); err != nil {
 		stop()
+		if errors.Is(err, exec.ErrNotFound) || os.IsNotExist(err) {
+			return nil, i18n.E("exec.not_found", "program", argv[0])
+		}
 		return nil, err
 	}
 	pid := int64(cmd.Process.Pid)
@@ -497,7 +487,7 @@ func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 			<-done
 			s := strings.TrimSpace(out.String() + "\n" + errOut.String())
 			if early {
-				s = fmt.Sprintf("(o processo terminou sozinho: %v)\n%s", exitText(werr), s)
+				s = i18n.T("exec.ended_early", "status", exitText(werr)) + "\n" + s
 			}
 			st.setResponse(clipTail(s, 4000))
 		}
@@ -511,7 +501,7 @@ func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		c.step.Response += "\n[stderr]\n" + clip(s, 4000)
 	}
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("comando interrompido: %w", ctx.Err())
+		return nil, i18n.E("exec.interrupted", "err", ctx.Err())
 	}
 	code := int64(0)
 	if err != nil {
@@ -531,7 +521,7 @@ func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 
 func exitText(err error) string {
 	if err == nil {
-		return "código 0"
+		return i18n.T("exec.exit_ok")
 	}
 	return err.Error()
 }
@@ -574,18 +564,21 @@ func doPlugin(argv []string) actionFn {
 		d := time.Since(t0)
 		c.step.Response = clip(strings.TrimSpace(out.String()+"\n"+errOut.String()), 4000)
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("plugin interrompido: %w", ctx.Err())
+			return nil, i18n.E("exec.interrupted", "err", ctx.Err())
 		}
 		if err != nil {
-			return nil, fmt.Errorf("plugin %s falhou (%v): %s", argv[0], err, clip(strings.TrimSpace(errOut.String()), 500))
+			if errors.Is(err, exec.ErrNotFound) || os.IsNotExist(err) {
+				return nil, i18n.E("exec.not_found", "program", argv[0])
+			}
+			return nil, i18n.E("plugin.failed", "plugin", argv[0], "err", err, "stderr", clipTail(strings.TrimSpace(errOut.String()), 500))
 		}
 		v, err := parseJSON([]byte(out.String()))
 		if err != nil {
-			return nil, fmt.Errorf("plugin %s não devolveu JSON: %v", argv[0], err)
+			return nil, i18n.E("plugin.bad_output", "plugin", argv[0])
 		}
 		o, ok := v.(*Object)
 		if !ok {
-			return nil, fmt.Errorf("plugin %s precisa devolver um objeto JSON", argv[0])
+			return nil, i18n.E("plugin.bad_output", "plugin", argv[0])
 		}
 		if _, ok := o.M["time"]; !ok {
 			o.Set("time", d)
@@ -604,7 +597,7 @@ func doTCP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	t0 := time.Now()
 	n, err := (&net.Dialer{}).DialContext(ctx, "tcp", a)
 	if err != nil {
-		return nil, err
+		return nil, explain(err)
 	}
 	n.Close()
 	return NewObj("time", time.Since(t0)), nil
@@ -613,7 +606,7 @@ func doTCP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 func doSleep(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	d, ok := f.M["for"].(time.Duration)
 	if !ok {
-		return nil, fmt.Errorf("`for` precisa ser uma duração, ex.: 200ms")
+		return nil, badField("for", f.M["for"], "duration", "for: 200ms")
 	}
 	if err := wait(ctx, d); err != nil {
 		return nil, err
@@ -638,7 +631,7 @@ func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		return nil, err
 	}
 	if dsn == "" {
-		return nil, fmt.Errorf("falta `dsn`, ex.: postgres://usuario:senha@localhost:5432/banco")
+		return nil, i18n.E("sql.no_dsn")
 	}
 	q, err := strField(f, "query")
 	if err != nil {
@@ -649,14 +642,14 @@ func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		return nil, err
 	}
 	if q != "" && script != "" {
-		return nil, fmt.Errorf("use `query` ou `script`, não os dois")
+		return nil, i18n.E("sql.query_or_script")
 	}
 	args, ok := f.M["args"].([]any)
 	if f.M["args"] != nil && !ok {
-		return nil, fmt.Errorf("`args` precisa ser uma lista")
+		return nil, badField("args", f.M["args"], "list", "args: [1, \"a\"]")
 	}
 	if script != "" && len(args) > 0 {
-		return nil, fmt.Errorf("`script` não aceita args; use `query`")
+		return nil, i18n.E("sql.script_args")
 	}
 	c.step.Request = q + script
 	if len(args) > 0 {
@@ -666,7 +659,7 @@ func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	t0 := time.Now()
 	pc, err := c.x.eng.pg(ctx, dsn)
 	if err != nil {
-		return nil, err
+		return nil, explain(err)
 	}
 	c.step.Phases = map[string]float64{"connect": ms(time.Since(t0))}
 	t1 := time.Now()
@@ -675,7 +668,7 @@ func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	c.step.Phases["query"] = ms(d)
 	c.x.eng.pgRelease(dsn, pc)
 	if err != nil {
-		return nil, err
+		return nil, explain(err)
 	}
 	c.step.Response = clip(Repr(rows), 4000)
 	return NewObj("rows", rows, "count", int64(len(rows)), "affected", aff, "time", d), nil
@@ -691,7 +684,7 @@ func doRedis(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	}
 	l, ok := f.M["cmd"].([]any)
 	if !ok || len(l) == 0 {
-		return nil, fmt.Errorf(`cmd precisa ser uma lista, ex.: ["GET", "chave"]`)
+		return nil, badField("cmd", f.M["cmd"], "list", `cmd: ["GET", "key"]`)
 	}
 	var argv []string
 	for _, x := range l {
@@ -702,7 +695,7 @@ func doRedis(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	t0 := time.Now()
 	v, err := redisDo(ctx, u, argv)
 	if err != nil {
-		return nil, err
+		return nil, explain(err)
 	}
 	c.step.Response = clip(Repr(v), 4000)
 	return NewObj("value", v, "time", time.Since(t0)), nil

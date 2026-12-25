@@ -1,0 +1,16 @@
+testdata/messages/unclosed-text.soyyo:2:7: error: this text has no closing quote  [syntax.unclosed_string]
+     2 |   log "no end
+       |       ^
+  hint: close it on the same line, or use """ ... """ for several lines
+
+testdata/messages/unclosed-text.soyyo:3:19: error: `\d` is not a valid escape  [syntax.bad_escape]
+     3 |   log "bad escape \d"
+       |                   ^
+  hint: single quotes keep backslashes as they are, which is best for regex: '\d+'
+
+testdata/messages/unclosed-text.soyyo:4:7: error: unknown unit `dias` in `5dias`  [syntax.unknown_unit]
+     4 |   log 5dias
+       |       ^^^^^
+  hint: units are us, ms, s, m, h, kb, mb, gb and %, as in 500ms or 10kb
+
+3 errors

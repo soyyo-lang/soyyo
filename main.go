@@ -3,11 +3,11 @@ package main
 
 import (
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/signal"
@@ -21,52 +21,11 @@ import (
 	"time"
 
 	"soyyo/internal/engine"
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
 	"soyyo/internal/lsp"
 	"soyyo/internal/report"
 )
-
-//go:embed docs/linguagem.md
-var guide string
-
-//go:embed docs/exemplo.soyyo
-var starter string
-
-const usage = `soyyo: testes de integração legíveis, em um binário só
-
-Uso:
-  soyyo run [arquivos ou pastas]    executa os cenários (padrão: pasta atual);
-                                    arquivo.soyyo:12 roda só o cenário da linha 12
-  soyyo check [arquivos ou pastas]  confere os arquivos sem executar nada
-  soyyo fmt [--check] [caminhos]    formata os arquivos
-  soyyo list [caminhos]             lista cenários e tags
-  soyyo init [pasta]                cria um exemplo para começar
-  soyyo docs [--json]               mostra a linguagem inteira (bom para dar a uma IA)
-  soyyo report run.json --html x    gera HTML ou JUnit a partir de um JSON
-  soyyo compare antes.json depois.json [--max-regression 20%]
-  soyyo lsp                         servidor de linguagem para editores
-  soyyo mcp [--root pasta] [--read-only]  servidor MCP para assistentes de IA
-  soyyo version
-
-Opções de run:
-  --tag smoke        só com a tag; repita para somar; --tag '!lento' exclui
-  --match regex      só cenários cujo nome casa
-  --parallel N       cenários simultâneos (padrão: 2x os núcleos)
-  --repeat N         repete tudo N vezes, para achar testes instáveis
-  --fail-fast        para de iniciar cenários depois da primeira falha
-  --timeout 30s      limite padrão de cada passo
-  --var nome=valor   sobrescreve uma var; --vars arquivo.json sobrescreve várias
-  --report tipo=arq  html, junit ou json; pode repetir
-  --otel URL         envia traces e métricas por OTLP/HTTP, ex.: http://localhost:4318
-                     (sem a opção, vale OTEL_EXPORTER_OTLP_ENDPOINT)
-  --baseline x.json  compara os tempos com uma execução anterior
-  --max-regression 20%  falha se algum passo piorar mais que isso
-  --output json      resultado curto em JSON, só com as falhas
-  -v                 mostra todos os passos
-  -q                 mostra só as falhas
-
-Código de saída: 0 passou, 1 algum teste falhou, 2 erro de uso ou de sintaxe.
-`
 
 type multi []string
 
@@ -75,48 +34,136 @@ func (m *multi) Set(s string) error { *m = append(*m, s); return nil }
 
 type pct float64
 
-func (p *pct) String() string { return fmt.Sprint(float64(*p)) }
+func (p *pct) String() string { return strconv.FormatFloat(float64(*p), 'g', -1, 64) }
 func (p *pct) Set(s string) error {
 	f, err := strconv.ParseFloat(strings.TrimSuffix(s, "%"), 64)
 	if err != nil || f <= 0 {
-		return errors.New("use algo como 20%")
+		return i18n.E("cli.percent", "value", s)
 	}
 	*p = pct(f / 100)
 	return nil
 }
 
+// pickLang tira --lang dos argumentos, em qualquer posição, e escolhe o idioma: a opção vence
+// SOYYO_LANG, que vence o padrão, inglês. LANG do sistema não conta, para a saída ser igual em todo lugar.
+func pickLang(args []string) (rest []string, chosen bool, err error) {
+	want := os.Getenv("SOYYO_LANG")
+	for i := 0; i < len(args); i++ {
+		a := strings.Replace(args[i], "--", "-", 1)
+		if v, ok := strings.CutPrefix(a, "-lang="); ok {
+			want = v
+		} else if a == "-lang" {
+			if i+1 == len(args) {
+				return nil, false, i18n.E("cli.flag_needs_value", "flag", "--lang")
+			}
+			i++
+			want = args[i]
+		} else {
+			rest = append(rest, args[i])
+		}
+	}
+	if want == "" {
+		return rest, false, nil
+	}
+	return rest, true, i18n.Set(want)
+}
+
 func main() {
-	args := os.Args[1:]
+	args, chosen, err := pickLang(os.Args[1:])
+	if err != nil {
+		os.Exit(die(err))
+	}
 	if len(args) == 0 {
-		fmt.Print(usage)
+		fmt.Print(i18n.Asset("usage.txt"))
 		os.Exit(2)
 	}
 	cmd, args := args[0], args[1:]
 	run := map[string]func([]string) int{"run": cmdRun, "check": cmdCheck, "fmt": cmdFmt, "list": cmdList, "init": cmdInit, "docs": cmdDocs, "report": cmdReport, "compare": cmdCompare, "mcp": cmdMCP,
-		"lsp": func([]string) int { return lsp.Serve(os.Stdin, os.Stdout, engine.Registry(), engine.Version) }}[cmd]
+		"lsp": func([]string) int { return lsp.Serve(os.Stdin, os.Stdout, engine.Registry, engine.Version, chosen) }}[cmd]
 	switch {
 	case run != nil:
 		os.Exit(run(args))
 	case cmd == "version" || cmd == "--version":
 		fmt.Printf("soyyo %s %s/%s\n", engine.Version, runtime.GOOS, runtime.GOARCH)
 	case cmd == "help" || cmd == "-h" || cmd == "--help":
-		fmt.Print(usage)
+		fmt.Print(i18n.Asset("usage.txt"))
 	default:
-		h := lang.Suggest(cmd, []string{"run", "check", "fmt", "list", "init", "docs", "report", "compare", "lsp", "mcp", "version"})
-		fmt.Fprintf(os.Stderr, "comando desconhecido: %s. %s\nVeja soyyo help.\n", cmd, h)
-		os.Exit(2)
+		names := []string{"run", "check", "fmt", "list", "init", "docs", "report", "compare", "lsp", "mcp", "version", "help"}
+		os.Exit(die(i18n.E("cli.unknown_command", "name", cmd).WithHint(near(cmd, names))))
 	}
 }
 
-func die(err error) int { fmt.Fprintln(os.Stderr, "erro:", err); return 2 }
+func near(name string, opts []string) string {
+	if n := lang.Nearest(name, opts); n != "" {
+		return i18n.T("did_you_mean", "name", n)
+	}
+	return ""
+}
 
-// parse aceita opções antes e depois dos caminhos.
+func errColor(code, s string) string { return paint(os.Stderr, code, s) }
+
+// tell escreve um aviso ou erro que não pertence a um arquivo .soyyo.
+func tell(kind string, err error) {
+	color := "31;1"
+	if kind == "warning" {
+		color = "33"
+	}
+	fmt.Fprintf(os.Stderr, "%s: %v\n", errColor(color, i18n.T(kind)), err)
+	var x *i18n.Error
+	if errors.As(err, &x) && x.Hint != "" {
+		fmt.Fprintf(os.Stderr, "  %s: %s\n", i18n.T("hint"), errColor("36", x.Hint))
+	}
+}
+
+func die(err error) int { tell("error", err); return 2 }
+
+// flagError troca as mensagens do pacote flag, que são só em inglês e pouco ajudam.
+func flagError(f *flag.FlagSet, err error) error {
+	var known *i18n.Error
+	if errors.As(err, &known) {
+		return known
+	}
+	m := err.Error()
+	name := func(s string) string {
+		if len(s) > 1 {
+			return "--" + s
+		}
+		return "-" + s
+	}
+	if n, ok := strings.CutPrefix(m, "flag provided but not defined: -"); ok {
+		var opts []string
+		f.VisitAll(func(x *flag.Flag) { opts = append(opts, x.Name) })
+		e := i18n.E("cli.unknown_flag", "flag", name(n))
+		if c := lang.Nearest(n, opts); c != "" {
+			e.Hint = i18n.T("did_you_mean", "name", name(c))
+		}
+		return e
+	}
+	if n, ok := strings.CutPrefix(m, "flag needs an argument: -"); ok {
+		return i18n.E("cli.flag_needs_value", "flag", name(n))
+	}
+	if x := badValueRE.FindStringSubmatch(m); x != nil {
+		if x[2] == "max-regression" {
+			return i18n.E("cli.percent", "value", x[1])
+		}
+		return i18n.E("cli.flag_bad_value", "value", x[1], "flag", name(x[2]))
+	}
+	return err
+}
+
+var badValueRE = regexp.MustCompile(`^invalid (?:boolean )?value "(.*)" for (?:flag )?-([\w-]+)`)
+
+// parse aceita opções antes e depois dos caminhos. Em erro, já explicou o que houve.
 func parse(f *flag.FlagSet, args []string) ([]string, error) {
-	f.SetOutput(os.Stderr)
-	f.Usage = func() { fmt.Fprintln(os.Stderr, "veja soyyo help") }
+	f.SetOutput(io.Discard)
 	var pos []string
 	for {
 		if err := f.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				fmt.Print(i18n.Asset("usage.txt"))
+				os.Exit(0)
+			}
+			die(flagError(f, err))
 			return nil, err
 		}
 		if f.NArg() == 0 {
@@ -142,7 +189,7 @@ func find(paths []string) ([]string, error) {
 	for _, p := range paths {
 		st, err := os.Stat(p)
 		if err != nil {
-			return nil, fmt.Errorf("caminho não encontrado: %s", p)
+			return nil, i18n.E("cli.path_not_found", "path", p)
 		}
 		if !st.IsDir() {
 			add(p)
@@ -165,17 +212,29 @@ func find(paths []string) ([]string, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, fmt.Errorf("nenhum arquivo .soyyo encontrado")
+		return nil, i18n.E("cli.no_files")
 	}
 	return out, nil
 }
 
 func diags(err error) []lang.Problem {
-	var d *lang.Diag
-	if errors.As(err, &d) {
-		return []lang.Problem{{Diag: d, Severity: "error"}}
+	var all lang.Diags
+	if errors.As(err, &all) {
+		o := make([]lang.Problem, len(all))
+		for i, d := range all {
+			o[i] = lang.Problem{Diag: d, Severity: "error"}
+		}
+		return o
 	}
-	return []lang.Problem{{Diag: &lang.Diag{Msg: err.Error()}, Severity: "error"}}
+	var d *lang.Diag
+	if !errors.As(err, &d) {
+		d = &lang.Diag{Msg: err.Error()}
+		var x *i18n.Error
+		if errors.As(err, &x) {
+			d.Code, d.Hint = x.Code, x.Hint
+		}
+	}
+	return []lang.Problem{{Diag: d, Severity: "error"}}
 }
 
 // load lê e verifica tudo, sem repetir problemas de módulos importados por vários arquivos.
@@ -242,40 +301,53 @@ func pick(f *lang.File, lines []int) error {
 		}
 	}
 	if len(keep) == 0 {
-		return fmt.Errorf("%s: nenhum cenário na linha %d", f.Path, lines[0])
+		return i18n.E("cli.no_scenario_at_line", "file", f.Path, "line", lines[0])
 	}
 	f.Scenarios = keep
 	return nil
 }
 
-func show(probs []lang.Problem) (errs int) {
+func show(probs []lang.Problem) int { return render(os.Stderr, probs, errColor) }
+
+// render mostra cada problema com a linha do arquivo, uma seta e o que fazer.
+func render(w io.Writer, probs []lang.Problem, errColor func(code, s string) string) (errs int) {
 	src := map[string][]string{}
 	for _, p := range probs {
-		kind := "erro"
+		color := "31;1"
 		if p.Severity == "warning" {
-			kind = "aviso"
+			color = "33"
 		} else {
 			errs++
 		}
+		kind := errColor(color, i18n.T(p.Severity))
 		if p.File == "" {
-			fmt.Fprintf(os.Stderr, "%s: %s\n", kind, p.Msg)
-			continue
+			fmt.Fprintf(w, "%s: %s\n", kind, p.Msg)
+		} else {
+			fmt.Fprintf(w, "%s: %s: %s  %s\n", p.Pos, kind, p.Msg, errColor("2", "["+p.Code+"]"))
 		}
-		fmt.Fprintf(os.Stderr, "%s: %s: %s\n", p.Pos, kind, p.Msg)
-		if src[p.File] == nil {
+		if src[p.File] == nil && p.File != "" {
 			b, _ := os.ReadFile(p.File)
 			src[p.File] = strings.Split(string(b), "\n")
 		}
 		if l := src[p.File]; p.Line > 0 && p.Line <= len(l) {
 			ln := strings.ReplaceAll(strings.TrimRight(l[p.Line-1], "\r"), "\t", " ")
-			fmt.Fprintf(os.Stderr, "  %4d | %s\n       | %s^\n", p.Line, ln, strings.Repeat(" ", max(0, p.Col-1)))
+			at := min(max(0, p.Col-1), len([]rune(ln)))
+			n := max(1, len([]rune(tokenRE.FindString(string([]rune(ln)[at:])))))
+			fmt.Fprintf(w, "  %4d | %s\n       | %s%s\n", p.Line, ln, strings.Repeat(" ", at), errColor(color, strings.Repeat("^", n)))
 		}
 		if p.Hint != "" {
-			fmt.Fprintf(os.Stderr, "         dica: %s\n", p.Hint)
+			h := i18n.T("hint")
+			fmt.Fprintf(w, "  %s: %s\n", h, errColor("36", strings.ReplaceAll(p.Hint, "\n", "\n    ")))
 		}
+		fmt.Fprintln(w)
+	}
+	if errs > 0 {
+		fmt.Fprintln(w, errColor("31;1", i18n.N("check.bad", errs)))
 	}
 	return errs
 }
+
+var tokenRE = regexp.MustCompile(`^[\p{L}\p{N}_]+`)
 
 func countErr(ps []lang.Problem) (n int) {
 	for _, p := range ps {
@@ -306,7 +378,7 @@ func cmdCheck(args []string) int {
 	} else {
 		show(probs)
 		if n == 0 {
-			fmt.Printf("%d arquivo(s) sem erros\n", len(files))
+			fmt.Println(i18n.N("check.ok", len(files)))
 		}
 	}
 	if n > 0 {
@@ -418,14 +490,17 @@ func cmdInit(args []string) int {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return die(err)
 	}
-	p := filepath.Join(dir, "exemplo.soyyo")
+	p := filepath.Join(dir, "example.soyyo")
 	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if os.IsExist(err) {
+		return die(i18n.E("cli.file_exists", "path", filepath.ToSlash(p)))
+	}
 	if err != nil {
 		return die(err)
 	}
 	defer f.Close()
-	f.WriteString(starter)
-	fmt.Printf("criei %s\nrode: soyyo run %s\n", p, p)
+	f.WriteString(i18n.Asset("starter.soyyo"))
+	fmt.Println(i18n.T("init.done", "path", filepath.ToSlash(p)))
 	return 0
 }
 
@@ -444,8 +519,8 @@ func cmdDocs(args []string) int {
 func docsText() string {
 	reg := engine.Registry()
 	var b strings.Builder
-	b.WriteString(guide)
-	b.WriteString("\n## Referência das ações\n")
+	b.WriteString(i18n.Asset("guide.md"))
+	fmt.Fprintf(&b, "\n## %s\n", i18n.T("docs.actions"))
 	keys := func(n int, each func(func(string))) []string {
 		l := make([]string, 0, n)
 		each(func(s string) { l = append(l, s) })
@@ -458,11 +533,11 @@ func docsText() string {
 		}
 	}) {
 		a := reg.Actions[n]
-		fmt.Fprintf(&b, "\n### %s\n%s\n\nCampos:\n", n, a.Doc)
+		fmt.Fprintf(&b, "\n### %s\n%s\n\n%s:\n", n, a.Doc, i18n.T("docs.fields"))
 		for _, x := range a.Fields {
 			fmt.Fprintf(&b, "- `%s`: %s\n", x.Name, x.Doc)
 		}
-		b.WriteString("\nResultado:\n")
+		fmt.Fprintf(&b, "\n%s:\n", i18n.T("docs.result"))
 		for _, x := range a.Outputs {
 			fmt.Fprintf(&b, "- `%s`: %s\n", x.Name, x.Doc)
 		}
@@ -471,14 +546,14 @@ func docsText() string {
 	for _, sec := range []struct {
 		t string
 		m map[string]string
-	}{{"Tipos e formatos", reg.Types}, {"Funções", reg.Funcs}} {
+	}{{i18n.T("docs.types"), reg.Types}, {i18n.T("docs.functions"), reg.Funcs}} {
 		fmt.Fprintf(&b, "\n## %s\n", sec.t)
 		for _, k := range keys(len(sec.m), func(y func(string)) {
 			for k := range sec.m {
 				y(k)
 			}
 		}) {
-			if sec.t == "Funções" {
+			if sec.t == i18n.T("docs.functions") {
 				fmt.Fprintf(&b, "- %s\n", sec.m[k])
 			} else {
 				fmt.Fprintf(&b, "- `%s`: %s\n", k, sec.m[k])
@@ -535,7 +610,7 @@ func cmdRun(args []string) int {
 	opt := engine.Options{Parallel: *par, Repeat: *rep, Tags: tags, FailFast: *ff, Timeout: *tmo, Vars: map[string]any{}}
 	if *match != "" {
 		if opt.Match, err = regexp.Compile(*match); err != nil {
-			return die(fmt.Errorf("--match: %w", err))
+			return die(i18n.E("regex.invalid", "err", err))
 		}
 	}
 	if *varsFile != "" {
@@ -548,7 +623,7 @@ func cmdRun(args []string) int {
 	for _, v := range vars {
 		k, x, ok := strings.Cut(v, "=")
 		if !ok {
-			return die(fmt.Errorf("--var precisa ser nome=valor, recebi %q", v))
+			return die(i18n.E("cli.bad_var", "value", v))
 		}
 		opt.Vars[k] = override(x)
 	}
@@ -557,7 +632,7 @@ func cmdRun(args []string) int {
 	for _, r := range reps {
 		k, p, ok := strings.Cut(r, "=")
 		if !ok || p == "" || k != "html" && k != "junit" && k != "json" {
-			return die(fmt.Errorf("--report precisa ser html=, junit= ou json= seguido do arquivo, recebi %q", r))
+			return die(i18n.E("cli.bad_report", "value", r))
 		}
 		targets = append(targets, target{k, p})
 	}
@@ -567,7 +642,7 @@ func cmdRun(args []string) int {
 			return die(err)
 		}
 	} else if maxReg > 0 {
-		return die(errors.New("--max-regression precisa de --baseline"))
+		return die(i18n.E("cli.needs_baseline"))
 	}
 	files, probs, err := load(paths)
 	if err != nil {
@@ -581,7 +656,7 @@ func cmdRun(args []string) int {
 		return 2
 	}
 	suites := runnable(files)
-	con := &report.Console{W: os.Stdout, Color: isTTY() && os.Getenv("NO_COLOR") == "", Verbose: *verbose, Quiet: *quiet}
+	con := &report.Console{W: os.Stdout, Color: hasColor(os.Stdout), Verbose: *verbose, Quiet: *quiet}
 	if *out != "json" {
 		opt.OnDone = con.Done
 	}
@@ -607,29 +682,36 @@ func cmdRun(args []string) int {
 		code = 1
 	}
 	if u := e.UnusedVars(); len(u) > 0 {
-		fmt.Fprintf(os.Stderr, "aviso: nenhuma `var` se chama %s\n", strings.Join(u, ", "))
+		tell("warning", i18n.E("cli.unknown_var", "names", strings.Join(u, ", ")))
 	}
 	if r.Totals.Scenarios == 0 && code == 0 {
-		fmt.Fprintln(os.Stderr, "erro: nenhum cenário foi escolhido; confira --tag e --match")
+		tell("error", i18n.E("cli.no_scenario"))
 		code = 2
 	}
 	for _, t := range targets {
 		if err := write(t.kind, t.path, r); err != nil {
-			fmt.Fprintln(os.Stderr, "erro ao gravar o relatório:", err)
+			tell("error", i18n.E("cli.report_write", "err", err))
 			code = max(code, 2)
 		}
 	}
 	if o := report.NewOTLP(*otel); o != nil {
 		if err := o.Export(r); err != nil { // telemetria fora do ar não reprova o teste
-			fmt.Fprintln(os.Stderr, "aviso: OpenTelemetry não recebeu os dados:", err)
+			tell("warning", i18n.E("cli.otel_failed", "err", err))
 		}
 	}
 	return code
 }
 
-func isTTY() bool {
-	st, err := os.Stdout.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0
+func hasColor(f *os.File) bool {
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == ""
+}
+
+func paint(f *os.File, code, s string) string {
+	if !hasColor(f) {
+		return s
+	}
+	return "\x1b[" + code + "m" + s + "\x1b[0m"
 }
 
 func write(kind, path string, r *engine.Result) error {
@@ -662,7 +744,7 @@ func cmdReport(args []string) int {
 		return 2
 	}
 	if len(pos) != 1 || *html == "" && *junit == "" {
-		return die(errors.New("uso: soyyo report run.json --html relatorio.html"))
+		return die(i18n.E("cli.report_usage"))
 	}
 	r, err := report.ReadJSON(pos[0])
 	if err != nil {
@@ -671,7 +753,7 @@ func cmdReport(args []string) int {
 	for k, p := range map[string]string{"html": *html, "junit": *junit} {
 		if p != "" {
 			if err := write(k, p, r); err != nil {
-				return die(err)
+				return die(i18n.E("cli.report_write", "err", err))
 			}
 		}
 	}
@@ -687,7 +769,7 @@ func cmdCompare(args []string) int {
 		return 2
 	}
 	if len(pos) != 2 {
-		return die(errors.New("uso: soyyo compare antes.json depois.json"))
+		return die(i18n.E("cli.compare_usage"))
 	}
 	a, err := report.ReadJSON(pos[0])
 	if err != nil {
@@ -700,7 +782,7 @@ func cmdCompare(args []string) int {
 	b.Regressions = nil
 	over := b.Compare(a, float64(lim))
 	if len(b.Regressions) == 0 {
-		fmt.Println("nenhuma mudança relevante (menos de 10% ou menos de 5 ms)")
+		fmt.Println(i18n.T("run.no_change"))
 	}
 	for _, x := range b.Regressions {
 		fmt.Printf("%+6.0f%%  %s  %s %s → %s\n", x.Pct*100, x.Key, x.Metric, report.Dur(x.Before), report.Dur(x.After))

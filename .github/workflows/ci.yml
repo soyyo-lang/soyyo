@@ -35,7 +35,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: jdx/mise-action@v5.2.4
       - run: mise exec -- go build -o soyyo.exe .
-      - run: ./soyyo.exe check examples docs
+      - run: ./soyyo.exe check examples testdata/smoke internal/i18n/locales
       - run: mise exec -- ./soyyo.exe run testdata/smoke -v
 
   examples:

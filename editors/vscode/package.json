@@ -1,8 +1,8 @@
 {
   "name": "soyyo",
   "displayName": "Soyyo",
-  "description": "Testes de integração em .soyyo: erros, completar, ajuda, formatação e execução",
-  "version": "0.2.0",
+  "description": "%description%",
+  "version": "0.5.0",
   "publisher": "soyyo",
   "license": "UNLICENSED",
   "private": true,
@@ -10,15 +10,17 @@
   "categories": ["Programming Languages", "Testing"],
   "activationEvents": [],
   "main": "./dist/extension.js",
+  "l10n": "./l10n",
   "contributes": {
     "languages": [{ "id": "soyyo", "aliases": ["Soyyo"], "extensions": [".soyyo"], "configuration": "./language-configuration.json" }],
     "grammars": [{ "language": "soyyo", "scopeName": "source.soyyo", "path": "./syntaxes/soyyo.tmLanguage.json" }],
-    "commands": [{ "command": "soyyo.restart", "title": "Soyyo: reiniciar o servidor de linguagem" }],
+    "commands": [{ "command": "soyyo.restart", "title": "%restart%" }],
     "configuration": {
       "title": "Soyyo",
       "properties": {
-        "soyyo.path": { "type": "string", "default": "soyyo", "scope": "machine", "description": "Caminho do executável soyyo" },
-        "soyyo.runArgs": { "type": "array", "items": { "type": "string" }, "default": ["-v"], "scope": "machine", "description": "Opções extras ao rodar pelo editor" }
+        "soyyo.path": { "type": "string", "default": "soyyo", "scope": "machine", "description": "%path%" },
+        "soyyo.runArgs": { "type": "array", "items": { "type": "string" }, "default": ["-v"], "scope": "machine", "description": "%runArgs%" },
+        "soyyo.language": { "type": "string", "enum": ["auto", "en", "pt-BR"], "default": "auto", "description": "%language%" }
       }
     },
     "configurationDefaults": { "[soyyo]": { "editor.tabSize": 2, "editor.insertSpaces": true, "editor.formatOnSave": true } }

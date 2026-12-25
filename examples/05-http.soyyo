@@ -1,0 +1,46 @@
+# What an http step can send and read.
+suite "HTTP" { tags: ["api"] }
+
+use "lib/server.soyyo" as server
+
+before { let api = server.start {} }
+
+scenario "query, headers and authentication" {
+  http {
+    get: "${api.base}/echo"
+    query: { q: "blue pen", page: 2, tag: ["a", "b"] }
+    headers: { "accept-language": "pt-BR" }
+    auth: { basic: ["ana", secret("secret123")] }
+    expect {
+      body: { query: { q: ["blue pen"], page: ["2"], tag: ["a", "b"] }, language: "pt-BR", basic_user: "ana" }
+    }
+  }
+}
+
+scenario "form and file upload" {
+  http "web form" {
+    post: "${api.base}/echo"
+    form: { name: "Ana", city: "Recife" }
+    expect { body.form: { name: "Ana", city: "Recife" } }
+  }
+  http "file" {
+    post: "${api.base}/echo"
+    multipart: { note: "first import", sheet: "@data/import.csv" }
+    expect { body.files.sheet: =~'^import\.csv: id,item' }
+  }
+}
+
+scenario "cookies are kept during the scenario" {
+  http "log in" { post: "${api.base}/login", body: { user: "ana", password: secret("secret123") } }
+  http "who am I" { get: "${api.base}/me", expect { body.user: "ana" } }
+}
+
+scenario "redirects" {
+  http "followed by default" { get: "${api.base}/old", expect { status: 200, body.ok: true } }
+  http "or not" { get: "${api.base}/old", follow: false, expect { status: 301, headers.location: "/health" } }
+}
+
+scenario "the trace reaches the service" {
+  # Every request carries traceparent, so the test and your service share one trace.
+  http { get: "${api.base}/echo", expect { body.traceparent: =~'^00-[0-9a-f]{32}-[0-9a-f]{16}-01$' } }
+}

@@ -1,0 +1,11 @@
+suite "Several at once"
+
+scenario "each line has its own mistake" {
+  http { get "http://localhost" }
+  total = 10
+  http { get: "http://localhost", expect { status == 200, time < 1s } }
+  http { headers: { content-type: "json" } }
+  check 1 == 1 and 2 == 2
+  check 5 ==
+  log "ok"
+}

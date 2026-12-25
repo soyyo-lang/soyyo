@@ -1,0 +1,49 @@
+# PostgreSQL and Redis. To run it: mise run infra:up, and set the two variables of .env.example.
+suite "Database and cache" { tags: ["infra"] }
+
+let db = secret(env("DATABASE_URL", ""))
+let cache = env("REDIS_URL", "")
+
+scenario "writes and reads a table" {
+  when: db != ""  # skipped, and reported as skipped, when there is no database
+
+  let table = "t_${random_string(8)}"
+  sql "create" {
+    dsn: db
+    script: """
+      create table ${table} (
+        id serial primary key, name text, price numeric(10,2), tags text[], data jsonb,
+        at timestamptz default now(), active bool
+      );
+      insert into ${table} (name) values ('seed');
+    """
+  }
+  after { sql "drop" { dsn: db, script: "drop table ${table}" } }
+
+  # Values always go in args: never build SQL with them.
+  sql "insert" {
+    dsn: db
+    query: "insert into ${table} (name, price, tags, data, active) values ($1, $2, $3, $4, $5) returning id"
+    args: ["O'Reilly", 12.5, ["a", "b"], { color: "blue" }, true]
+    expect { affected: 1, rows: [{ id: 2 }] }
+  }
+  sql "select" {
+    dsn: db
+    query: "select * from ${table} order by id"
+    expect {
+      rows: [
+        { name: "seed", price: null },
+        { name: "O'Reilly", price: 12.5, data.color: "blue", at: datetime, active: true },
+      ]
+    }
+  }
+}
+
+scenario "writes and reads a key" {
+  when: cache != ""
+
+  let key = "soyyo:${uuid()}"
+  redis { url: cache, cmd: ["SET", key, "paid", "EX", 30], expect { value: "OK" } }
+  redis { url: cache, cmd: ["GET", key], expect { value: "paid" } }
+  redis { url: cache, cmd: ["DEL", key], expect { value: 1 } }
+}

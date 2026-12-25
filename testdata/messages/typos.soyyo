@@ -1,0 +1,9 @@
+suite "Typos" { tag: ["api"] }
+
+scenario "names that almost exist" {
+  let r = htpp { get: "http://localhost" }
+  let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
+  check s.staus == 200
+  http { get: "http://localhost", eventualy: 5s, timeout: 5 }
+  log uper("a")
+}

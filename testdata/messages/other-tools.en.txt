@@ -1,0 +1,26 @@
+testdata/messages/other-tools.soyyo:1:1: error: Soyyo has no `import`  [syntax.foreign_word]
+     1 | import "lib/broken.soyyo"
+       | ^^^^^^
+  hint: the equivalent is use "lib/x.soyyo" as x
+
+testdata/messages/other-tools.soyyo:3:1: error: Soyyo has no `test`  [syntax.foreign_word]
+     3 | test "coming from another tool" {
+       | ^^^^
+  hint: the equivalent is scenario "..." { ... }
+
+testdata/messages/other-tools.soyyo:7:3: error: there is no `if` in Soyyo  [syntax.no_if]
+     7 |   if status == 200 { }
+       |   ^^
+  hint: to skip a step or a scenario use the field when: condition; to test several inputs use for
+
+testdata/messages/other-tools.soyyo:8:3: error: Soyyo has no `assert`  [syntax.foreign_word]
+     8 |   assert 1 == 1
+       |   ^^^^^^
+  hint: the equivalent is check a == b
+
+testdata/messages/other-tools.soyyo:12:1: error: steps can't run at file level  [syntax.step_at_top]
+    12 | http { get: "http://localhost" }
+       | ^^^^
+  hint: move it into before { ... } to run it once, before the scenarios
+
+5 errors

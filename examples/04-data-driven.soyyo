@@ -1,0 +1,45 @@
+# One scenario, many inputs. Each case is reported and runs by itself, in parallel.
+suite "Data driven" { tags: ["api"] }
+
+use "lib/server.soyyo" as server
+use "lib/shop.soyyo" as shop
+
+before {
+  let api = server.start {}
+  let session = shop.login { user: "ana", base: api.base }
+}
+
+# Cases written here. Use the variable in the name to tell them apart.
+scenario "${c.quantity} x ${c.item} costs ${c.total}" for c in [
+  { item: "book", quantity: 1, total: 10 },
+  { item: "pen", quantity: 3, total: 30 },
+  { item: "bag", quantity: 10, total: 100 },
+] {
+  let order = shop.temporary_order {
+    token: session.token
+    item: c.item
+    quantity: c.quantity
+    base: api.base
+  }
+  check order.total == c.total
+}
+
+# Cases from a file.
+scenario "refuses an order with ${c.name}" for c in json(file("data/orders.json")) {
+  http {
+    post: "${api.base}/orders"
+    auth: { bearer: session.token }
+    body: c.body
+    expect { status: 422, body.error: contains("required") }
+  }
+}
+
+scenario "repeats a step" {
+  # for also works on a step; the result is a list, in the same order.
+  let orders = shop.temporary_order for item in ["book", "pen"] {
+    token: session.token
+    item: item
+    base: api.base
+  }
+  check pluck(orders, "item") == ["book", "pen"]
+}

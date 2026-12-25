@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"soyyo/internal/i18n"
 )
 
 type Pos struct {
@@ -18,11 +20,38 @@ type Pos struct {
 
 func (p Pos) String() string { return fmt.Sprintf("%s:%d:%d", p.File, p.Line, p.Col) }
 
-// Diag é um erro com posição e, quando possível, uma sugestão de correção.
+// Diag é um erro com posição: um código estável, o que está errado e o que fazer.
 type Diag struct {
 	Pos
+	Code string `json:"code"`
 	Msg  string `json:"message"`
 	Hint string `json:"hint,omitempty"`
+	Fix  string `json:"replace_with,omitempty"` // o que escrever no lugar do nome em Pos
+}
+
+// NewDiag monta um erro do catálogo de internal/i18n.
+func NewDiag(p Pos, code string, kv ...any) *Diag {
+	e := i18n.E(code, kv...)
+	return &Diag{Pos: p, Code: code, Msg: e.Text, Hint: e.Hint}
+}
+
+// Closest sugere o nome mais parecido; sem nenhum parecido, mantém a dica do catálogo.
+func (d *Diag) Closest(name string, opts []string) *Diag {
+	if n := Nearest(name, opts); n != "" {
+		d.Fix, d.Hint = n, i18n.T("did_you_mean", "name", n)
+	}
+	return d
+}
+
+// Diags são os vários erros de um arquivo, na ordem em que aparecem.
+type Diags []*Diag
+
+func (l Diags) Error() string { return l[0].Error() }
+func (l Diags) Unwrap() (o []error) {
+	for _, d := range l {
+		o = append(o, d)
+	}
+	return
 }
 
 func (d *Diag) Error() string {
@@ -148,7 +177,7 @@ func (l *lexer) next() (bool, error) {
 			return false, nil
 		}
 	}
-	return false, &Diag{Pos: l.pos, Msg: fmt.Sprintf("caractere inesperado %q", r)}
+	return false, NewDiag(l.pos, "syntax.unexpected_char", "char", string(r))
 }
 
 var units = map[string]time.Duration{"us": time.Microsecond, "ms": time.Millisecond, "s": time.Second, "m": time.Minute, "h": time.Hour}
@@ -176,10 +205,7 @@ func (l *lexer) number(rest string) error {
 		return rest[s:i]
 	}
 	n := num()
-	f, err := strconv.ParseFloat(n, 64)
-	if err != nil {
-		return &Diag{Pos: l.pos, Msg: "número inválido " + n}
-	}
+	f, _ := strconv.ParseFloat(n, 64)
 	if i < len(rest) && rest[i] == '%' {
 		l.emit(VALUE, i+1, f/100, nil)
 		return nil
@@ -189,7 +215,7 @@ func (l *lexer) number(rest string) error {
 		if !strings.Contains(n, ".") {
 			v, err := strconv.ParseInt(n, 10, 64)
 			if err != nil {
-				return &Diag{Pos: l.pos, Msg: "inteiro grande demais: " + n}
+				return NewDiag(l.pos, "syntax.int_too_big", "text", n)
 			}
 			l.emit(VALUE, i, v, nil)
 			return nil
@@ -207,7 +233,7 @@ func (l *lexer) number(rest string) error {
 	for {
 		mul, ok := units[u]
 		if !ok {
-			return &Diag{Pos: l.pos, Msg: fmt.Sprintf("unidade desconhecida %q em %q", u, rest[:i]), Hint: "use us, ms, s, m, h, kb, mb, gb ou %"}
+			return NewDiag(l.pos, "syntax.unknown_unit", "unit", u, "text", rest[:i])
 		}
 		total += time.Duration(f * float64(mul))
 		if i >= len(rest) || rest[i] < '0' || rest[i] > '9' {
@@ -250,7 +276,7 @@ func (l *lexer) str(rest string, q byte) error {
 	}
 	for {
 		if i >= len(rest) || (!multi && rest[i] == '\n') {
-			return &Diag{Pos: l.pos, Msg: "texto sem aspas de fechamento", Hint: `para várias linhas use """ ... """`}
+			return NewDiag(l.pos, "syntax.unclosed_string")
 		}
 		if strings.HasPrefix(rest[i:], end) {
 			break
@@ -265,7 +291,7 @@ func (l *lexer) str(rest string, q byte) error {
 			if rest[i+1] == 'u' && i+6 <= len(rest) {
 				v, err := strconv.ParseUint(rest[i+2:i+6], 16, 32)
 				if err != nil {
-					return &Diag{Pos: posAt(i), Msg: `escape \u inválido`}
+					return NewDiag(posAt(i), "syntax.bad_unicode_escape")
 				}
 				lit.WriteRune(rune(v))
 				i += 6
@@ -273,7 +299,7 @@ func (l *lexer) str(rest string, q byte) error {
 			}
 			s, ok := m[rest[i+1]]
 			if !ok {
-				return &Diag{Pos: posAt(i), Msg: fmt.Sprintf(`escape inválido \%c`, rest[i+1]), Hint: "use aspas simples para texto literal, ex.: '\\d+'"}
+				return NewDiag(posAt(i), "syntax.bad_escape", "char", string(rest[i+1]))
 			}
 			lit.WriteString(s)
 			i += 2
@@ -299,7 +325,7 @@ func (l *lexer) str(rest string, q byte) error {
 				}
 			}
 			if depth > 0 {
-				return &Diag{Pos: posAt(i), Msg: "falta } para fechar ${"}
+				return NewDiag(posAt(i), "syntax.unclosed_interpolation")
 			}
 			parts = append(parts, StrPart{Expr: rest[s : j-1], Pos: posAt(s)})
 			i = j
@@ -362,21 +388,27 @@ func dedent(parts []StrPart, src string) []StrPart {
 // LexTolerant nunca falha: pula o que não entende. Se o texto termina dentro de aspas abertas,
 // devolve a posição delas em open; senão, -1. É o que permite completar código incompleto.
 func LexTolerant(src string, start Pos) (toks []Token, open int) {
+	toks, open, _ = lexAll(src, start)
+	return
+}
+
+func lexAll(src string, start Pos) (toks []Token, open int, errs Diags) {
 	l := &lexer{src: src, pos: start}
 	for {
 		done, err := l.next()
 		if done {
-			return l.toks, -1
+			return l.toks, -1, errs
 		}
 		if err == nil {
 			continue
 		}
+		errs = append(errs, err.(*Diag))
 		rest := l.src[l.off:]
 		if rest[0] == '"' || rest[0] == '\'' {
 			multi := len(rest) > 2 && rest[1] == rest[0] && rest[2] == rest[0]
 			nl := strings.IndexByte(rest, '\n')
 			if multi || nl < 0 {
-				return l.toks, l.off
+				return l.toks, l.off, errs
 			}
 			l.adv(nl)
 			continue

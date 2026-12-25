@@ -1,0 +1,36 @@
+soyyo: testes de integração legíveis, em um binário só
+
+Uso:
+  soyyo run [arquivos ou pastas]    executa os cenários (padrão: pasta atual);
+                                    arquivo.soyyo:12 roda só o cenário da linha 12
+  soyyo check [arquivos ou pastas]  confere os arquivos sem executar nada
+  soyyo fmt [--check] [caminhos]    formata os arquivos
+  soyyo list [caminhos]             lista cenários e tags
+  soyyo init [pasta]                cria um exemplo para começar
+  soyyo docs [--json]               mostra a linguagem inteira (bom para dar a uma IA)
+  soyyo report run.json --html x    gera HTML ou JUnit a partir de um JSON
+  soyyo compare antes.json depois.json [--max-regression 20%]
+  soyyo lsp                         servidor de linguagem para editores
+  soyyo mcp [--root pasta] [--read-only]  servidor MCP para assistentes de IA
+  soyyo version
+
+Opções de run:
+  --tag smoke        só com a tag; repita para somar; --tag '!lento' exclui
+  --match regex      só cenários cujo nome casa
+  --parallel N       cenários simultâneos (padrão: 2x os núcleos)
+  --repeat N         repete tudo N vezes, para achar testes instáveis
+  --fail-fast        para de iniciar cenários depois da primeira falha
+  --timeout 30s      limite padrão de cada passo
+  --var nome=valor   sobrescreve uma var; --vars arquivo.json sobrescreve várias
+  --report tipo=arq  html, junit ou json; pode repetir
+  --otel URL         envia traces e métricas por OTLP/HTTP, ex.: http://localhost:4318
+                     (sem a opção, vale OTEL_EXPORTER_OTLP_ENDPOINT)
+  --baseline x.json  compara os tempos com uma execução anterior
+  --max-regression 20%  falha se algum passo piorar mais que isso
+  --output json      resultado curto em JSON, só com as falhas
+  -v                 mostra todos os passos
+  -q                 mostra só as falhas
+
+Idioma: inglês por padrão. Use --lang pt-BR em qualquer comando, ou defina SOYYO_LANG=pt-BR.
+
+Código de saída: 0 passou, 1 algum teste falhou, 2 erro de uso ou de sintaxe.

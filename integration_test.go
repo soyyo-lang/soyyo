@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"soyyo/internal/engine"
+	"soyyo/internal/i18n"
 	"soyyo/internal/lsp"
 	"soyyo/internal/rpc"
 )
@@ -102,7 +103,7 @@ func lspClient(t *testing.T) (*client, string) {
 	dir := t.TempDir()
 	os.Mkdir(filepath.Join(dir, "lib"), 0o755)
 	os.WriteFile(filepath.Join(dir, "lib", "auth.soyyo"), []byte(lspLib), 0o644)
-	c := start(t, true, func(r io.Reader, w io.Writer) { lsp.Serve(r, w, engine.Registry(), "t") })
+	c := start(t, true, func(r io.Reader, w io.Writer) { lsp.Serve(r, w, engine.Registry, "t", false) })
 	c.call("initialize", obj{"capabilities": obj{"textDocument": obj{"completion": obj{"completionItem": obj{"snippetSupport": true}}}}, "initializationOptions": obj{"codeLens": true}})
 	return c, "file://" + filepath.ToSlash(filepath.Join(dir, "t.soyyo"))
 }
@@ -178,18 +179,18 @@ func TestLSPHoverAndDefinition(t *testing.T) {
 	c, uri := lspClient(t)
 	use := "use \"lib/auth.soyyo\" as auth\n"
 	for _, x := range []struct{ src, hover, def string }{
-		{"scenario \"x\" {\n  ht|tp { get: \"x\" }\n}", "Requisição HTTP", ""},
-		{"scenario \"x\" {\n  http { get: \"x\", even|tually: 1s }\n}", "Tenta de novo", ""},
+		{"scenario \"x\" {\n  ht|tp { get: \"x\" }\n}", "HTTP request", ""},
+		{"scenario \"x\" {\n  http { get: \"x\", even|tually: 1s }\n}", "Tries again", ""},
 		{"scenario \"x\" {\n  http { get: \"x\", expect { sta|tus: 200 } }\n}", "int", ""},
 		{use + "scenario \"x\" {\n  auth.log|in { user: \"a\" }\n}", "Autentica", "auth.soyyo:3:11"},
 		{use + "scenario \"x\" {\n  au|th.login { user: \"a\" }\n}", "login(user, senha?)", "auth.soyyo:1:1"},
-		{use + "scenario \"x\" {\n  auth.login { us|er: \"a\" }\n}", "obrigatório", "auth.soyyo:3:17"},
+		{use + "scenario \"x\" {\n  auth.login { us|er: \"a\" }\n}", "Required", "auth.soyyo:3:17"},
 		{use + "let p = auth.Ped|ido", "let Pedido", "auth.soyyo:2:5"},
 		{"scenario \"é😀\" {\n  let valor = 1\n  log \"é😀 ${val|or}\"\n}", "let valor = 1", "t.soyyo:2:7"},
 		{"let a = uu|id()", "UUID v4", ""},
-		{"let a = { b: uu|id }", "formato UUID", ""},
+		{"let a = { b: uu|id }", "UUID format", ""},
 		{"use \"lib/au|th.soyyo\" as auth", "", "auth.soyyo:1:1"},
-		{"sce|nario \"x\" {}", "Um teste", ""},
+		{"sce|nario \"x\" {}", "A test", ""},
 		{"scenario \"ht|tp\" {}", "", ""},
 	} {
 		p, _ := c.open(uri, x.src)
@@ -225,7 +226,7 @@ func TestLSPDiagnosticsFixFormat(t *testing.T) {
 	if !strings.Contains(string(fix), `"newText":"http"`) {
 		t.Error(string(fix))
 	}
-	if _, d := c.open(uri, "scenario \"x\" {"); len(d) != 1 || !strings.Contains(fmt.Sprint(d), "nunca é fechado") {
+	if _, d := c.open(uri, "scenario \"x\" {"); len(d) != 1 || !strings.Contains(fmt.Sprint(d), "never closed") {
 		t.Error(d)
 	}
 	// O erro em um módulo aberto e não salvo aparece no use de quem importa.
@@ -234,7 +235,7 @@ func TestLSPDiagnosticsFixFormat(t *testing.T) {
 	c.send(map[string]any{"method": "textDocument/didOpen", "params": obj{"textDocument": obj{"uri": lib, "text": "let = 1"}}})
 	c.wait(func(m map[string]any) bool {
 		s := fmt.Sprint(m["params"])
-		return strings.Contains(s, "t.soyyo") && strings.Contains(s, "o módulo tem um erro na linha 1")
+		return strings.Contains(s, "t.soyyo") && strings.Contains(s, "has an error on line 1")
 	})
 	p, _ = c.open(uri, "scenario \"x ${c}\" for c in [1] {\nlog   c\n}")
 	f, _ := json.Marshal(c.call("textDocument/formatting", p)["result"])
@@ -250,6 +251,22 @@ func TestLSPDiagnosticsFixFormat(t *testing.T) {
 	}
 	if c.call("nada/disso", obj{})["error"] == nil {
 		t.Error("método desconhecido deveria dar erro")
+	}
+}
+
+// Sem SOYYO_LANG, o editor decide o idioma.
+func TestLSPFollowsEditorLanguage(t *testing.T) {
+	defer i18n.Set(i18n.Default)
+	c := start(t, true, func(r io.Reader, w io.Writer) { lsp.Serve(r, w, engine.Registry, "t", false) })
+	c.call("initialize", obj{"locale": "pt-br", "capabilities": obj{}})
+	p, d := c.open("file:///t.soyyo", "scenario \"x\" { ht|pp { } }")
+	x := d[0].(map[string]any)
+	if x["code"] != "action.unknown" || !strings.Contains(x["message"].(string), "você quis dizer `http`?") {
+		t.Error(x)
+	}
+	p, _ = c.open("file:///t.soyyo", "scenario \"x\" { ht|tp { get: \"a\" } }")
+	if h := fmt.Sprint(c.call("textDocument/hover", p)["result"]); !strings.Contains(h, "Requisição HTTP") {
+		t.Error(h)
 	}
 }
 
@@ -299,7 +316,7 @@ func TestMCPProtocol(t *testing.T) {
 func TestMCPTools(t *testing.T) {
 	c, dir := mcpClient(t, false)
 	os.WriteFile("a.soyyo", []byte("var n = 1\nscenario \"soma\" {\n  check n == 1\n}\nscenario \"outro\" { log n }"), 0o644)
-	if s, e := c.tool("soyyo_docs", obj{}); e || !strings.Contains(s, "Três regras") || !strings.Contains(s, "### http") {
+	if s, e := c.tool("soyyo_docs", obj{}); e || !strings.Contains(s, "Three rules") || !strings.Contains(s, "### http") {
 		t.Error(clip(s))
 	}
 	if s, e := c.tool("soyyo_docs", obj{"topic": "redis"}); e || !strings.HasPrefix(s, "### redis") || strings.Contains(s, "### sql") {
@@ -356,7 +373,7 @@ func TestMCPCancelProgressReadOnly(t *testing.T) {
 }
 
 func FuzzLSPContext(f *testing.F) {
-	b, _ := os.ReadFile("examples/pedidos.soyyo")
+	b, _ := os.ReadFile("examples/05-http.soyyo")
 	f.Add(string(b), 300)
 	f.Fuzz(func(t *testing.T, s string, n int) {
 		if n < 0 {
@@ -370,7 +387,7 @@ func FuzzLSPContext(f *testing.F) {
 			b, _ := json.Marshal(obj{"jsonrpc": "2.0", "id": i, "method": "textDocument/" + m, "params": q})
 			fmt.Fprintf(&in, "Content-Length: %d\r\n\r\n%s", len(b), b)
 		}
-		lsp.Serve(strings.NewReader(in.String()), &out, engine.Registry(), "t")
+		lsp.Serve(strings.NewReader(in.String()), &out, engine.Registry, "t", false)
 		if strings.Contains(out.String(), "-32603") {
 			t.Error(out.String())
 		}

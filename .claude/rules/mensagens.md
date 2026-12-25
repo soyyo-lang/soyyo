@@ -1,0 +1,11 @@
+---
+paths:
+  - "internal/i18n/**"
+  - "testdata/messages/**"
+---
+- `errors.json`: cada código tem `message` e `hint`. `ui.json`: rótulos e documentação. Os dois idiomas mudam juntos.
+- A mensagem diz o que está errado, com os nomes do arquivo da pessoa: "there is no action `htpp`", não "unknown identifier".
+- A dica diz o que fazer agora, com o trecho pronto quando der: "write status: 200". Se não ajuda quem está com pressa, reescreva.
+- Se houver um nome parecido, use `Closest` (verificador) ou `lang.Nearest` (execução): "did you mean" vence a dica do catálogo.
+- O código nunca muda depois de publicado: scripts e IAs dependem dele. Mudar o texto pode.
+- Não termine com ponto. Parâmetros são `{nome}` e precisam ser os mesmos nos dois idiomas.

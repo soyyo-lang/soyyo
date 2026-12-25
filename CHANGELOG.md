@@ -2,6 +2,12 @@
 
 ## Não lançado
 
+- Mensagens em inglês por padrão e em português do Brasil com `--lang pt-BR` ou `SOYYO_LANG`; editores seguem o próprio idioma
+- Todo erro tem código estável (`code`) e dica (`hint`), também em `--output json`, nos relatórios e no MCP
+- `check` mostra todos os erros de sintaxe de uma vez, reconhece palavras de outras ferramentas e aponta onde falta um `}`
+- Erros de rede, de programas e do Postgres explicam a causa provável
+- 12 exemplos novos, um por assunto
+- O recurso MCP do guia mudou para `soyyo://docs/language`
 - **O projeto se chama Soyyo** (antes, Prova): comando `soyyo`, arquivos `.soyyo`, ferramentas MCP `soyyo_*` e métricas `soyyo.*`
 - `soyyo lsp`: servidor de linguagem, com extensão para VS Code
 - Extensão para Zed e gramática tree-sitter

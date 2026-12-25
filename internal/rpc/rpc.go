@@ -59,7 +59,7 @@ func (c *Conn) Read() (*Msg, error) {
 			}
 		}
 		if n < 0 || n > maxMsg {
-			return nil, fmt.Errorf("Content-Length inválido")
+			return nil, fmt.Errorf("invalid Content-Length")
 		}
 		b = make([]byte, n)
 		if _, err := io.ReadFull(c.r, b); err != nil {
@@ -76,7 +76,7 @@ func (c *Conn) Read() (*Msg, error) {
 	}
 	var m Msg
 	if err := json.Unmarshal(b, &m); err != nil {
-		return nil, &Error{Code: -32700, Message: "JSON inválido: " + err.Error()}
+		return nil, &Error{Code: -32700, Message: "invalid JSON: " + err.Error()}
 	}
 	if string(m.ID) == "null" {
 		m.ID = nil

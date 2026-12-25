@@ -1,0 +1,20 @@
+# Starts the demo API. Each suite gets its own, on a random port, so suites never clash.
+
+component start() {
+  doc: "Starts the demo API and returns { base }. Uses BASE_URL instead, if it is set"
+
+  let external = env("BASE_URL", "")
+  let port = random_int(20000, 45000)
+
+  # background keeps it running until the suite ends; then it is stopped.
+  exec "start the API" {
+    when: external == ""
+    dir: ".."
+    cmd: ["go", "run", "./api", "-addr", "127.0.0.1:${port}"]
+    background: true
+  }
+
+  let base = env("BASE_URL", "http://127.0.0.1:${port}")
+  http "wait for the API" { get: "${base}/health", eventually: 90s, every: 100ms }
+  return { base: base }
+}

@@ -1,0 +1,3 @@
+use "lib/shopp.soyyo" as shop
+
+scenario "x" { log 1 }

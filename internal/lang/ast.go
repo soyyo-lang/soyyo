@@ -5,7 +5,8 @@ type Expr interface{ At() Pos }
 type (
 	Lit struct {
 		Pos
-		V any
+		V   any
+		Raw bool // aspas simples
 	}
 	Interp struct {
 		Pos
@@ -103,6 +104,7 @@ type (
 		Val Expr
 	}
 	Log struct {
+		Src string // para nomear o passo quando a expressão falha
 		Pos
 		Val Expr
 	}

@@ -12,13 +12,14 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"net"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
+
+	"soyyo/internal/i18n"
 )
 
 // pgConn fala o protocolo 3.0 do PostgreSQL, o bastante para consultas de teste.
@@ -30,24 +31,32 @@ type pgConn struct {
 
 type pgError struct{ code, msg, detail, hint string }
 
-func (e *pgError) Error() string {
-	s := "postgres: " + e.msg + " (SQLSTATE " + e.code + ")"
+// catalog junta à mensagem do banco uma dica para os enganos mais comuns.
+func (e *pgError) catalog() *i18n.Error {
+	x := i18n.E("pg.error", "message", e.msg, "state", e.code)
+	if k := "pg.hint." + e.code; i18n.Has(k) {
+		x.Hint = i18n.T(k)
+	}
 	if e.detail != "" {
-		s += "; " + e.detail
+		x.Text += "\n" + e.detail
 	}
-	if e.hint != "" {
-		s += "; " + e.hint
+	if e.hint != "" { // a dica do próprio banco conhece o comando
+		x.Hint = e.hint
 	}
-	return s
+	return x
+}
+
+func (e *pgError) Error() string {
+	return e.msg
 }
 
 func pgDial(ctx context.Context, dsn string) (*pgConn, error) {
 	u, err := url.Parse(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("dsn inválido") // url.Error traria a senha
+		return nil, i18n.E("sql.bad_dsn") // url.Error traria a senha
 	}
 	if u.Scheme != "postgres" && u.Scheme != "postgresql" {
-		return nil, fmt.Errorf("dsn: só PostgreSQL é nativo (postgres://...); para %q use um plugin", u.Scheme)
+		return nil, i18n.E("sql.driver", "scheme", u.Scheme)
 	}
 	q := u.Query()
 	host, port := u.Hostname(), u.Port()
@@ -93,7 +102,7 @@ func pgDial(ctx context.Context, dsn string) (*pgConn, error) {
 			}
 			p.c = t
 		} else if mode != "" && mode != "prefer" && mode != "allow" {
-			return nil, fmt.Errorf("o servidor não aceita TLS e sslmode=%s exige", mode)
+			return nil, i18n.E("pg.no_tls", "mode", mode)
 		}
 	}
 	p.r = bufio.NewReader(p.c)
@@ -141,7 +150,7 @@ func (p *pgConn) read() (byte, []byte, error) {
 	}
 	n := int(binary.BigEndian.Uint32(h[1:])) - 4
 	if n < 0 || n > 1<<30 {
-		return 0, nil, fmt.Errorf("mensagem inválida do Postgres")
+		return 0, nil, i18n.E("pg.protocol")
 	}
 	b := make([]byte, n)
 	_, err := io.ReadFull(p.r, b)
@@ -183,7 +192,7 @@ func (p *pgConn) auth(user, pass string) error {
 			return nil
 		case 'R':
 			if len(b) < 4 {
-				return fmt.Errorf("autenticação inválida do Postgres")
+				return i18n.E("pg.protocol")
 			}
 			switch code, d := binary.BigEndian.Uint32(b), b[4:]; code {
 			case 0:
@@ -194,7 +203,7 @@ func (p *pgConn) auth(user, pass string) error {
 				err = p.send('p', append([]byte("md5"+h(h(pass+user)+string(d))), 0))
 			case 10:
 				if !strings.Contains(string(d), "SCRAM-SHA-256\x00") {
-					return fmt.Errorf("mecanismo de autenticação não suportado: %q", d)
+					return i18n.E("pg.auth_unsupported", "method", strings.Trim(strings.ReplaceAll(string(d), "\x00", " "), " "))
 				}
 				r := make([]byte, 18)
 				rand.Read(r)
@@ -211,7 +220,7 @@ func (p *pgConn) auth(user, pass string) error {
 				salt, e1 := base64.StdEncoding.DecodeString(a["s"])
 				it, e2 := strconv.Atoi(a["i"])
 				if e1 != nil || e2 != nil || it < 1 || !strings.HasPrefix(a["r"], nonce) {
-					return fmt.Errorf("resposta SCRAM inválida")
+					return i18n.E("pg.server_proof")
 				}
 				key, e := pbkdf2.Key(sha256.New, pass, salt, it, 32)
 				if e != nil {
@@ -230,10 +239,10 @@ func (p *pgConn) auth(user, pass string) error {
 				err = p.send('p', []byte(final+",p="+base64.StdEncoding.EncodeToString(ck)))
 			case 12:
 				if string(d) != "v="+base64.StdEncoding.EncodeToString(sig) {
-					return fmt.Errorf("o servidor não provou conhecer a senha (SCRAM)")
+					return i18n.E("pg.server_proof")
 				}
 			default:
-				return fmt.Errorf("autenticação do Postgres não suportada (código %d)", code)
+				return i18n.E("pg.auth_unsupported", "method", code)
 			}
 			if err != nil {
 				return err
@@ -281,7 +290,7 @@ func (p *pgConn) query(ctx context.Context, sql string, args []any, script bool)
 		if _, isPG := err.(*pgError); err != nil && !isPG {
 			p.dead = true
 			if ctx.Err() != nil {
-				err = fmt.Errorf("consulta interrompida: %w", ctx.Err())
+				err = i18n.E("sql.interrupted", "err", ctx.Err())
 			}
 		}
 	}()
@@ -327,7 +336,7 @@ func (p *pgConn) query(ctx context.Context, sql string, args []any, script bool)
 				qerr = parsePGErr(b)
 			}
 		case 'G': // COPY FROM STDIN não é suportado; recusa para não travar
-			p.send('f', []byte("COPY nao suportado\x00"))
+			p.send('f', []byte("COPY is not supported\x00"))
 		case 'T':
 			cols = nil
 			n := int(binary.BigEndian.Uint16(b))

@@ -6,15 +6,19 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"soyyo/internal/engine"
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
+	"soyyo/internal/report"
 )
 
 func write1(t *testing.T, name, src string) string {
@@ -101,39 +105,138 @@ func TestMultilineString(t *testing.T) {
 	}
 }
 
+func codes(err error) (o []string) {
+	for _, p := range diags(err) {
+		o = append(o, p.Code)
+	}
+	return
+}
+
+// O código identifica o erro em qualquer idioma; a posição diz onde a pessoa deve olhar.
 func TestSyntaxErrors(t *testing.T) {
 	for src, want := range map[string]string{
-		"scenaro \"x\" {}":                                      "você quis dizer `scenario`",
-		"scenario \"x\" {\n let a = 1\n":                        "nunca é fechado",
-		"scenario \"x\" {\n a = 1\n}":                           "let a",
-		"scenario \"x\" {\n let a = \"b\n}":                     "sem aspas de fechamento",
-		"scenario \"x\" {\n http { get: \"a\", get: \"b\" }\n}": "campo repetido",
-		"scenario \"x\" {\n http { a-b: 1 }\n}":                 "aspas",
-		"let a = 5 dias":                                        "não esperava",
-		"let a = 5dias":                                         "unidade desconhecida",
-		"let a = \"${1 +}\"":                                    "esperava um valor",
+		"scenaro \"x\" {}":               "1:1 syntax.unknown_declaration",
+		"test \"x\" {}":                  "1:1 syntax.foreign_word",
+		"scenario \"x\" {\n let a = 1\n": "1:14 syntax.unclosed_block",
+		"scenario \"x\" {\n http { get: \"a\"\n}\nscenario \"y\" {\n}": "4:1 syntax.missing_close",
+		"scenario \"x\" {\n}\n}":                                  "3:1 syntax.extra_close",
+		"scenario \"x\" {\n a = 1\n}":                             "2:2 syntax.assign_without_let",
+		"scenario \"x\" {\n let a = \"b\n}":                       "2:10 syntax.unclosed_string",
+		"scenario \"x\" {\n http { get: \"a\", get: \"b\" }\n}":   "2:19 syntax.duplicate_field",
+		"scenario \"x\" {\n http { a-b: 1 }\n}":                   "2:9 syntax.key_needs_quotes",
+		"scenario \"x\" {\n http { expect { status == 200 } }\n}": "2:25 syntax.compare_in_object",
+		"scenario \"x\" {\n http { get \"a\" }\n}":                "2:13 syntax.missing_colon",
+		"scenario \"x\" {\n if a { }\n}":                          "2:2 syntax.no_if",
+		"scenario \"x\" {\n assert a\n}":                          "2:2 syntax.foreign_word",
+		"scenario \"x\" {\n check a and b\n}":                     "2:10 syntax.word_operator",
+		"scenario x {\n}":                                         "1:10 syntax.scenario_name",
+		"http { get: \"a\" }":                                     "1:1 syntax.step_at_top",
+		"let a = 5 dias":                                          "1:11 syntax.one_per_line",
+		"let a = 5dias":                                           "1:9 syntax.unknown_unit",
+		"let a = \"${1 +}\"":                                      "1:14 syntax.missing_operand",
+		"let a = \"${1 2}\"":                                      "1:14 syntax.trailing_in_interpolation",
+		"let a = \"${1\"":                                         "1:10 syntax.unclosed_interpolation",
+		"let a = \"\\d\"":                                         "1:10 syntax.bad_escape",
+		"let a = [...int, 1]":                                     "1:18 syntax.rest_last",
+		"let a = @":                                               "1:9 syntax.unexpected_char",
+		"before { tags: [\"a\"] }":                                "1:10 syntax.block_no_fields",
+		"component c() { tags: 1 }":                               "1:17 component.unknown_field",
+		"use \"a${x}\" as b":                                      "1:5 syntax.no_interpolation",
 	} {
 		_, err := lang.Parse("x.soyyo", src)
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%q: %v (queria %q)", src, err, want)
+		if err == nil {
+			t.Errorf("%q deveria dar erro", src)
+			continue
+		}
+		p := diags(err)
+		if g := fmt.Sprintf("%d:%d %s", p[0].Line, p[0].Col, p[0].Code); g != want || len(p) != 1 {
+			t.Errorf("%q\n   deu     %s (%d erros)\n   queria  %s", src, g, len(p), want)
+		}
+	}
+}
+
+// Vários erros de sintaxe aparecem juntos, e um não inventa outros.
+func TestSyntaxRecovery(t *testing.T) {
+	src := `suite "s"
+var x 1
+scenario "a" {
+  http { get "x" }
+  a = 2
+  let ok = 1
+  http {
+    get: "x"
+    expect { status == 200 }
+  }
+  check ok ==
+}
+assert 1
+scenario "b" {
+  log 1 2
+}`
+	_, err := lang.Parse("x.soyyo", src)
+	want := "syntax.expected syntax.missing_colon syntax.assign_without_let syntax.compare_in_object syntax.missing_operand syntax.foreign_word syntax.one_per_line"
+	if g := strings.Join(codes(err), " "); g != want {
+		t.Errorf("deu\n%s\nqueria\n%s\n%v", g, want, err)
+	}
+}
+
+// O texto exato que a pessoa lê, nos dois idiomas. Depois de mudar uma mensagem de propósito:
+//
+//	UPDATE=1 go test -run TestMessages .
+//
+// e leia a diferença no git como quem acabou de errar.
+func TestMessages(t *testing.T) {
+	defer i18n.Set(i18n.Default)
+	files, _ := filepath.Glob("testdata/messages/*.soyyo")
+	varying := regexp.MustCompile(`\b[0-9.]+ms\b|\(\d+ (?:attempts?|tentativas?)\)|trace [0-9a-f]{32}`)
+	for _, tag := range i18n.Tags() {
+		i18n.Set(tag)
+		for _, f := range files {
+			var b strings.Builder
+			plain := func(_, s string) string { return s }
+			fs, probs, err := load([]string{f})
+			if err != nil {
+				t.Fatal(err)
+			}
+			render(&b, probs, plain)
+			if strings.HasSuffix(f, "running.soyyo") {
+				con := &report.Console{W: &b}
+				engine.New(engine.Options{Parallel: 1, OnDone: con.Done}).Run(context.Background(), fs)
+			}
+			got := filepath.ToSlash(b.String())
+			if strings.HasSuffix(f, "running.soyyo") { // tempos e traces mudam a cada execução
+				got = varying.ReplaceAllString(got, "<...>")
+			}
+			golden := strings.TrimSuffix(f, ".soyyo") + "." + tag + ".txt"
+			if os.Getenv("UPDATE") != "" {
+				os.WriteFile(golden, []byte(got), 0o644)
+				continue
+			}
+			want, _ := os.ReadFile(golden)
+			if got != string(want) {
+				t.Errorf("%s mudou; rode UPDATE=1 go test -run TestMessages . e revise\n%s", golden, got)
+			}
 		}
 	}
 }
 
 func TestStaticCheck(t *testing.T) {
-	src := "component c(a, b = 1) { return a }\nscenario \"x\" {\n let r = http { gett: \"x\", expect { stauts: 200, body.id: strng } }\n check r.staus == 200\n c { d: 1 }\n htp { get: \"x\" }\n sleep { for: 1ms, eventually: 5 }\n log uper(\"a\")\n}"
+	src := "component c(a, b = 1) { return a }\nscenario \"x\" {\n let r = http { gett: \"x\", expect { stauts: 200, body.id: strng } }\n check r.staus == 200\n c { d: 1 }\n htp { get: \"x\" }\n sleep { for: 1ms, eventually: 5 }\n log uper(\"a\")\n log '${r}'\n exec { cmd: 'echo ${HOME}' }\n shell { cmd: \"a\" }\n}"
 	f, err := lang.Parse("x.soyyo", src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var all string
+	var got []string
 	for _, p := range lang.CheckFile(f, engine.Registry()) {
-		all += p.Error() + "\n"
-	}
-	for _, w := range []string{"`gett`", "`http` precisa de", "`stauts`", "`strng`", "`staus`", "parâmetro `a`", "`d` não existe em c", "`htp`", "precisa ser uma duração", "`uper`"} {
-		if !strings.Contains(all, w) {
-			t.Errorf("faltou %s em:\n%s", w, all)
+		got = append(got, fmt.Sprintf("%d %s %s", p.Line, p.Code, p.Fix))
+		if p.Hint == "" {
+			t.Errorf("%s sem dica", p.Code)
 		}
+	}
+	want := []string{"3 action.needs_one_of ", "3 field.unknown get", "3 field.unknown status", "3 name.undefined string", "4 output.unknown status", "5 param.missing ", "5 field.unknown ",
+		"6 action.unknown http", "7 field.duration ", "8 function.unknown upper", "9 string.raw_interpolation ", "11 syntax.foreign_word exec"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("deu\n%s", strings.Join(got, "\n"))
 	}
 }
 
@@ -147,7 +250,7 @@ func TestReportsEveryMismatch(t *testing.T) {
   http { get: "`+srv.URL+`", expect { status: 200, body: { id: "1", nome: "x", falta: string, itens: [...{ p: >0 }] } } }
 }`, engine.Options{})
 	got := strings.Join(fails(r), "\n")
-	for _, w := range []string{"status|200|201", `body.id|"1"|1 (tipo int, esperado string)`, "body.falta|string|(campo ausente", "body.itens[1].p|>0|-1"} {
+	for _, w := range []string{"status|200|201", `body.id|"1"|1 (an integer, expected a text)`, "body.falta|string|(no such field", "body.itens[1].p|>0|-1"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("faltou %q em:\n%s", w, got)
 		}
@@ -261,7 +364,7 @@ scenario "cenario" {
 	if time.Since(t0) > 5*time.Second || r.Totals.Errored != 2 {
 		t.Error(time.Since(t0), fails(r))
 	}
-	if g := strings.Join(fails(r), "\n"); !strings.Contains(g, "o cenário passou do limite") || !strings.Contains(g, "passou do limite de 100ms") {
+	if g := strings.Join(fails(r), "\n"); !strings.Contains(g, "the scenario went over its limit") || !strings.Contains(g, "no answer within 100ms") {
 		t.Error(g)
 	}
 }
@@ -332,10 +435,52 @@ func TestEditorsKnowAllTypes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for n := range engine.Types {
+		for n := range engine.Registry().Types {
 			if !regexp.MustCompile(`["|(]` + n + `["|)]`).Match(b) {
 				t.Errorf("%s não conhece o tipo %s", p, n)
 			}
+		}
+	}
+}
+
+// Idioma, códigos de saída e mensagens do comando de verdade, como a pessoa usa.
+func TestCLI(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "soyyo.exe")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	ok := write1(t, "ok.soyyo", "var n = 1\nscenario \"x\" { check 1 == 1 }")
+	for _, c := range []struct {
+		env, args, want string
+		code            int
+	}{
+		{"", "", "readable integration tests", 2},
+		{"", "help", "Exit code", 0},
+		{"SOYYO_LANG=pt-BR", "help", "Código de saída", 0},
+		{"LANG=pt_BR.UTF-8", "help", "Exit code", 0}, // o idioma do sistema não muda a saída
+		{"SOYYO_LANG=pt-BR", "help --lang en", "Exit code", 0},
+		{"", "--lang pt_BR run " + ok, "PASSOU  1 passou", 0},
+		{"", "run " + ok, "PASSED  1 passed", 0},
+		{"", "run --lang xx " + ok, "there is no language `xx`\n  hint: available: en, pt-BR", 2},
+		{"", "rum", "did you mean `run`?", 2},
+		{"", "run --paralel 2 " + ok, "there is no option --paralel\n  hint: did you mean `--parallel`?", 2},
+		{"", "run --parallel x " + ok, "`x` does not work for --parallel", 2},
+		{"", "run --tag", "--tag needs a value", 2},
+		{"", "run nowhere", "can't find nowhere", 2},
+		{"", "run " + ok + ":99999 --tag nothing", "no scenario matched", 2},
+		{"", "run " + ok + " --var m=2", "no file declares var m", 0},
+		{"", "run " + ok + " --var m", "--var needs name=value", 2},
+		{"", "run " + ok + " --report pdf=x", "--report needs type=file", 2},
+		{"", "run " + ok + " --max-regression 20%", "needs --baseline", 2},
+		{"", "run " + ok + " --baseline " + ok, "is not a JSON report from soyyo", 2},
+		{"", "docs", "## Action reference", 0},
+		{"SOYYO_LANG=pt", "docs", "## Referência das ações", 0},
+	} {
+		cmd := exec.Command(bin, strings.Fields(c.args)...)
+		cmd.Env = append(slices.DeleteFunc(os.Environ(), func(s string) bool { return strings.HasPrefix(s, "SOYYO_") || strings.HasPrefix(s, "LANG=") }), c.env)
+		out, _ := cmd.CombinedOutput()
+		if code := cmd.ProcessState.ExitCode(); code != c.code || !strings.Contains(string(out), c.want) {
+			t.Errorf("%s soyyo %s: saiu com %d, queria %d e %q:\n%.600s", c.env, c.args, code, c.code, c.want, out)
 		}
 	}
 }
@@ -377,7 +522,7 @@ func TestFormat(t *testing.T) {
 		t.Errorf("%v\n%s", err, got)
 	}
 	files, _ := filepath.Glob("examples/*.soyyo")
-	for _, f := range append(files, "docs/exemplo.soyyo", "examples/lib/pedidos.soyyo") {
+	for _, f := range append(files, "internal/i18n/locales/en/starter.soyyo", "internal/i18n/locales/pt-BR/starter.soyyo", "examples/lib/shop.soyyo", "examples/lib/server.soyyo") {
 		b, _ := os.ReadFile(f)
 		once, err := lang.Format(f, string(b))
 		if err != nil {
@@ -391,31 +536,36 @@ func TestFormat(t *testing.T) {
 
 // Todo bloco de código do guia precisa ao menos passar no verificador.
 func TestGuideExamples(t *testing.T) {
-	b, _ := os.ReadFile("docs/linguagem.md")
-	blocks := regexp.MustCompile("(?s)```soyyo\n(.*?)```").FindAllStringSubmatch(string(b), -1)
-	if len(blocks) < 5 {
-		t.Fatalf("só %d blocos no guia", len(blocks))
-	}
 	dir := t.TempDir()
 	os.MkdirAll(filepath.Join(dir, "lib"), 0o755)
-	lib, _ := os.ReadFile("examples/lib/pedidos.soyyo")
-	os.WriteFile(filepath.Join(dir, "lib/pedidos.soyyo"), lib, 0o644)
-	for i, m := range blocks {
-		p := filepath.Join(dir, fmt.Sprintf("b%d.soyyo", i))
-		os.WriteFile(p, []byte(m[1]), 0o644)
-		f, err := lang.Load(p)
-		if err != nil {
-			t.Errorf("bloco %d: %v\n%s", i, err, m[1])
-			continue
+	shop, _ := os.ReadFile("examples/lib/shop.soyyo")
+	os.WriteFile(filepath.Join(dir, "lib/shop.soyyo"), shop, 0o644)
+	os.WriteFile(filepath.Join(dir, "lib/pedidos.soyyo"), []byte("component login(user) { return { token: user } }\ncomponent pedido_temporario(token, qtd = 1) { return token }"), 0o644)
+	count := map[string]int{}
+	for _, tag := range i18n.Tags() {
+		b, _ := os.ReadFile("internal/i18n/locales/" + tag + "/guide.md")
+		blocks := regexp.MustCompile("(?s)```soyyo\n(.*?)```").FindAllStringSubmatch(string(b), -1)
+		count[tag] = len(blocks)
+		for i, m := range blocks {
+			p := filepath.Join(dir, fmt.Sprintf("%s-%d.soyyo", tag, i))
+			os.WriteFile(p, []byte(m[1]), 0o644)
+			f, err := lang.Load(p)
+			if err != nil {
+				t.Errorf("%s, bloco %d: %v\n%s", tag, i, err, m[1])
+				continue
+			}
+			for _, x := range lang.CheckFile(f, engine.Registry()) {
+				t.Errorf("%s, bloco %d: %v", tag, i, x)
+			}
 		}
-		for _, x := range lang.CheckFile(f, engine.Registry()) {
-			t.Errorf("bloco %d: %v", i, x)
-		}
+	}
+	if count["en"] < 5 || count["en"] != count["pt-BR"] {
+		t.Errorf("os guias precisam ter os mesmos exemplos: %v", count)
 	}
 }
 
 func FuzzParse(f *testing.F) {
-	for _, p := range []string{"examples/pedidos.soyyo", "examples/infra.soyyo"} {
+	for _, p := range []string{"examples/05-http.soyyo", "examples/10-database.soyyo"} {
 		b, _ := os.ReadFile(p)
 		f.Add(string(b))
 	}

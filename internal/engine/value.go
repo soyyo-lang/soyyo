@@ -4,6 +4,7 @@ package engine
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
 )
 
@@ -72,7 +74,7 @@ func marshal(v any) ([]byte, error) {
 	case time.Duration:
 		return json.Marshal(fmtDur(x))
 	case Shape:
-		return nil, fmt.Errorf("`%s` é uma restrição e não pode ser enviada como dado", x)
+		return nil, i18n.E("value.shape_as_data", "shape", x)
 	case []any:
 		var b bytes.Buffer
 		b.WriteByte('[')
@@ -117,7 +119,7 @@ func parseJSON(b []byte) (any, error) {
 		return nil, err
 	}
 	if _, err := d.Token(); err != io.EOF {
-		return nil, fmt.Errorf("conteúdo extra depois do JSON")
+		return nil, errors.New("extra content after the JSON")
 	}
 	return v, nil
 }
@@ -227,16 +229,21 @@ func typeName(v any) string {
 	case bool:
 		return "bool"
 	case time.Duration:
-		return "duração"
+		return "duration"
 	case []any:
 		return "list"
 	case *Object:
 		return "object"
 	case Shape:
-		return "restrição"
+		return "shape"
 	}
 	return reflect.TypeOf(v).String()
 }
+
+// kind é o tipo como aparece nas mensagens: "um texto", "a list".
+func kind(v any) string { return i18n.T("kind." + typeName(v)) }
+
+func items(n int) string { return i18n.N("items", n) }
 
 func num(v any) (float64, bool) {
 	switch x := v.(type) {
@@ -336,11 +343,15 @@ func sortedKeys[T any](m map[string]T) []string {
 func LoadVars(path string) (map[string]any, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, i18n.E("cli.read_file", "path", path, "err", err)
 	}
 	m, err := ParseVars(b)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
+		var e *i18n.Error
+		if errors.As(err, &e) {
+			e.Text = path + ": " + e.Text
+		}
+		return nil, err
 	}
 	return m, nil
 }
@@ -349,11 +360,11 @@ func LoadVars(path string) (map[string]any, error) {
 func ParseVars(b []byte) (map[string]any, error) {
 	v, err := parseJSON(b)
 	if err != nil {
-		return nil, fmt.Errorf("JSON inválido: %w", err)
+		return nil, i18n.E("json.invalid", "err", err)
 	}
 	o, ok := v.(*Object)
 	if !ok {
-		return nil, fmt.Errorf("esperava um objeto JSON")
+		return nil, i18n.E("json.not_object")
 	}
 	return o.M, nil
 }

@@ -1,8 +1,9 @@
 package lang
 
 import (
-	"fmt"
 	"strings"
+
+	"soyyo/internal/i18n"
 )
 
 // Format devolve o código no estilo canônico: 2 espaços, `campo: valor`, no máximo uma linha em branco.
@@ -97,7 +98,7 @@ func Format(path, src string) (string, error) {
 	}
 	res := out.String()
 	if !sameTokens(src, res) {
-		return "", fmt.Errorf("%s: o formatador mudaria o significado do arquivo; nada foi alterado", path)
+		return "", i18n.E("format.unsafe", "file", path)
 	}
 	return res, nil
 }

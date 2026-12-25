@@ -13,14 +13,15 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 
 - **Só biblioteca padrão do Go.** Os clientes de Postgres, Redis e OTLP são próprios para manter o binário pequeno e sem dependências. Não acrescente um módulo sem perguntar.
 - **A linguagem fica pequena.** Sem `if`, sem funções do usuário; lógica de verdade vai em `exec` ou plugin. Sintaxe nova precisa ser combinada antes.
-- Palavras-chave da linguagem em inglês; mensagens, documentação e comentários em português.
-- Toda mensagem de erro diz onde e, quando dá, como corrigir (`Hint`).
+- **Mensagens úteis são requisito, não acabamento.** Todo erro tem código estável, diz o que está errado nos termos do arquivo da pessoa e o que fazer a respeito, de preferência com o trecho pronto para copiar. Sem jargão de compilador. Um erro do sistema passa por `explain` antes de chegar à tela.
+- Nenhum texto para o usuário fica no código Go: vai em `internal/i18n/locales`, em inglês (padrão) e pt-BR. Comentários do código em português; exemplos em inglês.
 - Mudar o formato do JSON de `--report json` quebra `--baseline` e `soyyo compare` de quem guardou execuções antigas.
 
 ## Armadilhas
 
 - `internal/engine/actions.go` é a fonte única das ações: verificador, LSP, MCP e `soyyo docs` leem dali. Não repita listas de campos em outro lugar.
-- Os blocos ```soyyo de `docs/linguagem.md` são verificados por teste. O guia vai embutido no binário e é o que as IAs leem por `soyyo docs`.
+- Os blocos ```soyyo de `internal/i18n/locales/*/guide.md` são verificados por teste, e os dois idiomas precisam ter os mesmos. O guia vai embutido no binário e é o que as IAs leem por `soyyo docs`.
+- Mudou uma mensagem? `UPDATE=1 go test -run TestMessages .` regrava `testdata/messages`; leia a diferença como quem acabou de errar. Os arquivos de lá têm erros de propósito: não os corrija.
 - Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-soyyo/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
 - Segredos são mascarados no fim de cada cenário (`cleanSteps`). Um campo novo com texto em `Step` ou `Failure` precisa passar por lá.
 - O detector de corrida precisa de cgo, por isso só a tarefa `test` liga `CGO_ENABLED`.

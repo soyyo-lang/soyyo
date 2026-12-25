@@ -1,0 +1,38 @@
+# Shapes and components shared by the suites that talk to the shop.
+
+var base = env("BASE_URL", "http://127.0.0.1:8099")
+
+let Order = {
+  id: int & >0
+  item: string & !=""
+  quantity: int & >0
+  total: >=0
+  status: "new" | "paid"
+  created_at: datetime
+}
+
+component login(user, password = "secret123", base = base) {
+  doc: "Logs in and returns { token }"
+
+  let r = http "log in" {
+    post: "${base}/login"
+    body: { user: user, password: secret(password) }
+    expect { body.token: string }
+  }
+  return { token: r.body.token }
+}
+
+component temporary_order(token, item = "book", quantity = 1, base = base) {
+  doc: "Creates an order and deletes it when the scenario ends, even if it fails"
+
+  let r = http "create order" {
+    post: "${base}/orders"
+    auth: { bearer: token }
+    body: { item: item, quantity: quantity }
+    expect { status: 201, body: Order }
+  }
+  after {
+    http "delete order" { delete: "${base}/orders/${r.body.id}", auth: { bearer: token } }
+  }
+  return r.body
+}

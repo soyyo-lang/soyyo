@@ -1,39 +1,80 @@
 package lang
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+
+	"soyyo/internal/i18n"
 )
 
 type parser struct {
 	src  string
 	toks []Token
 	i    int
-	doc  string
+	errs Diags
 }
 
-// Parse lê um arquivo. Erros são sempre *Diag.
-func Parse(path, src string) (f *File, err error) {
+// Parse lê um arquivo e junta todos os erros que encontrar. O erro é sempre do tipo Diags.
+func Parse(path, src string) (*File, error) {
+	all, _, errs := lexAll(src, Pos{File: path, Line: 1, Col: 1})
+	if len(errs) > 0 { // com texto ou número quebrado, os erros seguintes seriam só consequência
+		return nil, errs
+	}
+	p := newParser(src, all)
+	f := p.file(path)
+	if len(p.errs) > 0 {
+		sort.SliceStable(p.errs, func(i, j int) bool {
+			a, b := p.errs[i].Pos, p.errs[j].Pos
+			return a.Line < b.Line || a.Line == b.Line && a.Col < b.Col
+		})
+		return nil, p.errs
+	}
+	return f, nil
+}
+
+// try roda uma instrução; se ela falhar, guarda o erro e pula para a próxima.
+func (p *parser) try(fn func()) {
+	start := p.i
 	defer func() {
-		if r := recover(); r != nil {
-			d, ok := r.(*Diag)
-			if !ok {
-				panic(r)
+		r := recover()
+		if r == nil {
+			return
+		}
+		d, ok := r.(*Diag)
+		if !ok {
+			panic(r)
+		}
+		// Depois de um bloco nunca fechado, o resto do arquivo não quer dizer nada.
+		eof := d.Code == "syntax.unclosed_block" || d.Code == "syntax.missing_close"
+		if len(p.errs) == 0 || !eof {
+			p.errs = append(p.errs, d)
+		}
+		if eof {
+			p.i = len(p.toks) - 1
+			return
+		}
+		at := p.i
+		p.i = start
+		for n := 0; p.cur().Kind != EOF; p.i++ {
+			t := p.cur()
+			if t.Kind == OP && strings.Contains("{[(", t.Text) {
+				n++
+			} else if t.Kind == OP && strings.Contains("}])", t.Text) {
+				if n == 0 {
+					return
+				}
+				n--
+			} else if t.Kind == NL && n == 0 && p.i >= at {
+				return
 			}
-			err = d
 		}
 	}()
-	p := newParser(src, Pos{File: path, Line: 1, Col: 1})
-	return p.file(path), nil
+	fn()
 }
 
-func newParser(src string, at Pos) *parser {
-	all, err := Lex(src, at)
-	if err != nil {
-		panic(err)
-	}
+func newParser(src string, all []Token) *parser {
 	toks := all[:0:0]
 	for _, t := range all {
 		if t.Kind != COMMENT {
@@ -73,12 +114,21 @@ func load(path string, read func(string) ([]byte, error), cache map[string]*File
 		ua, _ := filepath.Abs(up)
 		for _, s := range stack {
 			if s == ua {
-				return nil, &Diag{Pos: u.Pos, Msg: "importação circular de " + u.Path}
+				return nil, NewDiag(u.Pos, "module.cycle", "path", u.Path)
 			}
 		}
 		if u.Mod, err = load(up, read, cache, stack); err != nil {
 			if os.IsNotExist(err) {
-				return nil, &Diag{Pos: u.Pos, Msg: "arquivo não encontrado: " + u.Path, Hint: "o caminho é relativo a este arquivo"}
+				d := NewDiag(u.Pos, "module.not_found", "path", u.Path, "full", filepath.ToSlash(up))
+				var near []string
+				l, _ := os.ReadDir(filepath.Dir(up))
+				for _, x := range l {
+					near = append(near, x.Name())
+				}
+				if n := Nearest(filepath.Base(up), near); n != "" {
+					d.Hint = i18n.T("did_you_mean", "name", strings.TrimSuffix(u.Path, filepath.Base(up))+n)
+				}
+				return nil, d
 			}
 			return nil, err
 		}
@@ -94,8 +144,16 @@ func (p *parser) peek(n int) Token {
 	}
 	return p.toks[p.i+n]
 }
-func (p *parser) fail(t Token, hint, f string, a ...any) {
-	panic(&Diag{Pos: t.Pos, Msg: fmt.Sprintf(f, a...), Hint: hint})
+func (p *parser) fail(t Token, code string, kv ...any) { panic(NewDiag(t.Pos, code, kv...)) }
+
+// want é a falha mais comum: faltou algo. what é uma chave what.* do catálogo.
+func (p *parser) want(what string, kv ...any) {
+	t := p.cur()
+	d := NewDiag(t.Pos, "syntax.expected", "what", i18n.T("what."+what, kv...), "found", show(t))
+	if t.Kind == NL && p.i > 0 { // aponta para o fim do que foi escrito, não para a linha seguinte
+		d.Pos = t.Pos
+	}
+	panic(d)
 }
 func (p *parser) isOp(s string) bool { t := p.cur(); return t.Kind == OP && t.Text == s }
 func (p *parser) isID(s string) bool { t := p.cur(); return t.Kind == IDENT && t.Text == s }
@@ -109,23 +167,23 @@ func (p *parser) accept(s string) bool {
 func show(t Token) string {
 	switch t.Kind {
 	case EOF:
-		return "fim do arquivo"
+		return i18n.T("found.eof")
 	case NL:
-		return "fim da linha"
+		return i18n.T("found.eol")
 	}
 	return "`" + t.Text + "`"
 }
-func (p *parser) expect(s, where string) Token {
+func (p *parser) expect(s, what string, kv ...any) Token {
 	t := p.cur()
 	if !p.accept(s) {
-		p.fail(t, "", "esperava `%s` %s, encontrei %s", s, where, show(t))
+		p.want(what, kv...)
 	}
 	return t
 }
 func (p *parser) ident(what string) Token {
 	t := p.cur()
 	if t.Kind != IDENT {
-		p.fail(t, "", "esperava %s, encontrei %s", what, show(t))
+		p.want(what)
 	}
 	p.i++
 	return t
@@ -143,7 +201,10 @@ func (p *parser) endStmt() {
 	if p.accept(",") {
 		return
 	}
-	p.fail(t, "coloque uma instrução por linha", "não esperava %s aqui", show(t))
+	if op := map[string]string{"and": "&&", "or": "||", "not": "!", "e": "&&", "ou": "||"}[t.Text]; op != "" && t.Kind == IDENT {
+		p.fail(t, "syntax.word_operator", "word", t.Text, "op", op)
+	}
+	p.fail(t, "syntax.one_per_line", "found", show(t))
 }
 func (p *parser) srcFrom(start int) string {
 	return strings.TrimSpace(p.src[p.toks[start].Start:p.toks[p.i-1].End])
@@ -151,13 +212,13 @@ func (p *parser) srcFrom(start int) string {
 func (p *parser) plainStr(what string) string {
 	t := p.cur()
 	if t.Kind != STRING {
-		p.fail(t, "", "esperava %s entre aspas, encontrei %s", what, show(t))
+		p.want(what)
 	}
 	p.i++
 	s := ""
 	for _, x := range t.Parts {
 		if x.Expr != "" {
-			p.fail(t, "", "%s não aceita ${...}", what)
+			p.fail(t, "syntax.no_interpolation", "what", i18n.T("what."+what))
 		}
 		s += x.Lit
 	}
@@ -172,30 +233,81 @@ func (p *parser) file(path string) *File {
 		if t.Kind == EOF {
 			break
 		}
-		if t.Kind != IDENT {
-			p.fail(t, "", "não esperava %s no nível do arquivo", show(t))
+		p.try(func() { p.declaration(f, t); p.endStmt() })
+		if p.isOp("}") { // sobrou um }: já virou erro; segue adiante
+			p.i++
 		}
-		p.i++
+	}
+	if f.Name == "" {
+		f.Name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	}
+	return f
+}
+
+// declarations são as palavras que podem começar uma declaração de arquivo.
+var declarations = []string{"suite", "use", "var", "let", "plugin", "component", "before", "after", "scenario"}
+
+// foreign traduz palavras de outras ferramentas e linguagens para as daqui.
+var foreign = map[string][2]string{
+	"test": {"scenario", `scenario "..." { ... }`}, "it": {"scenario", `scenario "..." { ... }`}, "testcase": {"scenario", `scenario "..." { ... }`}, "specify": {"scenario", `scenario "..." { ... }`},
+	"describe": {"suite", `suite "..."`}, "feature": {"suite", `suite "..."`}, "context": {"suite", `suite "..."`},
+	"import": {"use", `use "lib/x.soyyo" as x`}, "include": {"use", `use "lib/x.soyyo" as x`}, "require": {"use", `use "lib/x.soyyo" as x`}, "from": {"use", `use "lib/x.soyyo" as x`},
+	"func": {"component", "component name(a, b) { ... }"}, "function": {"component", "component name(a, b) { ... }"}, "def": {"component", "component name(a, b) { ... }"}, "fn": {"component", "component name(a, b) { ... }"}, "macro": {"component", "component name(a, b) { ... }"},
+	"const": {"let", "let name = value"}, "set": {"let", "let name = value"}, "local": {"let", "let name = value"}, "locals": {"let", "let name = value"}, "variable": {"var", "var name = default"}, "vars": {"var", "var name = default"},
+	"setup": {"before", "before { ... }"}, "beforeAll": {"before", "before { ... }"}, "teardown": {"after", "after { ... }"}, "afterAll": {"after", "after { ... }"}, "cleanup": {"after", "after { ... }"}, "defer": {"after", "after { ... }"}, "finally": {"after", "after { ... }"},
+	"beforeEach": {"before each", "before each { ... }"}, "afterEach": {"after each", "after each { ... }"},
+	"assert": {"check", "check a == b"}, "ensure": {"check", "check a == b"}, "should": {"check", "check a == b"}, "verify": {"check", "check a == b"},
+	"print": {"log", `log "..."`}, "echo": {"log", `log "..."`}, "println": {"log", `log "..."`},
+	"request": {"http", `http { get: "..." }`}, "fetch": {"http", `http { get: "..." }`}, "curl": {"http", `http { get: "..." }`},
+	"shell": {"exec", `exec { cmd: "..." }`}, "bash": {"exec", `exec { cmd: "..." }`}, "command": {"exec", `exec { cmd: "..." }`}, "run": {"exec", `exec { cmd: "..." }`},
+	"postgres": {"sql", `sql { dsn: "...", query: "..." }`}, "db": {"sql", `sql { dsn: "...", query: "..." }`},
+	"while": {"for", "http for x in list { ... }"}, "loop": {"for", "http for x in list { ... }"}, "foreach": {"for", "http for x in list { ... }"}, "wait": {"eventually", "eventually: 10s"},
+}
+
+// Foreign explica uma palavra que existe em outras ferramentas, mas não aqui.
+func Foreign(p Pos, name string) *Diag {
+	if name == "if" || name == "else" || name == "unless" {
+		return NewDiag(p, "syntax.no_if")
+	}
+	if x, ok := foreign[name]; ok {
+		d := NewDiag(p, "syntax.foreign_word", "name", name, "example", x[1])
+		if !strings.Contains(x[0], " ") && x[0] != "eventually" && x[0] != "for" {
+			d.Fix = x[0]
+		}
+		return d
+	}
+	return nil
+}
+
+func (p *parser) declaration(f *File, t Token) {
+	if p.isOp("}") {
+		p.fail(t, "syntax.extra_close")
+	}
+	if t.Kind != IDENT {
+		p.fail(t, "syntax.unexpected_top", "found", show(t))
+	}
+	p.i++
+	{
 		switch t.Text {
 		case "suite":
-			f.Name = p.plainStr("o nome da suite")
+			f.Name = p.plainStr("suite_name")
 			if p.isOp("{") {
 				f.SuiteMeta = p.fields()
 			}
 		case "use":
-			u := &Use{Pos: t.Pos, Path: p.plainStr("o caminho do módulo")}
+			u := &Use{Pos: p.cur().Pos, Path: p.plainStr("module_path")}
 			if p.accept("as") {
-				u.As = p.ident("o nome do módulo").Text
+				u.As = p.ident("module_name").Text
 			} else {
 				u.As = strings.TrimSuffix(filepath.Base(u.Path), filepath.Ext(u.Path))
 			}
 			f.Uses = append(f.Uses, u)
 		case "var", "let", "plugin":
-			n := p.ident("um nome")
-			p.expect("=", "depois de "+n.Text)
+			n := p.ident("name")
+			p.expect("=", "equals", "name", n.Text)
 			p.skipNL()
 			if t.Text == "let" && p.atStep() {
-				p.fail(p.cur(), "mova para dentro de before { }", "passos não rodam no nível do arquivo")
+				p.fail(p.cur(), "syntax.step_at_top")
 			}
 			v := &VarDecl{Pos: n.Pos, Name: n.Text, Val: p.expr(), Override: t.Text == "var"}
 			if t.Text == "plugin" {
@@ -204,11 +316,11 @@ func (p *parser) file(path string) *File {
 				f.Vars = append(f.Vars, v)
 			}
 		case "component":
-			c := &Component{Pos: t.Pos, Name: p.ident("o nome do componente").Text}
-			p.expect("(", "com os parâmetros do componente")
+			c := &Component{Pos: t.Pos, Name: p.ident("component_name").Text}
+			p.expect("(", "params")
 			p.skipNL()
 			for !p.accept(")") {
-				n := p.ident("o nome do parâmetro")
+				n := p.ident("param_name")
 				par := Param{Pos: n.Pos, Name: n.Text}
 				if p.accept("=") {
 					par.Default = p.expr()
@@ -216,7 +328,7 @@ func (p *parser) file(path string) *File {
 				c.Params = append(c.Params, par)
 				p.skipNL()
 				if !p.accept(",") && !p.isOp(")") {
-					p.fail(p.cur(), "", "esperava `,` ou `)` nos parâmetros, encontrei %s", show(p.cur()))
+					p.want("params_sep")
 				}
 				p.skipNL()
 			}
@@ -224,7 +336,7 @@ func (p *parser) file(path string) *File {
 			c.Body, meta = p.body()
 			for _, m := range meta {
 				if m.Path[0] != "doc" {
-					panic(&Diag{Pos: m.Pos, Msg: "campo `" + strings.Join(m.Path, ".") + "` não existe em componente", Hint: "só `doc` é aceito"})
+					panic(NewDiag(m.Pos, "component.unknown_field", "field", strings.Join(m.Path, ".")))
 				}
 				if l, ok := m.Val.(*Lit); ok {
 					c.Doc, _ = l.V.(string)
@@ -235,14 +347,22 @@ func (p *parser) file(path string) *File {
 			each := p.accept("each")
 			b, meta := p.body()
 			if len(meta) > 0 {
-				panic(&Diag{Pos: meta[0].Pos, Msg: "`" + t.Text + "` não aceita campos, só passos"})
+				panic(NewDiag(meta[0].Pos, "syntax.block_no_fields", "block", t.Text, "field", strings.Join(meta[0].Path, ".")))
 			}
-			dst := map[string]*[]Stmt{"beforefalse": &f.Before, "beforetrue": &f.BeforeEach, "afterfalse": &f.After, "aftertrue": &f.AfterEach}[fmt.Sprint(t.Text, each)]
+			dst := &f.Before
+			switch {
+			case t.Text == "before" && each:
+				dst = &f.BeforeEach
+			case t.Text == "after" && each:
+				dst = &f.AfterEach
+			case t.Text == "after":
+				dst = &f.After
+			}
 			*dst = append(*dst, b...)
 		case "scenario":
 			s := &Scenario{Pos: t.Pos}
 			if p.cur().Kind != STRING {
-				p.fail(p.cur(), `ex.: scenario "cria pedido" { ... }`, "esperava o nome do cenário entre aspas, encontrei %s", show(p.cur()))
+				p.fail(p.cur(), "syntax.scenario_name", "found", show(p.cur()))
 			}
 			st := p.i
 			s.Name = p.strExpr()
@@ -251,15 +371,16 @@ func (p *parser) file(path string) *File {
 			s.Body, s.Meta = p.body()
 			f.Scenarios = append(f.Scenarios, s)
 		default:
-			p.fail(t, suggest(t.Text, []string{"suite", "use", "var", "let", "plugin", "component", "before", "after", "scenario"}),
-				"`%s` não é uma declaração de arquivo", t.Text)
+			if d := Foreign(t.Pos, t.Text); d != nil {
+				panic(d)
+			}
+			p.i--
+			if p.atStep() && Nearest(t.Text, declarations) == "" {
+				p.fail(t, "syntax.step_at_top")
+			}
+			panic(NewDiag(t.Pos, "syntax.unknown_declaration", "name", t.Text).Closest(t.Text, declarations))
 		}
-		p.endStmt()
 	}
-	if f.Name == "" {
-		f.Name = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
-	}
-	return f
 }
 
 func unquote(s string) string { return strings.Trim(s, `"'`) }
@@ -268,13 +389,26 @@ func (p *parser) forClause() *For {
 	if !p.accept("for") {
 		return nil
 	}
-	v := p.ident("a variável do for").Text
-	p.expect("in", "no for")
+	v := p.ident("for_var").Text
+	p.expect("in", "in")
 	return &For{Var: v, In: p.expr()}
 }
 
+// stillOpen percebe uma declaração de arquivo dentro de um bloco: sinal de que faltou um }.
+func (p *parser) stillOpen(open Token) {
+	t, n := p.cur(), p.peek(1)
+	decl := t.Kind == IDENT && t.Pos.Col <= open.Pos.Col && (contains([]string{"scenario", "suite", "use"}, t.Text) && n.Kind == STRING ||
+		t.Text == "component" && n.Kind == IDENT)
+	if decl {
+		p.fail(t, "syntax.missing_close", "keyword", t.Text, "line", open.Pos.Line)
+	}
+	if t.Kind == EOF {
+		p.fail(open, "syntax.unclosed_block")
+	}
+}
+
 func (p *parser) body() ([]Stmt, []*Field) {
-	open := p.expect("{", "para abrir o bloco")
+	open := p.expect("{", "open_block")
 	var out []Stmt
 	var meta []*Field
 	for {
@@ -284,21 +418,21 @@ func (p *parser) body() ([]Stmt, []*Field) {
 		if p.accept("}") {
 			return out, meta
 		}
-		t := p.cur()
-		if t.Kind == EOF {
-			p.fail(open, "", "este `{` nunca é fechado")
-		}
-		if n := p.peek(1); t.Kind == IDENT && n.Kind == OP && (n.Text == ":" || n.Text == "=") {
-			if n.Text == "=" {
-				p.fail(t, "para guardar um valor escreva: let "+t.Text+" = ...", "atribuição sem let")
+		p.stillOpen(open)
+		p.try(func() {
+			t := p.cur()
+			if n := p.peek(1); t.Kind == IDENT && n.Kind == OP && (n.Text == ":" || n.Text == "=") {
+				if n.Text == "=" {
+					p.fail(t, "syntax.assign_without_let", "name", t.Text)
+				}
+				meta = append(meta, p.field())
+			} else if t.Kind == IDENT && t.Text == "perf" && n.Kind == OP && n.Text == "{" {
+				meta = append(meta, p.field())
+			} else {
+				out = append(out, p.stmt())
 			}
-			meta = append(meta, p.field())
-		} else if t.Kind == IDENT && t.Text == "perf" && n.Kind == OP && n.Text == "{" {
-			meta = append(meta, p.field())
-		} else {
-			out = append(out, p.stmt())
-		}
-		p.endStmt()
+			p.endStmt()
+		})
 	}
 }
 
@@ -318,13 +452,13 @@ func (p *parser) atStep() bool {
 func (p *parser) stmt() Stmt {
 	t := p.cur()
 	if t.Kind != IDENT {
-		p.fail(t, "", "esperava um passo, encontrei %s", show(t))
+		p.fail(t, "syntax.expected_step", "found", show(t))
 	}
 	switch t.Text {
 	case "let":
 		p.i++
-		n := p.ident("o nome da variável")
-		p.expect("=", "depois de "+n.Text)
+		n := p.ident("variable_name")
+		p.expect("=", "equals", "name", n.Text)
 		p.skipNL()
 		l := &Let{Pos: n.Pos, Name: n.Text}
 		if p.atStep() {
@@ -348,7 +482,7 @@ func (p *parser) stmt() Stmt {
 			p.i++
 			b, meta := p.body()
 			if len(meta) > 0 {
-				panic(&Diag{Pos: meta[0].Pos, Msg: "`" + t.Text + "` só aceita passos"})
+				panic(NewDiag(meta[0].Pos, "syntax.block_no_fields", "block", t.Text, "field", strings.Join(meta[0].Path, ".")))
 			}
 			if t.Text == "after" {
 				return &Defer{t.Pos, b}
@@ -360,19 +494,24 @@ func (p *parser) stmt() Stmt {
 		return &Return{t.Pos, p.expr()}
 	case "log":
 		p.i++
-		return &Log{t.Pos, p.expr()}
+		st := p.i
+		v := p.expr()
+		return &Log{Pos: t.Pos, Val: v, Src: p.srcFrom(st)}
 	}
 	if !p.atStep() {
-		p.fail(t, suggest(t.Text, []string{"let", "check", "parallel", "after", "return", "log"}), "não entendi `%s`: um passo tem a forma  acao \"descrição\" { ... }", t.Text)
+		if d := Foreign(t.Pos, t.Text); d != nil {
+			panic(d)
+		}
+		panic(NewDiag(t.Pos, "syntax.not_a_step", "name", t.Text).Closest(t.Text, []string{"let", "check", "parallel", "after", "return", "log"}))
 	}
 	return p.step()
 }
 
 func (p *parser) step() *Step {
-	t := p.ident("a ação")
+	t := p.ident("action")
 	s := &Step{Pos: t.Pos, Action: []string{t.Text}}
 	for p.accept(".") {
-		s.Action = append(s.Action, p.ident("o nome do componente").Text)
+		s.Action = append(s.Action, p.ident("component_name").Text)
 	}
 	if p.cur().Kind == STRING {
 		st := p.i
@@ -387,7 +526,7 @@ func (p *parser) step() *Step {
 }
 
 func (p *parser) fields() []*Field {
-	open := p.expect("{", "")
+	open := p.expect("{", "open_block")
 	var out []*Field
 	for {
 		for p.cur().Kind == NL || p.isOp(",") {
@@ -396,13 +535,11 @@ func (p *parser) fields() []*Field {
 		if p.accept("}") {
 			return out
 		}
-		if p.cur().Kind == EOF {
-			p.fail(open, "", "este `{` nunca é fechado")
-		}
+		p.stillOpen(open)
 		f := p.field()
 		for _, o := range out {
 			if strings.Join(o.Path, "\x00") == strings.Join(f.Path, "\x00") {
-				panic(&Diag{Pos: f.Pos, Msg: "campo repetido: " + strings.Join(f.Path, ".")})
+				panic(NewDiag(f.Pos, "syntax.duplicate_field", "field", strings.Join(f.Path, ".")))
 			}
 		}
 		out = append(out, f)
@@ -420,9 +557,9 @@ func (p *parser) field() *Field {
 			f.Path = append(f.Path, k.Text)
 			p.i++
 		case k.Kind == STRING:
-			f.Path = append(f.Path, p.plainStr("a chave"))
+			f.Path = append(f.Path, p.plainStr("key"))
 		default:
-			p.fail(k, "", "esperava o nome de um campo, encontrei %s", show(k))
+			p.want("field_name")
 		}
 	}
 	key()
@@ -431,11 +568,23 @@ func (p *parser) field() *Field {
 	}
 	f.Optional = p.accept("?")
 	if !p.isOp("{") && !p.accept(":") && !p.accept("=") {
-		hint := "escreva  " + strings.Join(f.Path, ".") + ": valor"
+		c, name := p.cur(), strings.Join(f.Path, ".")
 		if p.isOp("-") {
-			hint = `chaves com hífen precisam de aspas, ex.: "content-type": ...`
+			p.fail(t, "syntax.key_needs_quotes")
 		}
-		p.fail(p.cur(), hint, "esperava `:` depois de `%s`, encontrei %s", strings.Join(f.Path, "."), show(p.cur()))
+		if c.Kind == OP && contains(levels[6], c.Text) { // status == 200, time < 1s
+			p.i++
+			rest, op := show(p.cur()), c.Text
+			if op == "==" {
+				op = ""
+			}
+			p.fail(c, "syntax.compare_in_object", "op", c.Text, "field", name, "example", op+strings.Trim(rest, "`"))
+		}
+		example := i18n.T("example.value")
+		if c.Kind == STRING || c.Kind == VALUE || c.Kind == IDENT {
+			example = c.Text
+		}
+		p.fail(c, "syntax.missing_colon", "field", name, "found", show(c), "example", example)
 	}
 	p.skipNL()
 	st := p.i
@@ -479,7 +628,12 @@ func (p *parser) bin(lv int) Expr {
 		}
 		lsrc := p.srcFrom(st)
 		p.i++
+		wrapped := p.cur().Kind == NL
 		p.skipNL()
+		n := p.cur()
+		if n.Kind == EOF || n.Kind == OP && strings.Contains("}])", n.Text) || wrapped && n.Kind == IDENT && contains([]string{"let", "check", "log", "return", "parallel", "after"}, n.Text) {
+			p.fail(t, "syntax.missing_operand", "op", t.Text)
+		}
 		rs := p.i
 		r := p.bin(lv + 1)
 		l = &Binary{t.Pos, t.Text, l, r, lsrc, p.srcFrom(rs)}
@@ -510,10 +664,10 @@ func (p *parser) postfix(x Expr) Expr {
 		case p.accept("."):
 			n := p.cur()
 			if n.Kind != IDENT && n.Kind != VALUE && n.Kind != STRING {
-				p.fail(n, "", "esperava o nome de um campo depois de `.`, encontrei %s", show(n))
+				p.want("member")
 			}
 			if n.Kind == STRING {
-				x = &Select{n.Pos, x, p.plainStr("o campo")}
+				x = &Select{n.Pos, x, p.plainStr("key")}
 				continue
 			}
 			p.i++
@@ -524,7 +678,7 @@ func (p *parser) postfix(x Expr) Expr {
 			p.skipNL()
 			i := p.expr()
 			p.skipNL()
-			p.expect("]", "")
+			p.expect("]", "close_index")
 			x = &Index{t.Pos, x, i}
 		default:
 			return x
@@ -536,23 +690,27 @@ func (p *parser) strExpr() Expr {
 	t := p.cur()
 	p.i++
 	if len(t.Parts) == 0 {
-		return &Lit{t.Pos, ""}
+		return &Lit{Pos: t.Pos, V: ""}
 	}
 	if len(t.Parts) == 1 && t.Parts[0].Expr == "" {
-		return &Lit{t.Pos, t.Parts[0].Lit}
+		return &Lit{Pos: t.Pos, V: t.Parts[0].Lit, Raw: strings.HasPrefix(t.Text, "'")}
 	}
 	in := &Interp{Pos: t.Pos}
 	for _, x := range t.Parts {
 		if x.Expr == "" {
-			in.Parts = append(in.Parts, &Lit{t.Pos, x.Lit})
+			in.Parts = append(in.Parts, &Lit{Pos: t.Pos, V: x.Lit})
 			continue
 		}
-		sub := newParser(x.Expr, x.Pos)
+		all, err := Lex(x.Expr, x.Pos)
+		if err != nil {
+			panic(err)
+		}
+		sub := newParser(x.Expr, all)
 		sub.skipNL()
 		e := sub.expr()
 		sub.skipNL()
 		if sub.cur().Kind != EOF {
-			sub.fail(sub.cur(), "", "não esperava %s dentro de ${...}", show(sub.cur()))
+			sub.fail(sub.cur(), "syntax.trailing_in_interpolation", "found", show(sub.cur()))
 		}
 		in.Parts = append(in.Parts, e)
 	}
@@ -564,18 +722,18 @@ func (p *parser) primary() Expr {
 	switch t.Kind {
 	case VALUE:
 		p.i++
-		return &Lit{t.Pos, t.Val}
+		return &Lit{Pos: t.Pos, V: t.Val}
 	case STRING:
 		return p.strExpr()
 	case IDENT:
 		p.i++
 		switch t.Text {
 		case "true":
-			return &Lit{t.Pos, true}
+			return &Lit{Pos: t.Pos, V: true}
 		case "false":
-			return &Lit{t.Pos, false}
+			return &Lit{Pos: t.Pos, V: false}
 		case "null":
-			return &Lit{t.Pos, nil}
+			return &Lit{Pos: t.Pos}
 		}
 		if p.accept("(") {
 			c := &Call{Pos: t.Pos, Fn: t.Text}
@@ -584,7 +742,7 @@ func (p *parser) primary() Expr {
 				c.Args = append(c.Args, p.expr())
 				p.skipNL()
 				if !p.accept(",") && !p.isOp(")") {
-					p.fail(p.cur(), "", "esperava `,` ou `)`, encontrei %s", show(p.cur()))
+					p.want("args_sep")
 				}
 				p.skipNL()
 			}
@@ -598,7 +756,7 @@ func (p *parser) primary() Expr {
 			p.skipNL()
 			e := p.expr()
 			p.skipNL()
-			p.expect(")", "")
+			p.expect(")", "close_paren")
 			return e
 		case "{":
 			return &Object{t.Pos, p.fields()}
@@ -615,24 +773,27 @@ func (p *parser) primary() Expr {
 					p.skipNL()
 					p.accept(",")
 					p.skipNL()
-					p.expect("]", "logo depois de `...` (ele é sempre o último item)")
+					if !p.accept("]") {
+						p.fail(p.cur(), "syntax.rest_last")
+					}
 					break
 				}
 				l.Elems = append(l.Elems, p.expr())
 				p.skipNL()
 				if !p.accept(",") && !p.isOp("]") {
-					p.fail(p.cur(), "", "esperava `,` ou `]` na lista, encontrei %s", show(p.cur()))
+					p.want("list_sep")
 				}
 				p.skipNL()
 			}
 			return l
 		}
 	}
-	p.fail(t, "", "esperava um valor, encontrei %s", show(t))
+	p.want("value")
 	return nil
 }
 
-func suggest(s string, opts []string) string {
+// Nearest devolve a opção mais parecida com s, ou "" se nenhuma for parecida o bastante.
+func Nearest(s string, opts []string) string {
 	best, bd := "", 3
 	if len(s) <= 3 {
 		bd = 2
@@ -645,14 +806,8 @@ func suggest(s string, opts []string) string {
 			best, bd = o, d
 		}
 	}
-	if best == "" {
-		return ""
-	}
-	return "você quis dizer `" + best + "`?"
+	return best
 }
-
-// Suggest devolve uma dica do tipo "você quis dizer X?" ou texto vazio.
-func Suggest(s string, opts []string) string { return suggest(s, opts) }
 
 func dist(a, b string) int {
 	ra, rb := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))

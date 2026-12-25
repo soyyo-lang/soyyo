@@ -1,11 +1,13 @@
 package lang
 
 import (
-	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"time"
+
+	"soyyo/internal/i18n"
 )
 
 // FieldSpec e ActionSpec descrevem uma ação. Servem ao verificador, à documentação e ao motor.
@@ -70,6 +72,8 @@ func (s *scope) names() (o []string) {
 	return
 }
 
+var rawInterpRE = regexp.MustCompile(`\$\{\s*([\p{L}_][\p{L}\p{N}_]*)`)
+
 type checker struct {
 	reg  *Registry
 	f    *File
@@ -91,12 +95,16 @@ func CheckFile(f *File, reg *Registry) []Problem {
 	return c.out
 }
 
-func (c *checker) err(p Pos, hint, f string, a ...any) {
-	c.out = append(c.out, Problem{&Diag{p, fmt.Sprintf(f, a...), hint}, "error"})
+func (c *checker) err(p Pos, code string, kv ...any) *Diag {
+	d := NewDiag(p, code, kv...)
+	c.out = append(c.out, Problem{d, "error"})
+	return d
 }
-func (c *checker) warn(p Pos, hint, f string, a ...any) {
-	c.out = append(c.out, Problem{&Diag{p, fmt.Sprintf(f, a...), hint}, "warning"})
+func (c *checker) warn(p Pos, code string, kv ...any) {
+	c.out = append(c.out, Problem{NewDiag(p, code, kv...), "warning"})
 }
+
+func list(l []string) string { return strings.Join(l, ", ") }
 
 func (c *checker) file(f *File) {
 	if c.seen[f] {
@@ -115,10 +123,10 @@ func (c *checker) file(f *File) {
 	top := (&scope{}).child()
 	def := func(p Pos, n string, s symbol) {
 		if _, dup := top.vars[n]; dup {
-			c.err(p, "", "`%s` já foi definido neste arquivo", n)
+			c.err(p, "name.duplicate", "name", n)
 		}
 		if _, act := c.reg.Actions[n]; act && s.mod != nil {
-			c.err(p, "escolha outro nome depois de `as`", "`%s` é o nome de uma ação", n)
+			c.err(p, "name.is_action", "name", n)
 		}
 		top.vars[n] = s
 	}
@@ -132,20 +140,20 @@ func (c *checker) file(f *File) {
 		c.expr(v.Val, top)
 		def(v.Pos, v.Name, symbol{})
 	}
-	c.meta(f.SuiteMeta, SuiteMeta, "suite", top)
+	c.meta(f.SuiteMeta, SuiteMeta, i18n.T("where.suite"), top)
 	names := map[string]bool{}
 	for _, k := range f.Components {
 		if names[k.Name] {
-			c.err(k.Pos, "", "o componente `%s` já existe", k.Name)
+			c.err(k.Pos, "component.duplicate", "name", k.Name)
 		}
 		if _, act := c.reg.Actions[k.Name]; act {
-			c.err(k.Pos, "escolha outro nome", "`%s` é o nome de uma ação", k.Name)
+			c.err(k.Pos, "name.is_action", "name", k.Name)
 		}
 		names[k.Name] = true
 		s := top.child()
 		for _, p := range k.Params {
 			if slices.Contains(StepMeta, p.Name) {
-				c.err(p.Pos, "escolha outro nome", "`%s` é reservado e não pode ser parâmetro", p.Name)
+				c.err(p.Pos, "name.reserved", "name", p.Name)
 			}
 			if p.Default != nil {
 				c.expr(p.Default, s)
@@ -167,22 +175,22 @@ func (c *checker) file(f *File) {
 			c.expr(sc.For.In, suite)
 			s.vars[sc.For.Var] = symbol{}
 			if _, fixed := sc.Name.(*Lit); fixed {
-				c.warn(sc.Pos, "use ${"+sc.For.Var+"...} no nome para diferenciar os casos", "todos os casos terão o mesmo nome")
+				c.warn(sc.Pos, "scenario.same_names", "var", sc.For.Var)
 			}
 		}
 		if titles[sc.NameSrc] {
-			c.err(sc.Pos, "", "já existe um cenário chamado %q neste arquivo", sc.NameSrc)
+			c.err(sc.Pos, "scenario.duplicate", "name", sc.NameSrc)
 		}
 		titles[sc.NameSrc] = true
 		c.expr(sc.Name, s)
-		c.meta(sc.Meta, ScenarioMeta, "scenario", s)
+		c.meta(sc.Meta, ScenarioMeta, i18n.T("where.scenario"), s)
 		if p := FindField(sc.Meta, "perf"); p != nil {
-			c.keys(p.Val, PerfFields, "perf")
+			c.keys(p.Val, PerfFields, i18n.T("where.perf"))
 		}
 		if len(sc.Body) == 0 {
-			c.warn(sc.Pos, "", "cenário vazio: ele passa sem testar nada")
+			c.warn(sc.Pos, "scenario.empty")
 		} else if d, ok := sc.Body[len(sc.Body)-1].(*Defer); ok && len(sc.Body) > 1 {
-			c.warn(d.Pos, "coloque o after logo depois do passo que cria o que ele limpa", "este `after` só é registrado se todos os passos anteriores passarem")
+			c.warn(d.Pos, "cleanup.late")
 		}
 		c.stmts(sc.Body, s, false)
 	}
@@ -195,11 +203,7 @@ func (c *checker) keys(e Expr, allowed []string, where string) {
 	}
 	for _, f := range o.Fields {
 		if !slices.Contains(allowed, f.Path[0]) {
-			h := Suggest(f.Path[0], allowed)
-			if h == "" {
-				h = "campos: " + strings.Join(allowed, ", ")
-			}
-			c.err(f.Pos, h, "`%s` não existe em %s", f.Path[0], where)
+			c.err(f.Pos, "field.unknown", "field", f.Path[0], "where", where, "fields", list(allowed)).Closest(f.Path[0], allowed)
 		}
 	}
 }
@@ -218,7 +222,7 @@ func (c *checker) duration(f *Field) {
 	}
 	if l, ok := f.Val.(*Lit); ok {
 		if _, ok := l.V.(time.Duration); !ok {
-			c.err(f.Pos, "ex.: "+f.Path[0]+": 5s", "`%s` precisa ser uma duração", f.Path[0])
+			c.err(f.Pos, "field.duration", "field", f.Path[0])
 		}
 	}
 }
@@ -248,11 +252,11 @@ func (c *checker) stmts(b []Stmt, s *scope, inComp bool) {
 			c.expr(x.Val, s)
 		case *Return:
 			if !inComp {
-				c.err(x.Pos, "", "`return` só existe dentro de component")
+				c.err(x.Pos, "return.outside")
 			}
 			c.expr(x.Val, s)
 			if i < len(b)-1 {
-				c.warn(b[i+1].At(), "", "nada roda depois do `return`")
+				c.warn(b[i+1].At(), "return.unreachable")
 			}
 		case *Defer:
 			c.stmts(x.Body, s.child(), false)
@@ -324,16 +328,16 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 		for _, p := range k.Params {
 			allowed = append(allowed, p.Name)
 			if p.Default == nil && !given(p.Name) {
-				c.err(st.Pos, "", "falta o parâmetro `%s` ao chamar `%s`", p.Name, name)
+				c.err(st.Pos, "param.missing", "param", p.Name, "component", name)
 			}
 		}
 	} else if a := c.reg.Actions[name]; a != nil {
 		allowed, outputs = names(a.Fields), names(a.Outputs)
 		if len(a.OneOf) > 0 && !slices.ContainsFunc(a.OneOf, given) {
-			c.err(st.Pos, "", "`%s` precisa de %s", name, "`"+strings.Join(a.OneOf, "`, `")+"`")
+			c.err(st.Pos, "action.needs_one_of", "action", name, "fields", list(a.OneOf), "example", a.Example)
 		}
 		if e := FindField(st.Fields, "expect"); e != nil {
-			c.keys(e.Val, outputs, "resultado de "+name)
+			c.keys(e.Val, outputs, i18n.T("where.result_of", "action", name))
 		}
 	} else if len(st.Action) == 1 && slices.ContainsFunc(c.f.Plugins, func(p *VarDecl) bool { return p.Name == name }) {
 		return nil
@@ -354,11 +358,11 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 			}
 		}
 		sort.Strings(opts)
-		h := Suggest(name, opts)
-		if h == "" {
-			h = "disponíveis: " + strings.Join(opts, ", ")
+		if d := Foreign(st.Pos, name); d != nil {
+			c.out = append(c.out, Problem{d, "error"})
+			return nil
 		}
-		c.err(st.Pos, h, "a ação `%s` não existe", name)
+		c.err(st.Pos, "action.unknown", "name", name, "actions", list(opts)).Closest(name, opts)
 		return nil
 	}
 	c.keys(&Object{Fields: st.Fields}, append(allowed, StepMeta...), name)
@@ -367,6 +371,15 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 
 func (c *checker) expr(e Expr, s *scope) {
 	switch x := e.(type) {
+	case *Lit:
+		// Só avisa se o nome existe aqui: '${HOME}' em um comando de shell é proposital.
+		if t, ok := x.V.(string); ok && x.Raw {
+			if m := rawInterpRE.FindStringSubmatch(t); m != nil {
+				if _, found := s.find(m[1]); found {
+					c.warn(x.Pos, "string.raw_interpolation")
+				}
+			}
+		}
 	case *Interp:
 		for _, p := range x.Parts {
 			c.expr(p, s)
@@ -374,7 +387,7 @@ func (c *checker) expr(e Expr, s *scope) {
 	case *Ident:
 		sym, ok := s.find(x.Name)
 		if ok && sym.mod != nil {
-			c.err(x.Pos, "use "+x.Name+".algo", "`%s` é um módulo, não um valor", x.Name)
+			c.err(x.Pos, "module.as_value", "name", x.Name)
 		}
 		if ok || c.reg.Types[x.Name] != "" {
 			return
@@ -384,11 +397,7 @@ func (c *checker) expr(e Expr, s *scope) {
 			opts = append(opts, t)
 		}
 		sort.Strings(opts)
-		h := Suggest(x.Name, opts)
-		if h == "" {
-			h = "textos precisam de aspas"
-		}
-		c.err(x.Pos, h, "`%s` não foi definido", x.Name)
+		c.err(x.Pos, "name.undefined", "name", x.Name).Closest(x.Name, opts)
 	case *Select:
 		if id, ok := x.X.(*Ident); ok {
 			if sym, ok := s.find(id.Name); ok {
@@ -398,18 +407,18 @@ func (c *checker) expr(e Expr, s *scope) {
 						opts = append(opts, v.Name)
 					}
 					if !slices.Contains(opts, x.Name) {
-						h := Suggest(x.Name, opts)
 						if slices.ContainsFunc(sym.mod.Components, func(k *Component) bool { return k.Name == x.Name }) {
-							h = "é um componente; chame como passo: " + id.Name + "." + x.Name + " { ... }"
+							c.err(x.Pos, "module.component_as_value", "name", id.Name+"."+x.Name)
+							return
 						}
-						c.err(x.Pos, h, "`%s` não existe no módulo `%s`", x.Name, id.Name)
+						all := slices.Clone(opts)
+						for _, k := range sym.mod.Components {
+							all = append(all, k.Name)
+						}
+						c.err(x.Pos, "module.no_member", "name", x.Name, "module", id.Name, "members", list(all)).Closest(x.Name, opts)
 					}
 				} else if sym.outputs != nil && !slices.Contains(sym.outputs, x.Name) {
-					h := Suggest(x.Name, sym.outputs)
-					if h == "" {
-						h = "campos: " + strings.Join(sym.outputs, ", ")
-					}
-					c.err(x.Pos, h, "`%s` não tem o campo `%s`", id.Name, x.Name)
+					c.err(x.Pos, "output.unknown", "name", id.Name, "field", x.Name, "fields", list(sym.outputs)).Closest(x.Name, sym.outputs)
 				}
 				return
 			}
@@ -425,7 +434,7 @@ func (c *checker) expr(e Expr, s *scope) {
 				opts = append(opts, n)
 			}
 			sort.Strings(opts)
-			c.err(x.Pos, Suggest(x.Fn, opts), "a função `%s` não existe", x.Fn)
+			c.err(x.Pos, "function.unknown", "name", x.Fn).Closest(x.Fn, opts)
 		}
 		for _, a := range x.Args {
 			c.expr(a, s)

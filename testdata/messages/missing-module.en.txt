@@ -1,0 +1,6 @@
+testdata/messages/missing-module.soyyo:1:5: error: can't find `lib/shopp.soyyo`  [module.not_found]
+     1 | use "lib/shopp.soyyo" as shop
+       |     ^
+  hint: the path is relative to this file; I looked for testdata/messages/lib/shopp.soyyo
+
+1 error

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"soyyo/internal/engine"
+	"soyyo/internal/i18n"
 )
 
 //go:embed report.html
@@ -18,6 +19,10 @@ func HTML(w io.Writer, r *engine.Result) error {
 	if err != nil {
 		return err
 	}
-	_, err = io.WriteString(w, strings.Replace(page, "/*DATA*/null", string(b), 1))
+	t, err := json.Marshal(i18n.Section("html."))
+	if err != nil {
+		return err
+	}
+	_, err = strings.NewReplacer("/*DATA*/null", string(b), "/*TEXT*/null", string(t), "{{lang}}", i18n.Lang(), "{{title}}", i18n.T("html.title")).WriteString(w, page)
 	return err
 }

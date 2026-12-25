@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório Soyyo</title>
+<title>{{title}}</title>
 <style>
 :root{color-scheme:light;--bg:#f6f6f4;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e1;--track:#efefec;--series:#257de0;--wait:#b6d5f8;--bad:#dc3c3d;--good:#006c10;--warn:#8a5a00;--code:#f3f3f0}
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#2e2e2e;--track:#242424;--series:#338ced;--wait:#0f4a96;--bad:#eb6263;--good:#3cc552;--warn:#e0a93a;--code:#222}}
@@ -58,7 +58,7 @@ summary .t,.st .t{color:var(--ink2);font-variant-numeric:tabular-nums;white-spac
 .act{color:var(--ink2)}
 .fl{border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:4px 0 8px;overflow-wrap:anywhere}
 .fl dl{display:grid;grid-template-columns:76px 1fr;gap:2px 10px;margin:4px 0 0}
-.fl dt{color:var(--ink2)}.fl dd{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.fl dl.ht dd{font-family:inherit;font-size:14px}.fl dd{white-space:pre-line}.fl dt{color:var(--ink2)}.fl dd{margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
 pre{background:var(--code);border-radius:6px;padding:10px 12px;margin:4px 0 8px;overflow:auto;max-height:320px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .io>summary{color:var(--ink2);cursor:pointer;font-size:13px}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--surface);padding:6px 10px;border-radius:6px;font-size:13px;max-width:340px;display:none;z-index:9;white-space:pre-line}
@@ -69,11 +69,13 @@ pre{background:var(--code);border-radius:6px;padding:10px 12px;margin:4px 0 8px;
 </head>
 <body><main id="app"></main><div id="tip" role="tooltip"></div>
 <script>
-const R=/*DATA*/null;
+const R=/*DATA*/null,X=/*TEXT*/null,LANG=document.documentElement.lang;
+const t=(k,v={})=>(X[k]||k).replace(/\{(\w+)\}/g,(m,n)=>n in v?v[n]:m);
+const dec=x=>LANG.startsWith('pt')?x.replace('.',','):x;
 const $=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;for(const x of k.flat())if(x!=null)e.append(x);return e};
-const ms=v=>v===0?'0':fms(v).replace('.',',');
+const ms=v=>v===0?'0':dec(fms(v));
 const fms=v=>v<1?v.toFixed(2)+' ms':v<100?v.toFixed(1)+' ms':v<1000?Math.round(v)+' ms':v<60000?(v/1000).toFixed(2)+' s':Math.floor(v/60000)+' min '+Math.round(v%60000/1000)+' s';
-const nf=n=>n.toLocaleString('pt-BR');
+const nf=n=>n.toLocaleString(LANG);
 const at=s=>new Date(s.start).getTime()-new Date(R.start).getTime();
 const bad=s=>s.status==='failed'||s.status==='error';
 const mark=s=>bad(s)?$('span','mk ko','✗'):s.status==='skipped'?$('span','mk wa','○'):$('span','mk ok','✓');
@@ -86,73 +88,74 @@ function hint(e,txt){
   for(const n of['mouseleave','blur'])e.addEventListener(n,()=>tip.style.display='none');return e}
 const all=[];(R.suites||[]).forEach(su=>(su.scenarios||[]).forEach(s=>all.push({su,s})));
 const T=R.totals,okRun=R.status==='passed';
-app.append($('h1','',$('span',okRun?'ok':'ko',okRun?'✓ Passou':'✗ Falhou')),
-  $('p','sub',`${okRun&&T.passed?'La garantía soy yo · ':''}${new Date(R.start).toLocaleString('pt-BR')} · duração ${ms(R.duration_ms)} · paralelismo ${R.parallel} · execução ${R.run_id}`));
+app.append($('h1','',$('span',okRun?'ok':'ko',okRun?'✓ '+t('passed'):'✗ '+t('failed'))),
+  $('p','sub',`${okRun&&T.passed?'La garantía soy yo · ':''}`+t('sub',{date:new Date(R.start).toLocaleString(LANG),time:ms(R.duration_ms),parallel:R.parallel,id:R.run_id})));
 const tile=(v,l,c)=>$('div','tile',$('b',c||'',v),$('span','',l));
-app.append($('div','tiles',tile(nf(T.scenarios),'cenários'),tile(nf(T.passed),'passaram'),
-  tile(nf(T.failed+T.errored),'falharam',T.failed+T.errored?'ko':''),T.skipped?tile(nf(T.skipped),'pulados'):null,T.flaky?tile(nf(T.flaky),'instáveis','wa'):null,
-  tile(nf(T.steps),'passos'),tile(nf(T.checks),'verificações'),tile(T.parallel_speedup.toFixed(1).replace('.',',')+'×','ganho do paralelismo')));
+app.append($('div','tiles',tile(nf(T.scenarios),t('t.scenarios')),tile(nf(T.passed),t('t.passed')),
+  tile(nf(T.failed+T.errored),t('t.failed'),T.failed+T.errored?'ko':''),T.skipped?tile(nf(T.skipped),t('t.skipped')):null,T.flaky?tile(nf(T.flaky),t('t.flaky'),'wa'):null,
+  tile(nf(T.steps),t('t.steps')),tile(nf(T.checks),t('t.checks')),tile(dec(T.parallel_speedup.toFixed(1))+'×',t('t.speedup'))));
 
 function fail(f){const d=$('div','fl');if(f.message)d.append($('div','ko',f.message));
   if(f.path)d.append($('b','',f.path));
-  if(f.expected||f.actual)d.append($('dl','',$('dt','','esperado'),$('dd','',f.expected),$('dt','','obtido'),$('dd','',f.actual)));
+  if(f.expected||f.actual)d.append($('dl','',$('dt','',t('expected')),$('dd','',f.expected),$('dt','',t('actual')),$('dd','',f.actual)));
+  if(f.hint)d.append($('dl','ht',$('dt','',t('hint')),$('dd','',f.hint)));
   d.append($('div','act',`${f.file}:${f.line}`));return d}
 function steps(l,t0,tot,ind){const out=[];for(const s of l||[]){
-  const n=$('div','',mark(s),' ',$('span','act',s.action+' '),s.name,s.attempts>1?$('span','tag',s.attempts+' tentativas'):null,s.phase?$('span','tag',s.phase):null);
+  const n=$('div','',mark(s),' ',$('span','act',s.action+' '),s.name,s.attempts>1?$('span','tag',t('attempts',{n:s.attempts})):null,s.phase?$('span','tag',s.phase):null);
   n.style.paddingLeft=ind*16+'px';
   const w=$('div','wf');if(s.duration_ms>0){const b=$('i',bad(s)?'bad':'');b.style.left=Math.max(0,Math.min(99,(at(s)-t0)/tot*100))+'%';b.style.width=Math.min(100,s.duration_ms/tot*100)+'%';w.append(b);
     const ph=Object.entries(s.phases_ms||{}).map(([k,v])=>`${k}: ${ms(v)}`).join('\n');hint(w,`${s.name}\n${ms(s.duration_ms)}${ph?'\n'+ph:''}`)}
   out.push($('div','st',n,w,$('div','t',s.duration_ms>0?ms(s.duration_ms):'')));
   (s.failures||[]).forEach(f=>out.push(fail(f)));
-  if(s.request||s.response){const d=$('details','io',$('summary','','ver requisição e resposta'));d.open=!!(s.failures&&s.failures.length);d.style.marginLeft=ind*16+20+'px';
+  if(s.request||s.response){const d=$('details','io',$('summary','',t('io')));d.open=!!(s.failures&&s.failures.length);d.style.marginLeft=ind*16+20+'px';
     if(s.request)d.append($('pre','',s.request));if(s.response)d.append($('pre','',s.response));out.push(d)}
   out.push(...steps(s.steps,t0,tot,ind+1))}return out}
 
 const suErr=(R.suites||[]).filter(s=>s.error||(s.perf||[]).some(p=>p.failures));
-if(suErr.length){const s=$('section','',$('h2','','Problemas de suite e desempenho'));
-  for(const su of suErr){if(su.error){s.append($('div','fl',$('b','',su.name),$('div','ko',su.error)));const l=[...(su.setup||[]),...(su.teardown||[])];s.append(...steps(l,at(su),su.duration_ms||1,0))}
-    for(const p of su.perf||[])for(const f of p.failures||[])s.append($('div','act',`${su.name} › ${p.group}, ${p.stats.count} execuções`),fail(f))}
+if(suErr.length){const s=$('section','',$('h2','',t('problems')));
+  for(const su of suErr){if(su.error){s.append($('div','fl',$('b','',su.name),$('div','ko',su.error),su.hint?$('dl','ht',$('dt','',t('hint')),$('dd','',su.hint)):null));const l=[...(su.setup||[]),...(su.teardown||[])];s.append(...steps(l,at(su),su.duration_ms||1,0))}
+    for(const p of su.perf||[])for(const f of p.failures||[])s.append($('div','act',`${su.name} › ${p.group}, ${t('runs',{n:p.stats.count})}`),fail(f))}
   app.append(s)}
 
 const ran=all.filter(x=>x.s.status!=='skipped');
-if(ran.length){const s=$('section','',$('h2','','Linha do tempo'),
-  $('p','legend',$('span','',Object.assign($('i'),{style:'background:var(--series)'}),'cenário'),$('span','',Object.assign($('i'),{style:'background:var(--bad)'}),'cenário com falha'),'Cada linha é uma vaga paralela. Clique para abrir o cenário.'));
+if(ran.length){const s=$('section','',$('h2','',t('timeline')),
+  $('p','legend',$('span','',Object.assign($('i'),{style:'background:var(--series)'}),t('scenario')),$('span','',Object.assign($('i'),{style:'background:var(--bad)'}),t('scenario_failed')),t('lanes_help')));
   const lanes={};const shown=[...ran].sort((a,b)=>bad(b.s)-bad(a.s)||b.s.duration_ms-a.s.duration_ms).slice(0,3000);
   shown.forEach(x=>(lanes[x.s.worker]=lanes[x.s.worker]||[]).push(x));
   for(const k of Object.keys(lanes).sort((a,b)=>a-b)){const d=$('div');
     lanes[k].sort((a,b)=>at(a.s)-at(b.s)).forEach(x=>{const a=$('a',bad(x.s)?'bad':'');a.tabIndex=0;a.setAttribute('role','button');a.setAttribute('aria-label',x.s.name);
       a.style.left=at(x.s)/R.duration_ms*100+'%';a.style.width=x.s.duration_ms/R.duration_ms*100+'%';
       a.onclick=()=>open(x);a.onkeydown=e=>{if(e.key==='Enter')open(x)};
-      hint(a,`${x.su.name} › ${x.s.name}${x.s.iteration?' #'+x.s.iteration:''}\n${bad(x.s)?'✗ ':'✓ '}${ms(x.s.duration_ms)}, esperou ${ms(x.s.wait_ms)}`);d.append(a)});
-    s.append($('div','lane',$('span','','vaga '+(+k+1)),d))}
+      hint(a,`${x.su.name} › ${x.s.name}${x.s.iteration?' #'+x.s.iteration:''}\n${bad(x.s)?'✗ ':'✓ '}${t('waited',{time:ms(x.s.duration_ms),wait:ms(x.s.wait_ms)})}`);d.append(a)});
+    s.append($('div','lane',$('span','',t('lane',{n:+k+1})),d))}
   s.append($('div','axis',...[0,.25,.5,.75,1].map(f=>$('span','',ms(R.duration_ms*f)))));
-  if(ran.length>3000)s.append($('p','empty',`Mostrando as falhas e os mais longos: 3.000 de ${nf(ran.length)} cenários.`));
+  if(ran.length>3000)s.append($('p','empty',t('capped',{n:nf(ran.length)})));
   app.append(s)}
 
-if((R.baseline_changes||[]).length){const tb=$('tbody');for(const c of R.baseline_changes)tb.append($('tr','',$('td','',c.key),$('td','',c.metric),$('td','',ms(c.before_ms)),$('td','',ms(c.after_ms)),$('td',c.change>0?(c.over_limit?'ko':'wa'):'ok',`${c.change>0?'▲ +':'▼ '}${Math.round(c.change*100)}%${c.over_limit?' acima do limite':''}`)));
-  app.append($('section','',$('h2','','Mudança em relação ao baseline'),$('div','scroll',$('table','',$('thead','',$('tr','',...['Passo','Métrica','Antes','Agora','Variação'].map(x=>$('th','',x)))),tb))))}
+if((R.baseline_changes||[]).length){const tb=$('tbody');for(const c of R.baseline_changes)tb.append($('tr','',$('td','',c.key),$('td','',c.metric),$('td','',ms(c.before_ms)),$('td','',ms(c.after_ms)),$('td',c.change>0?(c.over_limit?'ko':'wa'):'ok',`${c.change>0?'▲ +':'▼ '}${Math.round(c.change*100)}%${c.over_limit?' '+t('over_limit'):''}`)));
+  app.append($('section','',$('h2','',t('baseline')),$('div','scroll',$('table','',$('thead','',$('tr','',...['b.step','b.metric','b.before','b.after','b.change'].map(k=>t(k)).map(x=>$('th','',x)))),tb))))}
 
 const groups=(R.scenario_stats||[]).filter(s=>s.count>1);
 function stats(title,rows,note){if(!rows.length)return;const s=$('section','',$('h2','',title),$('p','legend',note));const mx=Math.max(...rows.map(r=>r.p99_ms))||1;const tb=$('tbody');let lim=20;
-  const row=r=>{const g=$('span','rng');const l=$('i');l.style.left=r.min_ms/mx*100+'%';l.style.width=(r.p95_ms-r.min_ms)/mx*100+'%';const m=$('u');m.style.left=r.p50_ms/mx*100+'%';g.append(l,m);hint(g,`mín. ${ms(r.min_ms)}\np50 ${ms(r.p50_ms)}\np95 ${ms(r.p95_ms)}\nmáx. ${ms(r.max_ms)}`);
-    return $('tr','',$('td','',r.key),$('td','',g),$('td','',nf(r.count)),$('td','',ms(r.p50_ms)),$('td','',ms(r.p90_ms)),$('td','',ms(r.p95_ms)),$('td','',ms(r.p99_ms)),$('td','',ms(r.max_ms)),$('td',r.errors?'ko':'',r.errors?`${nf(r.errors)} (${(r.error_rate*100).toFixed(1).replace('.',',')}%)`:'0'))};
+  const row=r=>{const g=$('span','rng');const l=$('i');l.style.left=r.min_ms/mx*100+'%';l.style.width=(r.p95_ms-r.min_ms)/mx*100+'%';const m=$('u');m.style.left=r.p50_ms/mx*100+'%';g.append(l,m);hint(g,`${t('min')} ${ms(r.min_ms)}\np50 ${ms(r.p50_ms)}\np95 ${ms(r.p95_ms)}\n${t('max')} ${ms(r.max_ms)}`);
+    return $('tr','',$('td','',r.key),$('td','',g),$('td','',nf(r.count)),$('td','',ms(r.p50_ms)),$('td','',ms(r.p90_ms)),$('td','',ms(r.p95_ms)),$('td','',ms(r.p99_ms)),$('td','',ms(r.max_ms)),$('td',r.errors?'ko':'',r.errors?`${nf(r.errors)} (${dec((r.error_rate*100).toFixed(1))}%)`:'0'))};
   const fill=()=>{tb.replaceChildren(...rows.slice(0,lim).map(row))};fill();
-  s.append($('div','scroll',$('table','',$('thead','',$('tr','',...['','mín. a p95, ponto no p50','Vezes','p50','p90','p95','p99','Máx.','Erros'].map(x=>$('th','',x)))),tb)));
-  if(rows.length>lim){const b=$('button','',`Mostrar todos os ${rows.length}`);b.onclick=()=>{lim=1e9;fill();b.remove()};const w=$('div','bar',b);w.style.margin='12px 0 0';s.append(w)}
+  s.append($('div','scroll',$('table','',$('thead','',$('tr','',...['',t('s.range'),t('s.count'),'p50','p90','p95','p99',t('s.max'),t('s.errors')].map(x=>$('th','',x)))),tb)));
+  if(rows.length>lim){const b=$('button','',t('show_all',{n:rows.length}));b.onclick=()=>{lim=1e9;fill();b.remove()};const w=$('div','bar',b);w.style.margin='12px 0 0';s.append(w)}
   app.append(s)}
-stats('Desempenho por cenário repetido',groups,'Só cenários que rodaram mais de uma vez.');
-stats('Desempenho por passo',R.step_stats||[],'Ordenado pelo p95. O mesmo passo é agregado entre todos os cenários que o usam.');
+stats(t('perf_scenarios'),groups,t('perf_scenarios_note'));
+stats(t('perf_steps'),R.step_stats||[],t('perf_steps_note'));
 
-const list=$('div'),q=$('input'),sec=$('section','',$('h2','','Cenários'));let mode=all.some(x=>bad(x.s))?'bad':'all',cap=200;
-q.type='search';q.placeholder='Filtrar por nome, suite ou tag';q.setAttribute('aria-label',q.placeholder);
-const bts={all:'Todos',bad:'Com falha'};const br=$('div','bar',q,...Object.entries(bts).map(([k,l])=>{const b=$('button','',l);b.dataset.k=k;b.onclick=()=>{mode=k;draw()};return b}));
+const list=$('div'),q=$('input'),sec=$('section','',$('h2','',t('scenarios')));let mode=all.some(x=>bad(x.s))?'bad':'all',cap=200;
+q.type='search';q.placeholder=t('filter');q.setAttribute('aria-label',q.placeholder);
+const bts={all:t('all'),bad:t('only_failed')};const br=$('div','bar',q,...Object.entries(bts).map(([k,l])=>{const b=$('button','',l);b.dataset.k=k;b.onclick=()=>{mode=k;draw()};return b}));
 const els=new Map();
-function item(x){if(els.has(x))return els.get(x);const s=x.s,d=$('details','sc',$('summary','',mark(s),$('span','nm',$('span','act',x.su.name+' › '),s.name,s.iteration?$('span','tag','#'+s.iteration):null,(s.tags||[]).map(t=>$('span','tag',t))),$('span','t',s.status==='skipped'?(s.reason||'pulado'):ms(s.duration_ms))));
+function item(x){if(els.has(x))return els.get(x);const s=x.s,d=$('details','sc',$('summary','',mark(s),$('span','nm',$('span','act',x.su.name+' › '),s.name,s.iteration?$('span','tag','#'+s.iteration):null,(s.tags||[]).map(g=>$('span','tag',g))),$('span','t',s.status==='skipped'?(s.reason||t('skipped')):ms(s.duration_ms))));
   d.addEventListener('toggle',()=>{if(d.open&&!d.dataset.f){d.dataset.f=1;d.append($('div','body',$('div','act',`${s.file}:${s.line}${s.trace_id?' · trace '+s.trace_id:''}`),...steps(s.steps,at(s),s.duration_ms||1,0)))}});els.set(x,d);return d}
-function draw(){const t=q.value.toLowerCase();const m=all.filter(x=>(mode==='all'||bad(x.s))&&(!t||(x.su.name+' '+x.s.name+' '+(x.s.tags||[]).join(' ')).toLowerCase().includes(t)));
+function draw(){const f=q.value.toLowerCase();const m=all.filter(x=>(mode==='all'||bad(x.s))&&(!f||(x.su.name+' '+x.s.name+' '+(x.s.tags||[]).join(' ')).toLowerCase().includes(f)));
   br.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===mode));
-  list.replaceChildren(...m.slice(0,cap).map(item));if(!m.length)list.append($('p','empty',mode==='bad'&&!t?'Nenhuma falha.':'Nada encontrado.'));
-  if(m.length>cap){const b=$('button','',`Mostrar mais (${nf(m.length-cap)})`);b.onclick=()=>{cap+=500;draw()};list.append($('div','bar',b))}}
+  list.replaceChildren(...m.slice(0,cap).map(item));if(!m.length)list.append($('p','empty',mode==='bad'&&!f?t('no_failures'):t('nothing')));
+  if(m.length>cap){const b=$('button','',t('more',{n:nf(m.length-cap)}));b.onclick=()=>{cap+=500;draw()};list.append($('div','bar',b))}}
 function open(x){q.value='';mode='all';const i=all.indexOf(x);if(i>=cap)cap=i+1;draw();const e=item(x);e.open=true;e.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});e.querySelector('summary').focus({preventScroll:true})}
 q.oninput=draw;sec.append(br,list);mode==='bad'?app.insertBefore(sec,app.children[3]||null):app.append(sec);draw();
 if(mode==='bad'&&list.firstChild&&list.firstChild.tagName==='DETAILS')list.firstChild.open=true;

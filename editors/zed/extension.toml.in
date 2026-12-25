@@ -1,9 +1,9 @@
 id = "soyyo"
 name = "Soyyo"
-version = "0.2.0"
+version = "0.5.0"
 schema_version = 1
 authors = ["Natan"]
-description = "Testes de integração em .soyyo: cores, erros, completar, formatação e execução"
+description = "Integration tests in .soyyo files: colors, errors, completion, formatting and running"
 repository = "@REPOSITORY@"
 
 [language_servers.soyyo]

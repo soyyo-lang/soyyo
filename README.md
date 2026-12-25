@@ -2,65 +2,94 @@
 
 > La garantía soy yo.
 
-Testes de integração legíveis, em um binário só, sem dependências.
+**English** · [Português](README.pt-BR.md)
 
-```
-soyyo init            # cria exemplo.soyyo
-soyyo run             # executa tudo a partir da pasta atual
-soyyo check           # confere sem executar
-soyyo docs            # a linguagem inteira, boa para ler ou dar a uma IA
-```
+Readable integration tests, in a single binary, with no dependencies.
 
-A linguagem está em [docs/linguagem.md](docs/linguagem.md). Exemplos em [examples/](examples): `soyyo run examples` sobe a API de exemplo sozinho (precisa de Go instalado).
-
-## Editores e IA
-
-`soyyo lsp` e `soyyo mcp`. Configuração em [docs/editores-e-ia.md](docs/editores-e-ia.md).
-
-## Desenvolver
-
-As versões das ferramentas e as tarefas ficam no [`mise.toml`](mise.toml). Com o [mise](https://mise.jdx.dev) instalado:
-
-```
-mise trust && mise install
-mise run check        # lint e testes, igual ao CI
-mise run build        # gera ./soyyo
-mise tasks            # todas as tarefas
+```soyyo
+scenario "creates an order" {
+  let order = http "create" {
+    post: "${base}/orders"
+    body: { item: "book", quantity: 2 }
+    expect { status: 201, time: <500ms, body: { id: int & >0, status: "new" | "paid" } }
+  }
+  check order.body.total == order.body.quantity * 10
+}
 ```
 
-Sem o mise, basta Go 1.24 ou mais novo: `go build -o soyyo .` e `go test ./...`. O projeto usa só a biblioteca padrão.
-
-Para publicar uma versão, envie uma tag `v0.2.0`: o GitHub Actions compila para todas as plataformas e cria a release.
-
-## No pipeline
-
 ```
-soyyo run testes --report junit=out/junit.xml --report html=out/index.html --report json=out/run.json
-soyyo run testes --baseline main.json --max-regression 30%
+soyyo init            # creates example.soyyo
+soyyo run             # runs everything from the current folder
+soyyo check           # checks without running
+soyyo docs            # the whole language, good to read or to hand to an AI
 ```
 
-Código de saída: 0 passou, 1 algum teste falhou, 2 erro de uso ou de sintaxe.
+The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 12 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
 
-A comparação usa o p95 quando há 20 ou mais amostras dos dois lados, senão a mediana, e ignora diferenças menores que 5 ms ou 10%. Com uma amostra só o resultado oscila bastante: use `repeat` nos cenários em que o tempo importa antes de ligar `--max-regression`.
+## Messages that help
+
+Every error has a stable code, says what is wrong and what to do. `soyyo check` shows all of them at once, without running anything:
+
+```
+orders.soyyo:4:3: error: there is no action `htpp`  [action.unknown]
+     4 |   htpp { get: "${base}/orders" }
+       |   ^^^^
+  hint: did you mean `http`?
+```
+
+[testdata/messages](testdata/messages) has the real messages, in both languages; the tests check every one of them.
+
+## Language of the messages
+
+English by default. For Brazilian Portuguese, use `--lang pt-BR` in any command or set `SOYYO_LANG=pt-BR`. The language of the system is ignored on purpose, so the output is the same on your machine and in the pipeline. Editors follow their own language when `SOYYO_LANG` is not set.
+
+## Editors and AI
+
+`soyyo lsp` and `soyyo mcp`. Setup in [docs/editors-and-ai.md](docs/editors-and-ai.md).
+
+## In the pipeline
+
+```
+soyyo run tests --report junit=out/junit.xml --report html=out/index.html --report json=out/run.json
+soyyo run tests --baseline main.json --max-regression 30%
+```
+
+Exit code: 0 passed, 1 a test failed, 2 usage or syntax error.
+
+The comparison uses p95 when both sides have 20 samples or more, and the median otherwise. It ignores differences smaller than 5 ms or 10%. With a single sample the result varies a lot: use `repeat` in the scenarios whose time matters before turning on `--max-regression`.
 
 ## OpenTelemetry
 
-`--otel http://localhost:4318` ou as variáveis padrão: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`. O envio é OTLP/HTTP em protobuf, no fim da execução.
+`--otel http://localhost:4318`, or the standard variables: `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES`. Data is sent as OTLP/HTTP in protobuf when the run ends.
 
-- Um trace por cenário, um span por passo. `http` envia `traceparent`; `exec` e plugins recebem `TRACEPARENT`. Assim o trace do teste inclui os spans da sua aplicação.
-- Métricas: `soyyo.scenario.duration`, `soyyo.step.duration`, `soyyo.scenarios`, `soyyo.checks`, `soyyo.step.retries`.
-- Se o pipeline define `TRACEPARENT`, cada cenário ganha um link para ele.
+- One trace per scenario, one span per step. `http` sends `traceparent`; `exec` and plugins receive `TRACEPARENT`. This way the trace of the test includes the spans of your application.
+- Metrics: `soyyo.scenario.duration`, `soyyo.step.duration`, `soyyo.scenarios`, `soyyo.checks`, `soyyo.step.retries`.
+- If the pipeline sets `TRACEPARENT`, each scenario gets a link to it.
 
-## Código
+## Developing
 
-| Pasta | Conteúdo |
+Tool versions and tasks are in [`mise.toml`](mise.toml). With [mise](https://mise.jdx.dev) installed:
+
+```
+mise trust && mise install
+mise run check        # lint and tests, same as CI
+mise run build        # creates ./soyyo
+mise tasks            # every task
+```
+
+Without mise, Go 1.24 or newer is enough: `go build -o soyyo .` and `go test ./...`. The project uses only the standard library.
+
+To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for every platform and creates the release.
+
+| Folder | Content |
 |---|---|
-| `internal/lang` | lexer, parser, verificador, formatador |
-| `internal/engine` | avaliação, formas, ações, execução paralela |
+| `internal/lang` | lexer, parser, checker, formatter |
+| `internal/engine` | evaluation, shapes, actions, parallel execution |
 | `internal/report` | console, HTML, JUnit, JSON, OTLP |
-| `internal/lsp`, `mcp.go` | servidor de linguagem e servidor MCP |
-| `editors/vscode`, `editors/zed` | extensões de editor |
-| `editors/tree-sitter-soyyo` | gramática usada pelo Zed; serve também a Neovim e Helix |
-| `CLAUDE.md`, `.claude`, `.mcp.json` | configuração para o Claude Code |
+| `internal/i18n` | texts in each language: errors, labels, guide; all embedded in the binary |
+| `internal/lsp`, `mcp.go` | language server and MCP server |
+| `editors/vscode`, `editors/zed` | editor extensions |
+| `editors/tree-sitter-soyyo` | grammar used by Zed; also works for Neovim and Helix |
+| `CLAUDE.md`, `.claude`, `.mcp.json` | setup for Claude Code |
 
-Para criar uma ação nativa, acrescente uma entrada no mapa de `internal/engine/actions.go`: verificador e `soyyo docs` passam a conhecê-la.
+To add a language, copy `internal/i18n/locales/en` to a folder with its code and translate the files. The tests point out whatever is missing.
