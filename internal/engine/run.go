@@ -21,6 +21,8 @@ import (
 
 	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
+
+	"github.com/redis/go-redis/v9"
 )
 
 // Version vem da tag do git, injetada na compilação (veja a tarefa dist em mise.toml).
@@ -50,6 +52,7 @@ type Engine struct {
 	dbMu    sync.Mutex
 	dbs     map[string]*sql.DB
 	kafkas  map[string]*kafkaConn
+	redises map[string]*redis.Client
 	cbMu    sync.Mutex
 	modMu   sync.Mutex
 	mods    map[*lang.File]*Module
@@ -68,7 +71,7 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
@@ -194,6 +197,9 @@ func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
 	r.Ms = ms(time.Since(r.Start))
 	for _, d := range e.dbs {
 		d.Close()
+	}
+	for _, c := range e.redises {
+		c.Close()
 	}
 	for _, k := range e.kafkas {
 		k.Close()

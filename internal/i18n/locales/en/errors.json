@@ -543,9 +543,13 @@
     "message": "this Redis `url` is not valid",
     "hint": "use redis://:password@host:6379/0, or rediss:// for TLS"
   },
+  "redis.bad_option": {
+    "message": "something in the Redis `url` is wrong: {err}",
+    "hint": "after the address come the database number and options, as in redis://host:6379/0?protocol=3"
+  },
   "redis.error": {
     "message": "Redis: {message}",
-    "hint": "the message comes from Redis; if it says NOAUTH, put the password in the url"
+    "hint": "the message comes from Redis; try the same command in redis-cli"
   },
   "redis.protocol": {
     "message": "the server at this address does not answer like Redis",
