@@ -36,7 +36,8 @@ func redisOptions(raw string) (*redis.Options, error) {
 	if o.Protocol == 0 {
 		o.Protocol = 2 // as respostas têm o mesmo formato em qualquer versão do servidor
 	}
-	o.MaxRetries = -1 // repetir por conta própria faria um INCR contar duas vezes; quem repete é eventually
+	o.MaxRetries = -1   // repetir por conta própria faria um INCR contar duas vezes; quem repete é eventually
+	o.DialerRetries = 1 // servidor fora do ar aparece na hora
 	o.ContextTimeoutEnabled = true
 	o.ReadTimeout, o.WriteTimeout, o.DialTimeout = -1, -1, time.Minute // quem manda é o timeout do passo
 	return o, nil
