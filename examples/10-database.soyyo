@@ -1,4 +1,4 @@
-# SQLite needs no server. For PostgreSQL, MySQL and Redis: mise run infra:up, and set the variables of .env.example.
+# SQLite needs no server. For PostgreSQL, MySQL and Redis: mise run examples:infra (needs Docker).
 # The start of dsn picks the database: postgres://, mysql:// or sqlite:.
 suite "Database and cache" { tags: ["infra"] }
 

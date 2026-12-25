@@ -55,6 +55,13 @@ run = "docker compose down -v"
 description = "Executa examples/; sem DATABASE_URL, MYSQL_URL e REDIS_URL, pula esses serviços"
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
+[tasks."examples:infra"]
+description = "Sobe Postgres, MySQL e Redis (Docker) e executa examples/ com eles"
+depends = ["infra:up"]
+# Senhas só dos contêineres locais de compose.yaml.
+env = { DATABASE_URL = "postgres://postgres:soyyo@localhost:5432/postgres", MYSQL_URL = "mysql://root:soyyo@localhost:3306/soyyo", REDIS_URL = "redis://localhost:6379/0" }
+run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
+
 [tasks."ext:build"]
 description = "Gera editors/vscode/soyyo.vsix"
 dir = "editors/vscode"
