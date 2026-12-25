@@ -125,6 +125,9 @@ func target(dsn, dir string) (*sqlTarget, error) {
 	if len(q) > 0 { // o que vier depois vence os padrões acima
 		t.dsn += "&" + q.Encode()
 	}
+	if _, err := mysql.ParseDSN(t.dsn); err != nil {
+		return nil, i18n.E("sql.bad_option", "err", err)
+	}
 	return t, nil
 }
 
@@ -441,6 +444,9 @@ func (t *sqlTarget) explain(ctx context.Context, err error, querying bool) *i18n
 	}
 	if errors.Is(err, mysql.ErrInvalidConn) || errors.Is(err, driver.ErrBadConn) {
 		return i18n.E("net.closed")
+	}
+	if !querying && (errors.Is(err, mysql.ErrMalformPkt) || errors.Is(err, mysql.ErrPktSync) || errors.Is(err, mysql.ErrPktSyncMul) || errors.Is(err, mysql.ErrOldProtocol)) {
+		return i18n.E("mysql.not_mysql")
 	}
 	if argCountRE.MatchString(err.Error()) {
 		return i18n.E("sql.arg_count")

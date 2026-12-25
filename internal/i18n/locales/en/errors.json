@@ -415,6 +415,14 @@
     "message": "{db}: {err}",
     "hint": "check the query and the type of each item in args"
   },
+  "sql.bad_option": {
+    "message": "an option after `?` in `dsn` is wrong: {err}",
+    "hint": "fix it or remove it; for example, ?tls=skip-verify"
+  },
+  "mysql.not_mysql": {
+    "message": "the server at this address does not answer like MySQL",
+    "hint": "check the host and port in dsn"
+  },
   "sqlite.no_file": {
     "message": "`dsn` does not say which SQLite file to open",
     "hint": "use sqlite:app.db (relative to this file), sqlite:///folder/app.db or sqlite::memory:"
