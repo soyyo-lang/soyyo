@@ -79,7 +79,7 @@ mise run build        # creates ./soyyo
 mise tasks            # every task
 ```
 
-Without mise, Go 1.24 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the database drivers and the Kafka client, all in pure Go, so the binary needs nothing installed.
+Without mise, Go 1.26 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the database drivers and the Kafka client, all in pure Go, so the binary needs nothing installed.
 
 To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for every platform and creates the release.
 

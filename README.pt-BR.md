@@ -49,7 +49,7 @@ mise run build        # gera ./soyyo
 mise tasks            # todas as tarefas
 ```
 
-Sem o mise, basta Go 1.24 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os drivers de banco e o cliente de Kafka, todos em Go puro; o binário não precisa de nada instalado.
+Sem o mise, basta Go 1.26 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os drivers de banco e o cliente de Kafka, todos em Go puro; o binário não precisa de nada instalado.
 
 Para publicar uma versão, envie uma tag `v0.2.0`: o GitHub Actions compila para todas as plataformas e cria a release.
 
