@@ -70,6 +70,35 @@ The first step that fails ends the scenario. An `expect` shows every difference 
 
 **Defaults that avoid tests passing by mistake:** without `expect.status`, `http` requires status < 400; without `expect.code`, `exec` requires code 0.
 
+## Databases
+
+`sql` works with PostgreSQL, MySQL and SQLite. The start of `dsn` picks the database:
+
+| dsn | Database | Args |
+|---|---|---|
+| `postgres://user:password@host:5432/db` | PostgreSQL | `$1`, `$2` |
+| `mysql://user:password@host:3306/db` | MySQL and MariaDB | `?` |
+| `sqlite:app.db`, `sqlite:///folder/app.db` | SQLite; a relative path starts at the folder of the `.soyyo` file | `?` |
+| `sqlite::memory:` | SQLite in memory; each scenario has its own, which starts empty | `?` |
+
+What comes after `?` goes to the driver, as in `?sslmode=disable` or `?_pragma=foreign_keys(1)`.
+
+```soyyo
+scenario "keeps the order" {
+  let db = "sqlite::memory:"
+  sql { dsn: db, script: "create table orders (id integer primary key, data json); create table log (at datetime)" }
+  sql {
+    dsn: db
+    query: "insert into orders (data) values (?) returning id"
+    args: [{ item: "book" }]
+    expect { affected: 1, rows: [{ id: 1 }] }
+  }
+  sql { dsn: db, query: "select * from orders", expect { rows: [{ data.item: "book" }] } }
+}
+```
+
+Rows have the same types in every database: numbers, texts, `null`, JSON columns as objects, and dates as text that matches `datetime`, in UTC. Three differences remain: MySQL returns 0 and 1 for booleans, binary columns come as `\x00ff`, and PostgreSQL arrays come as text, such as `{a,b}`. `query` runs one command; `script` runs several and does not take `args`. A transaction or `set` in a step ends with it.
+
 ## Assertions
 
 Write the shape of the result. An exact value is just the strictest shape.

@@ -2,7 +2,7 @@
 name: nova-acao
 description: Acrescenta uma ação nativa à linguagem Soyyo, como kafka, grpc ou mysql. Use quando pedirem suporte a um novo protocolo ou serviço.
 ---
-Antes de tudo, confirme que um plugin não resolve: ação nativa só vale para algo comum e viável com a biblioteca padrão.
+Antes de tudo, confirme que um plugin não resolve: ação nativa só vale para algo comum e viável com a biblioteca padrão. Outro banco SQL não é ação nova: entra em `schemes`, em `internal/engine/sql.go`.
 
 1. Combine a sintaxe com a pessoa mostrando um exemplo de uso em `.soyyo`.
 2. Registre a ação no mapa de `internal/engine/actions.go`, com `in`, `out`, `oneOf` e `example`, e descreva tudo em `action.<nome>.*` nos dois `ui.json`. Isso já alimenta verificador, LSP, MCP e `soyyo docs`.

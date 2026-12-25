@@ -10,3 +10,9 @@ scenario "compara formas" {
   check pedido is { id: int & >0, itens: [...{ preco: >0 }] }
   check sum(pluck(pedido.itens, "preco")) == 12.5
 }
+
+scenario "grava e lê no SQLite" {
+  let db = "sqlite::memory:"
+  sql { dsn: db, script: "create table t (id integer primary key, nome text); insert into t (nome) values ('ana')" }
+  sql { dsn: db, query: "select * from t where nome = ?", args: ["ana"], expect { rows: [{ id: 1, nome: "ana" }] } }
+}

@@ -391,13 +391,45 @@
     "message": "`dsn` is missing or empty",
     "hint": "for example: dsn: \"postgres://user:password@localhost:5432/db\""
   },
+  "sql.no_scheme": {
+    "message": "`dsn` does not say which database to use",
+    "hint": "start it with postgres://, mysql:// or sqlite:, as in sqlite:app.db"
+  },
   "sql.bad_dsn": {
     "message": "this `dsn` is not a valid URL",
-    "hint": "use postgres://user:password@host:5432/db; special characters in the password go through url_encode(...)"
+    "hint": "use postgres://user:password@host:5432/db or mysql://user:password@host:3306/db; special characters in the password go through url_encode(...)"
   },
   "sql.driver": {
-    "message": "`{scheme}` databases are not supported natively",
-    "hint": "only PostgreSQL is built in (postgres://...); for others, use a plugin"
+    "message": "there is no support for `{scheme}://` databases",
+    "hint": "built in: postgres://, mysql:// and sqlite:; for others, use a plugin"
+  },
+  "sql.placeholder": {
+    "message": "this query marks its args in the style of another database",
+    "hint": "{db} expects {mark}, as in {example}"
+  },
+  "sql.arg_count": {
+    "message": "the number of args does not match the query",
+    "hint": "pass one item in args for each $1 or ? of the query, in the same order"
+  },
+  "sql.other": {
+    "message": "{db}: {err}",
+    "hint": "check the query and the type of each item in args"
+  },
+  "sqlite.no_file": {
+    "message": "`dsn` does not say which SQLite file to open",
+    "hint": "use sqlite:app.db (relative to this file), sqlite:///folder/app.db or sqlite::memory:"
+  },
+  "mysql.error": {
+    "message": "MySQL: {message} (error {number})",
+    "hint": "the message comes from the database; try the same command in the mysql client"
+  },
+  "sqlite.error": {
+    "message": "SQLite: {message} (code {code})",
+    "hint": "the message comes from the database; try the same command in sqlite3"
+  },
+  "pg.no_tls": {
+    "message": "the server does not accept TLS, but sslmode requires it",
+    "hint": "use sslmode=disable for a local database"
   },
   "sql.query_or_script": {
     "message": "use `query` or `script`, not both",
@@ -414,22 +446,6 @@
   "pg.error": {
     "message": "PostgreSQL: {message} (SQLSTATE {state})",
     "hint": "the message comes from the database; try the same command in psql"
-  },
-  "pg.no_tls": {
-    "message": "the server does not accept TLS, but sslmode={mode} requires it",
-    "hint": "use sslmode=disable for a local database"
-  },
-  "pg.auth_unsupported": {
-    "message": "the server asked for an authentication method that is not supported: {method}",
-    "hint": "configure scram-sha-256 or md5 for this user in pg_hba.conf"
-  },
-  "pg.protocol": {
-    "message": "the server at this address does not answer like PostgreSQL",
-    "hint": "check the host and port in dsn"
-  },
-  "pg.server_proof": {
-    "message": "the server could not prove it knows the password",
-    "hint": "this may be another server at the same address; check dsn"
   },
   "redis.bad_url": {
     "message": "this Redis `url` is not valid",

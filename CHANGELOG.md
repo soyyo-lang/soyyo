@@ -2,6 +2,9 @@
 
 ## Não lançado
 
+- `sql` funciona com PostgreSQL, MySQL e SQLite; o começo de `dsn` escolhe o banco (`postgres://`, `mysql://`, `sqlite:`)
+- Os bancos usam `database/sql` com drivers em Go puro. No PostgreSQL mudam: `timestamptz` vem em UTC, e `affected` de `script` é o do último comando
+- Saíram os códigos `pg.auth_unsupported`, `pg.protocol` e `pg.server_proof`; entraram `mysql.error`, `sqlite.error` e novos `sql.*`
 - Mensagens em inglês por padrão e em português do Brasil com `--lang pt-BR` ou `SOYYO_LANG`; editores seguem o próprio idioma
 - Todo erro tem código estável (`code`) e dica (`hint`), também em `--output json`, nos relatórios e no MCP
 - `check` mostra todos os erros de sintaxe de uma vez, reconhece palavras de outras ferramentas e aponta onde falta um `}`

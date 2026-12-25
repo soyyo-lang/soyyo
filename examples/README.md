@@ -21,7 +21,7 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [07-order-and-locks](07-order-and-locks.soyyo) | `serial`, `lock`, `before each` |
 | [08-performance](08-performance.soyyo) | `repeat` and limits on p50, p95 and errors |
 | [09-commands](09-commands.soyyo) | `exec`: code, output, input, environment |
-| [10-database](10-database.soyyo) | `sql` and `redis`; skipped without `DATABASE_URL` and `REDIS_URL` |
+| [10-database](10-database.soyyo) | `sql` on SQLite, PostgreSQL and MySQL, and `redis`; each server is skipped without `DATABASE_URL`, `MYSQL_URL` or `REDIS_URL` |
 | [11-plugins](11-plugins.soyyo) | an action written in Python |
 | [12-values](12-values.soyyo) | texts, numbers, functions, `var`, `secret` |
 | [lib/](lib) | the components the others import |

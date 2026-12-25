@@ -47,12 +47,18 @@ jobs:
         env: { POSTGRES_PASSWORD: soyyo }
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: soyyo, MYSQL_DATABASE: soyyo }
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -psoyyo" --health-interval 2s --health-retries 45
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
     env:
       DATABASE_URL: postgres://postgres:soyyo@localhost:5432/postgres
+      MYSQL_URL: mysql://root:soyyo@127.0.0.1:3306/soyyo
       REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

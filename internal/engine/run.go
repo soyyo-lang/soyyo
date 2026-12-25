@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/tls"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -46,8 +47,8 @@ type Engine struct {
 	redact  *strings.Replacer
 	trMu    sync.Mutex
 	trs     map[bool]*http.Transport
-	pgMu    sync.Mutex
-	pgFree  map[string][]*pgConn
+	dbMu    sync.Mutex
+	dbs     map[string]*sql.DB
 	cbMu    sync.Mutex
 	modMu   sync.Mutex
 	mods    map[*lang.File]*Module
@@ -66,7 +67,7 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[bool]*http.Transport{}, pgFree: map[string][]*pgConn{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
@@ -87,28 +88,6 @@ func (e *Engine) transport(insecure bool) *http.Transport {
 		e.trs[insecure] = t
 	}
 	return t
-}
-
-func (e *Engine) pg(ctx context.Context, dsn string) (*pgConn, error) {
-	e.pgMu.Lock()
-	if l := e.pgFree[dsn]; len(l) > 0 {
-		c := l[len(l)-1]
-		e.pgFree[dsn] = l[:len(l)-1]
-		e.pgMu.Unlock()
-		return c, nil
-	}
-	e.pgMu.Unlock()
-	return pgDial(ctx, dsn)
-}
-
-func (e *Engine) pgRelease(dsn string, c *pgConn) {
-	if c.dead {
-		c.c.Close()
-		return
-	}
-	e.pgMu.Lock()
-	e.pgFree[dsn] = append(e.pgFree[dsn], c)
-	e.pgMu.Unlock()
 }
 
 // addSecret registra o valor e as formas em que ele costuma vazar.
@@ -212,10 +191,8 @@ func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
 	}
 	wg.Wait()
 	r.Ms = ms(time.Since(r.Start))
-	for _, l := range e.pgFree {
-		for _, c := range l {
-			c.c.Close()
-		}
+	for _, d := range e.dbs {
+		d.Close()
 	}
 	r.summarize()
 	return r
@@ -325,6 +302,7 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 	node := &node{}
 	defer func() {
 		x.finish(node, ctx)
+		e.closeMemory(x.traceID)
 		for _, s := range node.steps {
 			if s.Phase == "after" {
 				su.Teardown = append(su.Teardown, s)
@@ -683,6 +661,7 @@ func (e *Engine) scenario(ctx context.Context, f *lang.File, su *Suite, j *job) 
 		x.stmts(j.sc.Body, j.env, n)
 	}
 	x.finish(n, ctx)
+	e.closeMemory(x.traceID)
 	s.Ms = ms(time.Since(s.Start))
 	s.Steps = n.steps
 	e.cleanSteps(s.Steps)
