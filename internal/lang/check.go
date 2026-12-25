@@ -331,6 +331,8 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 				c.err(st.Pos, "param.missing", "param", p.Name, "component", name)
 			}
 		}
+	} else if len(st.Action) == 1 && slices.ContainsFunc(c.f.Plugins, func(p *VarDecl) bool { return p.Name == name }) {
+		return nil // vem antes das nativas: uma ação nova não pode tomar o nome de um plugin que já existe
 	} else if a := c.reg.Actions[name]; a != nil {
 		allowed, outputs = names(a.Fields), names(a.Outputs)
 		if len(a.OneOf) > 0 && !slices.ContainsFunc(a.OneOf, given) {
@@ -339,8 +341,6 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 		if e := FindField(st.Fields, "expect"); e != nil {
 			c.keys(e.Val, outputs, i18n.T("where.result_of", "action", name))
 		}
-	} else if len(st.Action) == 1 && slices.ContainsFunc(c.f.Plugins, func(p *VarDecl) bool { return p.Name == name }) {
-		return nil
 	} else {
 		var opts []string
 		for n := range c.reg.Actions {

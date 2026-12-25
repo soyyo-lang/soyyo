@@ -1,0 +1,52 @@
+# Publishing to Kafka and waiting for messages. To run it with a broker in Docker: mise run examples:infra.
+suite "Kafka" { tags: ["infra"] }
+
+let brokers = secret(env("KAFKA_BROKERS", ""))  # localhost:9092, or kafka://user:password@host:9092?tls=true
+
+scenario "publishes and waits for the message" {
+  when: brokers != ""
+
+  let id = uuid()
+  let sent = kafka "publish" {
+    brokers: brokers
+    produce: "soyyo.orders"
+    key: id
+    value: { id: id, status: "paid", total: 12.5 }
+    headers: { source: "example" }
+    expect { partition: >=0, offset: >=0 }
+  }
+
+  # It only sees messages published since the scenario began, so the order of these two steps does not matter.
+  kafka "arrived" {
+    brokers: brokers
+    consume: "soyyo.orders"
+    where: { key: id }  # ignores what other tests publish
+    timeout: 20s
+    expect {
+      messages: [{ value: { status: "paid", total: >10 }, headers.source: "example", offset: sent.offset }]
+    }
+  }
+
+  # count: 0 waits the whole timeout, and fails if a message that matches arrives.
+  kafka "was not refunded" {
+    brokers: brokers
+    consume: "soyyo.orders"
+    where: { key: id, value.status: "refunded" }
+    count: 0
+    timeout: 1s
+  }
+}
+
+scenario "waits for several messages" {
+  when: brokers != ""
+
+  let batch = uuid()
+  kafka "publish ${n}" for n in [1, 2, 3] {
+    brokers: brokers
+    produce: "soyyo.orders"
+    key: batch
+    value: { n: n }
+  }
+  let r = kafka { brokers: brokers, consume: "soyyo.orders", where: { key: batch }, count: 3, timeout: 20s }
+  check pluck(pluck(r.messages, "value"), "n") == [1, 2, 3]
+}

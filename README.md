@@ -24,9 +24,9 @@ soyyo check           # checks without running
 soyyo docs            # the whole language, good to read or to hand to an AI
 ```
 
-`sql` works with PostgreSQL, MySQL and SQLite: the start of `dsn` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`.
+`sql` works with PostgreSQL, MySQL and SQLite: the start of `dsn` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `kafka` publishes and waits for messages.
 
-The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 12 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
+The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 13 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
 
 ## Messages that help
 
@@ -79,7 +79,7 @@ mise run build        # creates ./soyyo
 mise tasks            # every task
 ```
 
-Without mise, Go 1.24 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the database drivers, all in pure Go, so the binary needs nothing installed.
+Without mise, Go 1.24 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the database drivers and the Kafka client, all in pure Go, so the binary needs nothing installed.
 
 To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for every platform and creates the release.
 

@@ -149,3 +149,13 @@
         hint      could not open testdata/messages/nowhere/shop.db; check that its folder exists
       → select 1 as a
     <...>
+✗ Running › no brokers <...>
+    kafka consume orders  testdata/messages/running.soyyo:57
+      `brokers` is missing or empty
+        hint      for example: brokers: "localhost:9092"
+    <...>
+✗ Running › filter in the wrong field <...>
+    kafka consume orders  testdata/messages/running.soyyo:58
+      `key` does not work with `consume`
+        hint      to filter what arrives use where: { key: ... }
+    <...>

@@ -149,3 +149,13 @@
         dica      não consegui abrir testdata/messages/nowhere/shop.db; confira se a pasta dele existe
       → select 1 as a
     <...>
+✗ Running › no brokers <...>
+    kafka consume orders  testdata/messages/running.soyyo:57
+      falta `brokers`, ou ele está vazio
+        dica      por exemplo: brokers: "localhost:9092"
+    <...>
+✗ Running › filter in the wrong field <...>
+    kafka consume orders  testdata/messages/running.soyyo:58
+      `key` não funciona com `consume`
+        dica      para filtrar o que chega use where: { key: ... }
+    <...>

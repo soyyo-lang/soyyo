@@ -24,6 +24,7 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [10-database](10-database.soyyo) | `sql` on SQLite, PostgreSQL and MySQL, and `redis`; each server is skipped without `DATABASE_URL`, `MYSQL_URL` or `REDIS_URL`; `mise run examples:infra` starts them in Docker and sets these |
 | [11-plugins](11-plugins.soyyo) | an action written in Python |
 | [12-values](12-values.soyyo) | texts, numbers, functions, `var`, `secret` |
+| [13-kafka](13-kafka.soyyo) | `kafka`: publish, wait for messages, filter with `where`; skipped without `KAFKA_BROKERS` |
 | [lib/](lib) | the components the others import |
 
 To see what the messages look like when something is wrong, read [`testdata/messages`](../testdata/messages).

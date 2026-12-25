@@ -44,22 +44,22 @@ run = [
 ]
 
 [tasks."infra:up"]
-description = "Sobe Postgres, MySQL e Redis para os exemplos (Docker)"
+description = "Sobe Postgres, MySQL, Kafka e Redis para os exemplos (Docker)"
 run = "docker compose up -d --wait"
 
 [tasks."infra:down"]
-description = "Derruba Postgres, MySQL e Redis"
+description = "Derruba Postgres, MySQL, Kafka e Redis"
 run = "docker compose down -v"
 
 [tasks.examples]
-description = "Executa examples/; sem DATABASE_URL, MYSQL_URL e REDIS_URL, pula esses serviços"
+description = "Executa examples/; sem DATABASE_URL, MYSQL_URL, KAFKA_BROKERS e REDIS_URL, pula esses serviços"
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
 [tasks."examples:infra"]
-description = "Sobe Postgres, MySQL e Redis (Docker) e executa examples/ com eles"
+description = "Sobe Postgres, MySQL, Kafka e Redis (Docker) e executa examples/ com eles"
 depends = ["infra:up"]
 # Senhas só dos contêineres locais de compose.yaml.
-env = { DATABASE_URL = "postgres://postgres:soyyo@localhost:5432/postgres", MYSQL_URL = "mysql://root:soyyo@localhost:3306/soyyo", REDIS_URL = "redis://localhost:6379/0" }
+env = { DATABASE_URL = "postgres://postgres:soyyo@localhost:5432/postgres", MYSQL_URL = "mysql://root:soyyo@localhost:3306/soyyo", KAFKA_BROKERS = "localhost:9092", REDIS_URL = "redis://localhost:6379/0" }
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
 [tasks."ext:build"]

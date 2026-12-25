@@ -427,6 +427,90 @@
     "message": "`dsn` does not say which SQLite file to open",
     "hint": "use sqlite:app.db (relative to this file), sqlite:///folder/app.db or sqlite::memory:"
   },
+  "kafka.no_brokers": {
+    "message": "`brokers` is missing or empty",
+    "hint": "for example: brokers: \"localhost:9092\""
+  },
+  "kafka.bad_brokers": {
+    "message": "`brokers` is not valid",
+    "hint": "use host:9092,other:9092 or kafka://user:password@host:9092; special characters in the password go through url_encode(...)"
+  },
+  "kafka.bad_scheme": {
+    "message": "`brokers` can't start with `{scheme}://`",
+    "hint": "use kafka://, or only the addresses, as in localhost:9092"
+  },
+  "kafka.bad_option": {
+    "message": "`{value}` does not work for `{option}` in `brokers`",
+    "hint": "use one of: {options}"
+  },
+  "kafka.unknown_option": {
+    "message": "there is no option `{option}` in `brokers`",
+    "hint": "available: tls and sasl, as in ?tls=true&sasl=scram-sha-256"
+  },
+  "kafka.no_user": {
+    "message": "`brokers` asks for sasl but has no user",
+    "hint": "write it before the address: kafka://user:password@host:9092?sasl=plain"
+  },
+  "kafka.produce_or_consume": {
+    "message": "use `produce` or `consume`, not both",
+    "hint": "make two steps: one publishes, the other waits for the message"
+  },
+  "kafka.wrong_field": {
+    "message": "`{field}` does not work with `{verb}`",
+    "hint": "where, count and from are only for consume"
+  },
+  "kafka.empty_topic": {
+    "message": "the name of the topic in `{verb}` is empty",
+    "hint": "for example: {verb}: \"orders\""
+  },
+  "kafka.no_value": {
+    "message": "`value` is missing",
+    "hint": "write what to publish, as in value: { id: 1 }; value: null publishes a message with no value"
+  },
+  "kafka.bad_from": {
+    "message": "`{value}` does not work for `from`",
+    "hint": "use \"scenario\" (since this scenario began, the default) or \"start\" (the whole topic)"
+  },
+  "kafka.missing": {
+    "message": "{found} of {count} messages arrived in `{topic}` within {limit}",
+    "hint": "check that the application published to this topic, or raise timeout"
+  },
+  "kafka.unexpected": {
+    "message": "a message arrived in `{topic}`, and count: 0 expects none\n{message}",
+    "hint": "if it belongs to another test, narrow it with where: { key: id }"
+  },
+  "kafka.no_topic": {
+    "message": "the topic `{topic}` does not exist",
+    "hint": "check its name, or create it before the test; some brokers do not create topics by themselves"
+  },
+  "kafka.advertised": {
+    "message": "the broker sends clients to {address}, which can't be reached from here: {err}",
+    "hint": "fix advertised.listeners in the broker; in Docker, use an address that this machine can open, such as localhost:9092"
+  },
+  "kafka.handshake": {
+    "message": "the broker closed the connection without answering",
+    "hint": "it may require TLS or a login, as in kafka://user:password@host:9092?tls=true, or the port may belong to another service"
+  },
+  "kafka.login": {
+    "message": "the broker refused the user or password",
+    "hint": "check them in `brokers`, and whether sasl should be plain, scram-sha-256 or scram-sha-512"
+  },
+  "kafka.mechanism": {
+    "message": "the broker does not accept this kind of login",
+    "hint": "change sasl in `brokers`: plain, scram-sha-256 or scram-sha-512"
+  },
+  "kafka.forbidden": {
+    "message": "this user has no permission on the topic `{topic}`",
+    "hint": "give it access to the topic in the ACLs of the broker"
+  },
+  "kafka.error": {
+    "message": "Kafka: {message} ({code})",
+    "hint": "the message comes from the broker; its log may say more"
+  },
+  "kafka.other": {
+    "message": "Kafka: {err}",
+    "hint": "check the address in `brokers` and whether the broker is healthy"
+  },
   "mysql.error": {
     "message": "MySQL: {message} (error {number})",
     "hint": "the message comes from the database; try the same command in the mysql client"
