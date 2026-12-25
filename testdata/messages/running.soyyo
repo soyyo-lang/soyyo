@@ -54,3 +54,5 @@ scenario "args of another database" { sql { dsn: "sqlite::memory:", query: "sele
 scenario "missing table" { sql { dsn: "sqlite::memory:", query: "select * from orders" } }
 scenario "missing arg" { sql { dsn: "sqlite::memory:", query: "select ? as a" } }
 scenario "folder that does not exist" { sql { dsn: "sqlite:nowhere/shop.db", query: "select 1 as a" } }
+scenario "no brokers" { kafka { brokers: "", consume: "orders" } }
+scenario "filter in the wrong field" { kafka { brokers: "localhost:9092", consume: "orders", key: "42" } }

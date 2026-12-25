@@ -49,6 +49,7 @@ type Engine struct {
 	trs     map[bool]*http.Transport
 	dbMu    sync.Mutex
 	dbs     map[string]*sql.DB
+	kafkas  map[string]*kafkaConn
 	cbMu    sync.Mutex
 	modMu   sync.Mutex
 	mods    map[*lang.File]*Module
@@ -67,7 +68,7 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
@@ -194,6 +195,9 @@ func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
 	for _, d := range e.dbs {
 		d.Close()
 	}
+	for _, k := range e.kafkas {
+		k.Close()
+	}
 	r.summarize()
 	return r
 }
@@ -296,7 +300,7 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 		return
 	}
 
-	x := &run{eng: e, ctx: ctx, traceID: hexID(16), spanID: hexID(8), phase: "before", trail: f.Name}
+	x := &run{eng: e, ctx: ctx, start: time.Now(), traceID: hexID(16), spanID: hexID(8), phase: "before", trail: f.Name}
 	su.TraceID, su.SpanID = x.traceID, x.spanID
 	x.jar, _ = cookiejar.New(nil)
 	node := &node{}
@@ -516,6 +520,7 @@ type run struct {
 	eng      *Engine
 	ctx      context.Context
 	jar      http.CookieJar
+	start    time.Time
 	traceID  string
 	spanID   string
 	phase    string
@@ -635,7 +640,7 @@ func (e *Engine) scenario(ctx context.Context, f *lang.File, su *Suite, j *job) 
 		cctx, cancel = context.WithTimeoutCause(ctx, j.tmo, i18n.E("scenario.timeout", "limit", fmtDur(j.tmo)))
 		defer cancel()
 	}
-	x := &run{eng: e, ctx: cctx, traceID: s.TraceID, spanID: s.SpanID, trail: j.sc.NameSrc}
+	x := &run{eng: e, ctx: cctx, start: s.Start, traceID: s.TraceID, spanID: s.SpanID, trail: j.sc.NameSrc}
 	x.jar, _ = cookiejar.New(nil)
 	n := &node{}
 	if len(f.AfterEach) > 0 {
@@ -908,6 +913,13 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 				}
 			}
 		}
+	case "kafka":
+		for _, v := range []string{"produce", "consume"} {
+			if f := lang.FindField(st.Fields, v); f != nil {
+				key = act + " " + v + " " + strings.Trim(f.Src, `"'`)
+				name = strings.TrimPrefix(key, act+" ")
+			}
+		}
 	default:
 		for _, k := range []string{"query", "script", "cmd", "address", "for"} {
 			if f := lang.FindField(st.Fields, k); f != nil {
@@ -1011,20 +1023,21 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 	comp, cmod := resolve(env.mod, st.Action)
 	var a *action
 	if comp == nil {
-		if a = actions[act]; a == nil {
-			for _, p := range env.mod.File.Plugins {
-				if p.Name == act {
-					v, err := (&Env{vars: map[string]any{}, mod: env.mod, eng: x.eng}).eval(p.Val)
-					var argv []string
-					if err == nil {
-						argv, err = strList(act, v)
-					}
-					if err != nil || len(argv) == 0 {
-						return end(toFailure(p.Pos, i18n.E("plugin.invalid", "plugin", act)))
-					}
-					a = &action{run: doPlugin(argv)}
+		for _, p := range env.mod.File.Plugins {
+			if p.Name == act {
+				v, err := (&Env{vars: map[string]any{}, mod: env.mod, eng: x.eng}).eval(p.Val)
+				var argv []string
+				if err == nil {
+					argv, err = strList(act, v)
 				}
+				if err != nil || len(argv) == 0 {
+					return end(toFailure(p.Pos, i18n.E("plugin.invalid", "plugin", act)))
+				}
+				a = &action{run: doPlugin(argv)}
 			}
+		}
+		if a == nil {
+			a = actions[act]
 		}
 		if a == nil {
 			return end(toFailure(st.Pos, i18n.E("action.unknown", "name", act, "actions", strings.Join(sortedKeys(actions), ", "))))
@@ -1070,7 +1083,7 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 			if err != nil {
 				if ctx.Err() != nil && x.ctx.Err() != nil {
 					err = x.cause()
-				} else if ctx.Err() != nil {
+				} else if _, ok := err.(finalErr); !ok && ctx.Err() != nil {
 					err = i18n.E("step.timeout", "limit", fmtDur(timeout))
 				}
 				return nil, []Failure{toFailure(st.Pos, err)}

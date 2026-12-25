@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- Ação `kafka`: publica com `produce` e espera mensagens com `consume`, filtradas por `where`
 - `sql` funciona com PostgreSQL, MySQL e SQLite; o começo de `dsn` escolhe o banco (`postgres://`, `mysql://`, `sqlite:`)
 - Os bancos usam `database/sql` com drivers em Go puro. No PostgreSQL mudam: `timestamptz` vem em UTC, e `affected` de `script` é o do último comando
 - Saíram os códigos `pg.auth_unsupported`, `pg.protocol` e `pg.server_proof`; entraram `mysql.error`, `sqlite.error` e novos `sql.*`

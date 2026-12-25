@@ -443,6 +443,15 @@ func TestEditorsKnowAllTypes(t *testing.T) {
 	}
 }
 
+// Uma ação nativa nova não pode quebrar o arquivo de quem já tinha um plugin com o mesmo nome.
+func TestPluginWinsOverNativeAction(t *testing.T) {
+	r := exec1(t, `plugin kafka = ["sh", "-c", "echo '{\"mine\": true}'"]
+scenario "x" { kafka { topic: "orders", expect { mine: true } } }`, engine.Options{})
+	if r.Status != engine.Passed {
+		t.Error(fails(r))
+	}
+}
+
 // Idioma, códigos de saída e mensagens do comando de verdade, como a pessoa usa.
 func TestCLI(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "soyyo.exe")

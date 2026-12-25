@@ -52,6 +52,10 @@ jobs:
         env: { MYSQL_ROOT_PASSWORD: soyyo, MYSQL_DATABASE: soyyo }
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -psoyyo" --health-interval 2s --health-retries 45
+      kafka:
+        image: apache/kafka:4.1.0
+        ports: ["9092:9092"]
+        options: --health-cmd "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092" --health-interval 3s --health-timeout 15s --health-retries 30
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
@@ -59,6 +63,7 @@ jobs:
     env:
       DATABASE_URL: postgres://postgres:soyyo@localhost:5432/postgres
       MYSQL_URL: mysql://root:soyyo@127.0.0.1:3306/soyyo
+      KAFKA_BROKERS: localhost:9092
       REDIS_URL: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

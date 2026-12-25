@@ -99,6 +99,35 @@ scenario "keeps the order" {
 
 Rows have the same types in every database: numbers, texts, `null`, JSON columns as objects, and dates as text that matches `datetime`, in UTC. Three differences remain: MySQL returns 0 and 1 for booleans, binary columns come as `\x00ff`, and PostgreSQL arrays come as text, such as `{a,b}`. `query` runs one command; `script` runs several and does not take `args`. A transaction or `set` in a step ends with it.
 
+## Messages in Kafka
+
+`kafka` publishes with `produce`, or waits for messages with `consume`:
+
+```soyyo
+scenario "announces the paid order" {
+  let brokers = "localhost:9092"
+  let id = uuid()
+
+  http { post: "http://localhost:8080/orders", body: { id: id } }
+
+  kafka "the event arrived" {
+    brokers: brokers
+    consume: "orders"
+    where: { key: id }
+    timeout: 10s
+    expect { messages: [{ value: { status: "paid" } }] }
+  }
+  kafka "publishes" { brokers: brokers, produce: "payments", key: id, value: { id: id, ok: true } }
+}
+```
+
+- `consume` sees what was published since the scenario began, even before the step. `from: "start"` reads the whole topic.
+- `where` is a shape: only the messages that match count. Use an id of the test, so scenarios in parallel do not mix.
+- It waits for `count` messages (default 1) until `timeout`. `count: 0` requires that none arrives, and always waits the whole `timeout`: use a short one.
+- It reads without a consumer group: it does not take messages from the application.
+- `brokers` is `host:9092,other:9092`, a list, or `kafka://user:password@host:9092?tls=true&sasl=scram-sha-256`. `sasl` is `plain` (default), `scram-sha-256` or `scram-sha-512`; `tls` is `true` or `skip-verify`.
+- `value` is parsed JSON, or text. Avro and Protobuf messages come as `\x00ff`.
+
 ## Assertions
 
 Write the shape of the result. An exact value is just the strictest shape.
@@ -225,10 +254,10 @@ There is no `if` and no function definition. Use `when`, `for` and components; f
 A plugin is any program. It receives `{"fields": {...}, "dir": "...", "traceparent": "..."}` on standard input and writes a JSON object to standard output. Exiting with a code other than zero is an error, and stderr becomes the message.
 
 ```soyyo
-plugin kafka = ["python3", "./plugins/kafka.py"]
+plugin mqtt = ["python3", "./plugins/mqtt.py"]
 
 scenario "publishes an event" {
-  kafka "reads the topic" { topic: "orders", eventually: 10s, expect { messages: contains({ id: 1 }) } }
+  mqtt "reads the topic" { topic: "orders", eventually: 10s, expect { messages: contains({ id: 1 }) } }
 }
 ```
 
