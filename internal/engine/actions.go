@@ -648,7 +648,7 @@ func doRedis(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	c.step.Request = strings.Join(argv, " ")
 	c.step.Attrs = map[string]any{"db.system.name": "redis", "db.operation.name": strings.ToUpper(argv[0])}
 	t0 := time.Now()
-	v, err := redisDo(ctx, u, argv)
+	v, err := c.x.eng.redisDo(ctx, u, argv)
 	if err != nil {
 		return nil, explain(err)
 	}

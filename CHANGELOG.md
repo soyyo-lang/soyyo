@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- `redis` usa o go-redis: reaproveita conexões, aceita `unix://` e, com `?protocol=3`, devolve objetos em `HGETALL` e semelhantes
 - Ação `kafka`: publica com `produce` e espera mensagens com `consume`, filtradas por `where`
 - `sql` funciona com PostgreSQL, MySQL e SQLite; o começo de `dsn` escolhe o banco (`postgres://`, `mysql://`, `sqlite:`)
 - Os bancos usam `database/sql` com drivers em Go puro. No PostgreSQL mudam: `timestamptz` vem em UTC, e `affected` de `script` é o do último comando

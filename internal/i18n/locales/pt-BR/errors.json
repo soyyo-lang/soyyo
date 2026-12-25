@@ -543,9 +543,13 @@
     "message": "esta `url` do Redis não é válida",
     "hint": "use redis://:senha@host:6379/0, ou rediss:// para TLS"
   },
+  "redis.bad_option": {
+    "message": "algo na `url` do Redis está errado: {err}",
+    "hint": "depois do endereço vêm o número do banco e as opções, como em redis://host:6379/0?protocol=3"
+  },
   "redis.error": {
     "message": "Redis: {message}",
-    "hint": "a mensagem vem do Redis; se disser NOAUTH, coloque a senha na url"
+    "hint": "a mensagem vem do Redis; tente o mesmo comando no redis-cli"
   },
   "redis.protocol": {
     "message": "o servidor neste endereço não responde como Redis",
