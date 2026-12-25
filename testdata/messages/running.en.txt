@@ -118,3 +118,34 @@
         expected  2
         got       1
     <...>
+✗ Running › unknown database <...>
+    sql select 1  testdata/messages/running.soyyo:52
+      there is no support for `postgre://` databases
+        hint      did you mean `postgres://`?
+      → select 1
+    <...>
+✗ Running › args of another database <...>
+    sql select * from orders where id = $1  testdata/messages/running.soyyo:53
+      this query marks its args in the style of another database
+        hint      SQLite expects ?, as in where id = ?
+      → select * from orders where id = $1
+        args: [7]
+    <...>
+✗ Running › missing table <...>
+    sql select * from orders  testdata/messages/running.soyyo:54
+      SQLite: no such table: orders (code 1)
+        hint      each scenario has its own sqlite::memory: database, which starts empty; create the table in it, or use a file
+      → select * from orders
+    <...>
+✗ Running › missing arg <...>
+    sql select ? as a  testdata/messages/running.soyyo:55
+      the number of args does not match the query
+        hint      pass one item in args for each $1 or ? of the query, in the same order
+      → select ? as a
+    <...>
+✗ Running › folder that does not exist <...>
+    sql select 1 as a  testdata/messages/running.soyyo:56
+      SQLite: unable to open database file (code 14)
+        hint      could not open testdata/messages/nowhere/shop.db; check that its folder exists
+      → select 1 as a
+    <...>

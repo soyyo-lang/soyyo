@@ -625,55 +625,6 @@ func wait(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
-	dsn, err := strField(f, "dsn")
-	if err != nil {
-		return nil, err
-	}
-	if dsn == "" {
-		return nil, i18n.E("sql.no_dsn")
-	}
-	q, err := strField(f, "query")
-	if err != nil {
-		return nil, err
-	}
-	script, err := strField(f, "script")
-	if err != nil {
-		return nil, err
-	}
-	if q != "" && script != "" {
-		return nil, i18n.E("sql.query_or_script")
-	}
-	args, ok := f.M["args"].([]any)
-	if f.M["args"] != nil && !ok {
-		return nil, badField("args", f.M["args"], "list", "args: [1, \"a\"]")
-	}
-	if script != "" && len(args) > 0 {
-		return nil, i18n.E("sql.script_args")
-	}
-	c.step.Request = q + script
-	if len(args) > 0 {
-		c.step.Request += "\nargs: " + clip(Repr(args), 1000)
-	}
-	c.step.Attrs = map[string]any{"db.system.name": "postgresql", "db.query.text": q + script}
-	t0 := time.Now()
-	pc, err := c.x.eng.pg(ctx, dsn)
-	if err != nil {
-		return nil, explain(err)
-	}
-	c.step.Phases = map[string]float64{"connect": ms(time.Since(t0))}
-	t1 := time.Now()
-	rows, aff, err := pc.query(ctx, q+script, args, script != "")
-	d := time.Since(t1)
-	c.step.Phases["query"] = ms(d)
-	c.x.eng.pgRelease(dsn, pc)
-	if err != nil {
-		return nil, explain(err)
-	}
-	c.step.Response = clip(Repr(rows), 4000)
-	return NewObj("rows", rows, "count", int64(len(rows)), "affected", aff, "time", d), nil
-}
-
 func doRedis(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	u, err := strField(f, "url")
 	if err != nil {

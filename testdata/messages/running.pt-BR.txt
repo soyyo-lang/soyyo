@@ -118,3 +118,34 @@
         esperado  2
         obtido    1
     <...>
+✗ Running › unknown database <...>
+    sql select 1  testdata/messages/running.soyyo:52
+      não há suporte para bancos `postgre://`
+        dica      você quis dizer `postgres://`?
+      → select 1
+    <...>
+✗ Running › args of another database <...>
+    sql select * from orders where id = $1  testdata/messages/running.soyyo:53
+      esta consulta marca os args no estilo de outro banco
+        dica      o SQLite espera ?, como em where id = ?
+      → select * from orders where id = $1
+        args: [7]
+    <...>
+✗ Running › missing table <...>
+    sql select * from orders  testdata/messages/running.soyyo:54
+      SQLite: no such table: orders (código 1)
+        dica      cada cenário tem o seu banco sqlite::memory:, que começa vazio; crie a tabela nele, ou use um arquivo
+      → select * from orders
+    <...>
+✗ Running › missing arg <...>
+    sql select ? as a  testdata/messages/running.soyyo:55
+      a quantidade de args não bate com a consulta
+        dica      passe em args um item para cada $1 ou ? da consulta, na mesma ordem
+      → select ? as a
+    <...>
+✗ Running › folder that does not exist <...>
+    sql select 1 as a  testdata/messages/running.soyyo:56
+      SQLite: unable to open database file (código 14)
+        dica      não consegui abrir testdata/messages/nowhere/shop.db; confira se a pasta dele existe
+      → select 1 as a
+    <...>

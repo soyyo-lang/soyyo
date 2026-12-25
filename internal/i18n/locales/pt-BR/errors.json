@@ -391,13 +391,45 @@
     "message": "falta `dsn`, ou ele está vazio",
     "hint": "por exemplo: dsn: \"postgres://usuario:senha@localhost:5432/banco\""
   },
+  "sql.no_scheme": {
+    "message": "`dsn` não diz qual é o banco",
+    "hint": "comece com postgres://, mysql:// ou sqlite:, como em sqlite:app.db"
+  },
   "sql.bad_dsn": {
     "message": "este `dsn` não é uma URL válida",
-    "hint": "use postgres://usuario:senha@host:5432/banco; caracteres especiais na senha passam por url_encode(...)"
+    "hint": "use postgres://usuario:senha@host:5432/banco ou mysql://usuario:senha@host:3306/banco; caracteres especiais na senha passam por url_encode(...)"
   },
   "sql.driver": {
-    "message": "bancos `{scheme}` não têm suporte nativo",
-    "hint": "só o PostgreSQL é nativo (postgres://...); para outros, use um plugin"
+    "message": "não há suporte para bancos `{scheme}://`",
+    "hint": "nativos: postgres://, mysql:// e sqlite:; para outros, use um plugin"
+  },
+  "sql.placeholder": {
+    "message": "esta consulta marca os args no estilo de outro banco",
+    "hint": "o {db} espera {mark}, como em {example}"
+  },
+  "sql.arg_count": {
+    "message": "a quantidade de args não bate com a consulta",
+    "hint": "passe em args um item para cada $1 ou ? da consulta, na mesma ordem"
+  },
+  "sql.other": {
+    "message": "{db}: {err}",
+    "hint": "confira a consulta e o tipo de cada item de args"
+  },
+  "sqlite.no_file": {
+    "message": "`dsn` não diz qual arquivo SQLite abrir",
+    "hint": "use sqlite:app.db (relativo a este arquivo), sqlite:///pasta/app.db ou sqlite::memory:"
+  },
+  "mysql.error": {
+    "message": "MySQL: {message} (erro {number})",
+    "hint": "a mensagem vem do banco; tente o mesmo comando no cliente mysql"
+  },
+  "sqlite.error": {
+    "message": "SQLite: {message} (código {code})",
+    "hint": "a mensagem vem do banco; tente o mesmo comando no sqlite3"
+  },
+  "pg.no_tls": {
+    "message": "o servidor não aceita TLS, mas sslmode exige",
+    "hint": "use sslmode=disable para um banco local"
   },
   "sql.query_or_script": {
     "message": "use `query` ou `script`, não os dois",
@@ -414,22 +446,6 @@
   "pg.error": {
     "message": "PostgreSQL: {message} (SQLSTATE {state})",
     "hint": "a mensagem vem do banco; tente o mesmo comando no psql"
-  },
-  "pg.no_tls": {
-    "message": "o servidor não aceita TLS, mas sslmode={mode} exige",
-    "hint": "use sslmode=disable para um banco local"
-  },
-  "pg.auth_unsupported": {
-    "message": "o servidor pediu um método de autenticação sem suporte: {method}",
-    "hint": "configure scram-sha-256 ou md5 para este usuário no pg_hba.conf"
-  },
-  "pg.protocol": {
-    "message": "o servidor neste endereço não responde como PostgreSQL",
-    "hint": "confira o host e a porta em dsn"
-  },
-  "pg.server_proof": {
-    "message": "o servidor não provou conhecer a senha",
-    "hint": "pode ser outro servidor no mesmo endereço; confira dsn"
   },
   "redis.bad_url": {
     "message": "esta `url` do Redis não é válida",

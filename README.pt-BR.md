@@ -13,6 +13,8 @@ soyyo check           # confere sem executar
 soyyo docs            # a linguagem inteira, boa para ler ou dar a uma IA
 ```
 
+`sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `dsn` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`.
+
 A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 12 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
 
 ## Mensagens que ajudam
@@ -47,7 +49,7 @@ mise run build        # gera ./soyyo
 mise tasks            # todas as tarefas
 ```
 
-Sem o mise, basta Go 1.24 ou mais novo: `go build -o soyyo .` e `go test ./...`. O projeto usa só a biblioteca padrão.
+Sem o mise, basta Go 1.24 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os drivers de banco, todos em Go puro; o binário não precisa de nada instalado.
 
 Para publicar uma versão, envie uma tag `v0.2.0`: o GitHub Actions compila para todas as plataformas e cria a release.
 

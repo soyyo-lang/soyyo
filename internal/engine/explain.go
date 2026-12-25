@@ -22,10 +22,6 @@ func explain(err error) *i18n.Error {
 	if errors.As(err, &known) {
 		return known
 	}
-	var pg *pgError
-	if errors.As(err, &pg) {
-		return pg.catalog()
-	}
 	addr := "?"
 	var op *net.OpError
 	if errors.As(err, &op) && op.Addr != nil {

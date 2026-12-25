@@ -44,15 +44,15 @@ run = [
 ]
 
 [tasks."infra:up"]
-description = "Sobe Postgres e Redis para os exemplos (Docker)"
+description = "Sobe Postgres, MySQL e Redis para os exemplos (Docker)"
 run = "docker compose up -d --wait"
 
 [tasks."infra:down"]
-description = "Derruba Postgres e Redis"
+description = "Derruba Postgres, MySQL e Redis"
 run = "docker compose down -v"
 
 [tasks.examples]
-description = "Executa examples/; sem DATABASE_URL e REDIS_URL, pula banco e cache"
+description = "Executa examples/; sem DATABASE_URL, MYSQL_URL e REDIS_URL, pula esses serviços"
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
 [tasks."ext:build"]

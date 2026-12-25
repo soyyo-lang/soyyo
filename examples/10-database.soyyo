@@ -1,10 +1,36 @@
-# PostgreSQL and Redis. To run it: mise run infra:up, and set the two variables of .env.example.
+# SQLite needs no server. For PostgreSQL, MySQL and Redis: mise run infra:up, and set the variables of .env.example.
+# The start of dsn picks the database: postgres://, mysql:// or sqlite:.
 suite "Database and cache" { tags: ["infra"] }
 
 let db = secret(env("DATABASE_URL", ""))
+let my = secret(env("MYSQL_URL", ""))
 let cache = env("REDIS_URL", "")
 
-scenario "writes and reads a table" {
+scenario "SQLite: writes and reads a table" {
+  let db = "sqlite::memory:"  # only for this scenario; for a file: "sqlite:app.db"
+
+  sql "create" {
+    dsn: db
+    script: """
+      create table products (id integer primary key, name text unique, price real, data json, active boolean, at datetime);
+      insert into products (name) values ('seed');
+    """
+  }
+  sql "insert" {
+    dsn: db
+    query: "insert into products (name, price, data, active, at) values (?, ?, ?, ?, ?) returning id"
+    args: ["O'Reilly", 12.5, { color: "blue" }, true, "2026-01-31 10:20:30"]
+    expect { affected: 1, rows: [{ id: 2 }] }
+  }
+  sql "select" {
+    dsn: db
+    query: "select * from products where price > ?"
+    args: [10]
+    expect { rows: [{ name: "O'Reilly", price: 12.5, data.color: "blue", active: true, at: datetime }] }
+  }
+}
+
+scenario "PostgreSQL: writes and reads a table" {
   when: db != ""  # skipped, and reported as skipped, when there is no database
 
   let table = "t_${random_string(8)}"
@@ -39,7 +65,47 @@ scenario "writes and reads a table" {
   }
 }
 
-scenario "writes and reads a key" {
+scenario "MySQL: writes and reads a table" {
+  when: my != ""
+
+  let table = "t_${random_string(8)}"
+  sql "create" {
+    dsn: my
+    script: """
+      create table ${table} (
+        id int primary key auto_increment, name varchar(50), price decimal(10,2), data json, active boolean, at datetime
+      );
+      insert into ${table} (name) values ('seed');
+    """
+  }
+  after { sql "drop" { dsn: my, script: "drop table ${table}" } }
+
+  # MySQL has no "returning": read the row back.
+  sql "insert" {
+    dsn: my
+    query: "insert into ${table} (name, price, data, active, at) values (?, ?, ?, ?, ?)"
+    args: ["O'Reilly", 12.5, { color: "blue" }, true, "2026-01-31 10:20:30"]
+    expect { affected: 1 }
+  }
+  sql "select" {
+    dsn: my
+    query: "select * from ${table} order by id"
+    expect {
+      rows: [
+        { name: "seed", price: null },
+        { name: "O'Reilly", price: 12.5, data.color: "blue", active: 1, at: "2026-01-31T10:20:30Z" },
+      ]
+    }
+  }
+  sql "same value, still found" {
+    dsn: my
+    query: "update ${table} set price = ? where name = ?"
+    args: [12.5, "O'Reilly"]
+    expect { affected: 1 }
+  }
+}
+
+scenario "Redis: writes and reads a key" {
   when: cache != ""
 
   let key = "soyyo:${uuid()}"

@@ -9,6 +9,17 @@ services:
       test: ["CMD", "pg_isready", "-U", "postgres"]
       interval: 1s
       retries: 30
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: soyyo
+      MYSQL_DATABASE: soyyo
+    ports: ["127.0.0.1:3306:3306"]
+    healthcheck:
+      # por TCP: o servidor temporário da inicialização só atende no socket
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-psoyyo"]
+      interval: 2s
+      retries: 45
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:6379:6379"]

@@ -70,6 +70,35 @@ O primeiro passo que falha encerra o cenário. Um `expect` mostra todas as difer
 
 **Padrões que evitam testes que passam por engano:** sem `expect.status`, `http` exige status < 400; sem `expect.code`, `exec` exige código 0.
 
+## Bancos de dados
+
+`sql` funciona com PostgreSQL, MySQL e SQLite. O começo de `dsn` escolhe o banco:
+
+| dsn | Banco | Args |
+|---|---|---|
+| `postgres://usuario:senha@host:5432/banco` | PostgreSQL | `$1`, `$2` |
+| `mysql://usuario:senha@host:3306/banco` | MySQL e MariaDB | `?` |
+| `sqlite:app.db`, `sqlite:///pasta/app.db` | SQLite; caminho relativo parte da pasta do arquivo `.soyyo` | `?` |
+| `sqlite::memory:` | SQLite em memória; cada cenário tem o seu, que começa vazio | `?` |
+
+O que vem depois de `?` vai para o driver, como em `?sslmode=disable` ou `?_pragma=foreign_keys(1)`.
+
+```soyyo
+scenario "guarda o pedido" {
+  let db = "sqlite::memory:"
+  sql { dsn: db, script: "create table orders (id integer primary key, data json); create table log (at datetime)" }
+  sql {
+    dsn: db
+    query: "insert into orders (data) values (?) returning id"
+    args: [{ item: "book" }]
+    expect { affected: 1, rows: [{ id: 1 }] }
+  }
+  sql { dsn: db, query: "select * from orders", expect { rows: [{ data.item: "book" }] } }
+}
+```
+
+As linhas têm os mesmos tipos em todos os bancos: números, textos, `null`, colunas JSON como objetos e datas como texto que casa com `datetime`, em UTC. Restam três diferenças: o MySQL devolve 0 e 1 para booleanos, colunas binárias vêm como `\x00ff`, e arrays do PostgreSQL vêm como texto, como `{a,b}`. `query` roda um comando; `script` roda vários e não recebe `args`. Uma transação ou um `set` em um passo termina com ele.
+
 ## Assertions
 
 Escreva a forma do resultado. Um valor exato é só a forma mais restrita.
