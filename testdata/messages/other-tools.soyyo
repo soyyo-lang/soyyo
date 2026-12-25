@@ -1,0 +1,12 @@
+import "lib/broken.soyyo"
+
+test "coming from another tool" {
+}
+
+scenario "x" {
+  if status == 200 { }
+  assert 1 == 1
+  shell { cmd: "ls" }
+}
+
+http { get: "http://localhost" }

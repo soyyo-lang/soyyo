@@ -21,15 +21,15 @@ run = "go test -race ./..."
 
 [tasks.fmt]
 description = "Formata Go e .soyyo"
-run = ["gofmt -w .", "go run . fmt examples docs testdata"]
+run = ["gofmt -w .", "go run . fmt examples testdata/smoke internal/i18n/locales"]
 
 [tasks.lint]
 description = "Formatação, go vet e verificação dos .soyyo"
 run = [
   'test -z "$(gofmt -l .)" || { echo "rode: mise run fmt"; gofmt -l .; exit 1; }',
   "go vet ./...",
-  "go run . fmt --check examples docs testdata",
-  "go run . check examples docs testdata",
+  "go run . fmt --check examples testdata/smoke internal/i18n/locales",
+  "go run . check examples testdata/smoke internal/i18n/locales",
 ]
 
 [tasks.check]

@@ -1,0 +1,56 @@
+testdata/messages/modules.soyyo:6:3: error: `shop.login` needs the parameter `user`  [param.missing]
+     6 |   shop.login {}
+       |   ^^^^
+  hint: write shop.login { user: ... }, or give the parameter a default in the component
+
+testdata/messages/modules.soyyo:7:3: error: there is no action `shop.logn`  [action.unknown]
+     7 |   shop.logn { user: "ana" }
+       |   ^^^^
+  hint: did you mean `shop.login`?
+
+testdata/messages/modules.soyyo:8:16: error: `shop.login` is a component, so it has to be called as a step  [module.component_as_value]
+     8 |   let t = shop.login
+       |                ^^^^^
+  hint: write shop.login { ... }, or let result = shop.login { ... }
+
+testdata/messages/modules.soyyo:9:18: error: `m` does not exist in double  [field.unknown]
+     9 |   double { n: 1, m: 2 }
+       |                  ^
+  hint: available: n, expect, eventually, every, timeout, when
+
+testdata/messages/modules.soyyo:10:11: error: `shop` is a module, not a value  [module.as_value]
+    10 |   let u = shop
+       |           ^^^^
+  hint: use something from it, like shop.something
+
+testdata/messages/modules.soyyo:11:7: warning: ${...} is not replaced inside single quotes  [string.raw_interpolation]
+    11 |   log '${t}'
+       |       ^
+  hint: use double quotes if you want the value here
+
+testdata/messages/modules.soyyo:12:3: error: `return` only works inside a component  [return.outside]
+    12 |   return 1
+       |   ^^^^^^
+  hint: to stop a scenario early use when: on its steps
+
+testdata/messages/modules.soyyo:15:1: error: there is already a scenario called "calls" in this file  [scenario.duplicate]
+    15 | scenario "calls" {}
+       | ^^^^^^^^
+  hint: reports and --match tell scenarios apart by name: rename one of them
+
+testdata/messages/modules.soyyo:15:1: warning: this scenario has no steps, so it always passes  [scenario.empty]
+    15 | scenario "calls" {}
+       | ^^^^^^^^
+  hint: add a step or a check, or remove it
+
+testdata/messages/modules.soyyo:17:1: warning: every case of this scenario will have the same name  [scenario.same_names]
+    17 | scenario "cases" for c in [1, 2] { log c }
+       | ^^^^^^^^
+  hint: use c in the name, as in "... ${c}", to tell them apart in reports
+
+testdata/messages/modules.soyyo:21:3: warning: this `after` only counts if every step above it passes  [cleanup.late]
+    21 |   after { log "too late if ls fails" }
+       |   ^^^^^
+  hint: put it right after the step that creates what it cleans up
+
+7 errors

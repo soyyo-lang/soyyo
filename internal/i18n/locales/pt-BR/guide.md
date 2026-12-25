@@ -207,6 +207,19 @@ scenario "publica evento" {
 
 `soyyo run pasta`, `soyyo run arquivo.soyyo` ou `soyyo run arquivo.soyyo:12`, que roda só o cenário da linha 12.
 
+## Mensagens
+
+Todo erro tem um código que não muda com o idioma, diz o que está errado e dá uma dica. `soyyo check` mostra todos os problemas de um arquivo de uma vez, sem executar nada:
+
+```
+pedidos.soyyo:4:3: erro: não existe a ação `htpp`  [action.unknown]
+     4 |   htpp { get: "${base}/pedidos" }
+       |   ^^^^
+  dica: você quis dizer `http`?
+```
+
+`--output json` em `check` e `run` dá o mesmo como dados: `code`, `message`, `hint` e posição. As mensagens são em inglês por padrão; use `--lang pt-BR` ou `SOYYO_LANG=pt-BR` para português do Brasil.
+
 ## Boas práticas
 
 - Um comportamento por cenário, com nome que descreve o comportamento.

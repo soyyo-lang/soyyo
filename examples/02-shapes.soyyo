@@ -1,0 +1,56 @@
+# Everything a shape can say. Nothing here needs a server.
+suite "Shapes"
+
+let Address = { city: string, zip: =~'^\d{5}$' }
+let Customer = { id: uuid, name: len(>1), email: email, address: Address }
+
+scenario "types, ranges and alternatives" {
+  let r = { id: 7, price: 19.9, status: "paid", tag: null, took: 120ms }
+
+  check r is {
+    id: int & >0 & <100
+    price: >=10 & <=20
+    status: "new" | "paid"
+    tag: string | null
+    took: <500ms
+  }
+}
+
+scenario "fields that may or must not exist" {
+  let r = { id: 1, name: "Ana" }
+
+  check r is { id: int }  # extra fields are fine
+  check r is { id: int, nickname?: string }  # optional
+  check r is { password: absent }  # must not leak
+  check !(r is exact({ id: int }))  # exact refuses extra fields
+}
+
+scenario "lists" {
+  let items = [{ id: 1, price: 5 }, { id: 2, price: 8 }, { id: 3, price: 0 }]
+
+  check items is len(3)
+  check items is [...{ id: int, price: >=0 }]  # every item
+  check items is [{ id: 1 }, ...]  # starts with
+  check items is contains({ id: 2 })  # some item
+  check items is { 0.id: 1, 2.price: 0 }  # by position
+  check pluck(items, "id") == [1, 2, 3]
+}
+
+scenario "formats and regex" {
+  let r = { code: "ORD-0042", mail: "ana@example.com", site: "https://example.com/a", day: "2026-12-25" }
+
+  check r is { code: =~'^ORD-\d+$', mail: email, site: url, day: date }
+  check r.code is !~'^INV' & !="ORD-0000"
+}
+
+scenario "shapes are values you can combine" {
+  let customer = {
+    id: uuid()
+    name: "Ana"
+    email: "ana@example.com"
+    address: { city: "Recife", zip: "50030" }
+  }
+
+  check customer is Customer
+  check customer is Customer + { name: "Ana", address: { city: "Recife" } }
+}

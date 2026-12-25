@@ -1,0 +1,36 @@
+soyyo: readable integration tests, in a single binary
+
+Usage:
+  soyyo run [files or folders]      runs the scenarios (default: current folder);
+                                    file.soyyo:12 runs only the scenario at line 12
+  soyyo check [files or folders]    checks the files without running anything
+  soyyo fmt [--check] [paths]       formats the files
+  soyyo list [paths]                lists scenarios and tags
+  soyyo init [folder]               creates an example to start from
+  soyyo docs [--json]               shows the whole language (good to hand to an AI)
+  soyyo report run.json --html x    creates HTML or JUnit from a JSON report
+  soyyo compare before.json after.json [--max-regression 20%]
+  soyyo lsp                         language server for editors
+  soyyo mcp [--root folder] [--read-only]  MCP server for AI assistants
+  soyyo version
+
+Options for run:
+  --tag smoke        only this tag; repeat to add more; --tag '!slow' excludes
+  --match regex      only scenarios whose name matches
+  --parallel N       scenarios at the same time (default: 2x the cores)
+  --repeat N         repeats everything N times, to find flaky tests
+  --fail-fast        starts no new scenario after the first failure
+  --timeout 30s      default limit for each step
+  --var name=value   overrides a var; --vars file.json overrides several
+  --report type=file html, junit or json; can be repeated
+  --otel URL         sends traces and metrics over OTLP/HTTP, as in http://localhost:4318
+                     (without it, OTEL_EXPORTER_OTLP_ENDPOINT is used)
+  --baseline x.json  compares times with a previous run
+  --max-regression 20%  fails if a step gets slower than this
+  --output json      short JSON result, with only the failures
+  -v                 shows every step
+  -q                 shows only the failures
+
+Language: English by default. Use --lang pt-BR in any command, or set SOYYO_LANG=pt-BR.
+
+Exit code: 0 passed, 1 a test failed, 2 usage or syntax error.

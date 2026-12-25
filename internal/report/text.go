@@ -8,8 +8,10 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"soyyo/internal/engine"
+	"soyyo/internal/i18n"
 )
 
 type Console struct {
@@ -80,7 +82,7 @@ func (c *Console) steps(l []*engine.Step, ind string) {
 		}
 		x := ""
 		if s.Attempts > 1 {
-			x = fmt.Sprintf(" %d tentativas", s.Attempts)
+			x = " " + i18n.N("attempts", s.Attempts)
 		}
 		if s.Phase != "" {
 			x += " [" + s.Phase + "]"
@@ -103,15 +105,10 @@ func (c *Console) failsIn(l []*engine.Step, ind string, callers []*engine.Step) 
 		}
 		fmt.Fprintf(c.W, "%s%s  %s\n", ind, c.p("1", s.Action+" "+s.Name), c.p("2", fmt.Sprintf("%s:%d", s.File, s.Line)))
 		for i := len(callers) - 1; i >= 0; i-- {
-			fmt.Fprintf(c.W, "%s  %s\n", ind, c.p("2", fmt.Sprintf("chamado por %s em %s:%d", callers[i].Action, callers[i].File, callers[i].Line)))
+			fmt.Fprintf(c.W, "%s  %s\n", ind, c.p("2", i18n.T("run.called_by", "action", callers[i].Action, "at", fmt.Sprintf("%s:%d", callers[i].File, callers[i].Line))))
 		}
 		for _, f := range s.Failures {
-			if f.Message != "" {
-				fmt.Fprintf(c.W, "%s  %s\n", ind, c.p("31", f.Message))
-			}
-			if f.Expected != "" || f.Actual != "" {
-				fmt.Fprintf(c.W, "%s  %s  %s\n%s    esperado  %s\n%s    obtido    %s\n", ind, f.Path, c.p("2", fmt.Sprintf("linha %d", f.Line)), ind, c.p("32", f.Expected), ind, c.p("31", f.Actual))
-			}
+			c.fail(f, ind+"  ")
 		}
 		if s.Request != "" {
 			c.block(ind+"  ", "→", s.Request, 12)
@@ -119,6 +116,34 @@ func (c *Console) failsIn(l []*engine.Step, ind string, callers []*engine.Step) 
 		if s.Response != "" {
 			c.block(ind+"  ", "←", s.Response, 16)
 		}
+	}
+}
+
+// fail mostra uma falha: o que houve, os dois valores alinhados e o que fazer.
+func (c *Console) fail(f engine.Failure, ind string) {
+	put := func(label, text, color string, w int) {
+		pad := strings.Repeat(" ", max(0, w-utf8.RuneCountInString(label)))
+		for i, l := range strings.Split(text, "\n") {
+			if i > 0 {
+				label, pad = "", strings.Repeat(" ", w)
+			}
+			fmt.Fprintf(c.W, "%s%s%s  %s\n", ind, label, pad, c.p(color, l))
+		}
+	}
+	if f.Message != "" {
+		for _, l := range strings.Split(f.Message, "\n") {
+			fmt.Fprintf(c.W, "%s%s\n", ind, c.p("31", l))
+		}
+	}
+	exp, act, hint := "  "+i18n.T("run.expected"), "  "+i18n.T("run.actual"), "  "+i18n.T("hint")
+	w := max(utf8.RuneCountInString(exp), utf8.RuneCountInString(act), utf8.RuneCountInString(hint))
+	if f.Expected != "" || f.Actual != "" {
+		fmt.Fprintf(c.W, "%s%s\n", ind, strings.TrimLeft(f.Path+"  "+c.p("2", i18n.T("run.line", "line", f.Line)), " "))
+		put(exp, f.Expected, "32", w)
+		put(act, f.Actual, "31", w)
+	}
+	if f.Hint != "" {
+		put(hint, f.Hint, "36", w)
 	}
 }
 
@@ -137,7 +162,7 @@ func (c *Console) block(ind, mark, s string, max int) {
 		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("2", m+" "+l))
 	}
 	if extra > 0 {
-		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("2", fmt.Sprintf("  … mais %d linhas no relatório", extra)))
+		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("2", "  "+i18n.T("run.more_lines", "n", extra)))
 	}
 }
 
@@ -145,6 +170,9 @@ func (c *Console) Summary(r *engine.Result) {
 	for _, su := range r.Suites {
 		if su.Error != "" {
 			fmt.Fprintf(c.W, "%s %s\n    %s\n", c.p("31;1", "✗"), c.p("1", "suite "+su.Name), c.p("31", su.Error))
+			if su.Hint != "" {
+				fmt.Fprintf(c.W, "    %s  %s\n", i18n.T("hint"), c.p("36", su.Hint))
+			}
 			c.fails(su.Setup, "    ")
 			c.fails(su.Teardown, "    ")
 		}
@@ -154,20 +182,20 @@ func (c *Console) Summary(r *engine.Result) {
 				m = c.p("31;1", "✗")
 			}
 			s := p.Stats
-			fmt.Fprintf(c.W, "%s %s %s\n", m, su.Name+" › "+p.Group+" [perf]", c.p("2", fmt.Sprintf("%d execuções  p50 %s  p95 %s  p99 %s  erros %.1f%%", s.Count, Dur(s.P50), Dur(s.P95), Dur(s.P99), s.ErrorRate*100)))
+			fmt.Fprintf(c.W, "%s %s %s\n", m, su.Name+" › "+p.Group+" [perf]", c.p("2", i18n.T("run.perf_line", "n", s.Count, "p50", Dur(s.P50), "p95", Dur(s.P95), "p99", Dur(s.P99), "errors", fmt.Sprintf("%.1f%%", s.ErrorRate*100))))
 			for _, f := range p.Failures {
-				fmt.Fprintf(c.W, "    %s\n", c.p("31", failText(f)))
+				c.fail(f, "    ")
 			}
 		}
 	}
 	if n := len(r.StepStats); n > 0 && !c.Quiet {
-		fmt.Fprintf(c.W, "\n%s\n", c.p("1", "Passos mais lentos (p95)"))
+		fmt.Fprintf(c.W, "\n%s\n", c.p("1", i18n.T("run.slowest")))
 		for _, s := range r.StepStats[:min(5, n)] {
 			fmt.Fprintf(c.W, "  %9s  %s %s\n", Dur(s.P95), s.Key, c.p("2", fmt.Sprintf("×%d", s.Count)))
 		}
 	}
 	if len(r.Regressions) > 0 {
-		fmt.Fprintf(c.W, "\n%s\n", c.p("1", "Mudança em relação ao baseline"))
+		fmt.Fprintf(c.W, "\n%s\n", c.p("1", i18n.T("run.baseline")))
 		for _, x := range r.Regressions {
 			col := "33"
 			if x.Limit {
@@ -179,31 +207,25 @@ func (c *Console) Summary(r *engine.Result) {
 		}
 	}
 	for _, f := range r.Flaky {
-		fmt.Fprintf(c.W, "%s instável: %s\n", c.p("33", "!"), f)
+		fmt.Fprintf(c.W, "%s %s\n", c.p("33", "!"), i18n.T("run.flaky", "name", f))
 	}
 	t := r.Totals
-	pl := func(n int, one, many string) string {
-		if n == 1 {
-			return "1 " + one
-		}
-		return fmt.Sprintf("%d %s", n, many)
-	}
-	parts := []string{pl(t.Passed, "passou", "passaram")}
+	parts := []string{i18n.N("run.n_passed", t.Passed)}
 	if t.Failed > 0 {
-		parts = append(parts, c.p("31;1", pl(t.Failed, "falhou", "falharam")))
+		parts = append(parts, c.p("31;1", i18n.N("run.n_failed", t.Failed)))
 	}
 	if t.Errored > 0 {
-		parts = append(parts, c.p("31;1", fmt.Sprintf("%d com erro", t.Errored)))
+		parts = append(parts, c.p("31;1", i18n.N("run.n_errored", t.Errored)))
 	}
 	if t.Skipped > 0 {
-		parts = append(parts, pl(t.Skipped, "pulado", "pulados"))
+		parts = append(parts, i18n.N("run.n_skipped", t.Skipped))
 	}
-	st := c.p("32;1", "PASSOU")
+	st := c.p("32;1", i18n.T("run.passed"))
 	if r.Status != engine.Passed {
-		st = c.p("31;1", "FALHOU")
+		st = c.p("31;1", i18n.T("run.failed"))
 	}
 	fmt.Fprintf(c.W, "\n%s  %s  %s\n", st, strings.Join(parts, ", "),
-		c.p("2", fmt.Sprintf("%d passos, %d verificações em %s (paralelismo %d, ganho %.1fx)", t.Steps, t.Checks, Dur(r.Ms), r.Parallel, t.Speedup)))
+		c.p("2", i18n.T("run.totals", "steps", t.Steps, "checks", t.Checks, "time", Dur(r.Ms), "parallel", r.Parallel, "speedup", fmt.Sprintf("%.1f", t.Speedup))))
 	if r.Status == engine.Passed && t.Passed > 0 {
 		fmt.Fprintln(c.W, c.p("32", "La garantía soy yo."))
 	}
@@ -231,7 +253,7 @@ func Brief(r *engine.Result) map[string]any {
 	}
 	for _, su := range r.Suites {
 		if su.Error != "" {
-			out = append(out, Fail{Suite: su.Name, Failures: []engine.Failure{{Kind: "error", Message: su.Error, File: su.File}}})
+			out = append(out, Fail{Suite: su.Name, Failures: []engine.Failure{{Kind: "error", Code: su.Code, Message: su.Error, Hint: su.Hint, File: su.File}}})
 		}
 		add(su.Name, "", su.TraceID, su.Setup)
 		add(su.Name, "", su.TraceID, su.Teardown)
@@ -261,14 +283,14 @@ func WriteJSON(w io.Writer, v any) error {
 func ReadJSON(path string) (*engine.Result, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return nil, i18n.E("cli.read_file", "path", path, "err", err)
 	}
 	var r engine.Result
 	if err := json.Unmarshal(b, &r); err != nil {
-		return nil, fmt.Errorf("%s não é um relatório JSON do soyyo: %w", path, err)
+		return nil, i18n.E("report.not_ours", "path", path)
 	}
 	if r.RunID == "" {
-		return nil, fmt.Errorf("%s não é um relatório JSON do soyyo (gere com --report json=arquivo)", path)
+		return nil, i18n.E("report.not_ours", "path", path)
 	}
 	return &r, nil
 }

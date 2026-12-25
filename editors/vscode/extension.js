@@ -3,9 +3,17 @@ const { LanguageClient } = require('vscode-languageclient/node');
 
 let client;
 
+// O terminal usa o mesmo idioma do editor, a menos que SOYYO_LANG diga outra coisa.
+function language(cfg) {
+  const lang = cfg.get('language');
+  if (lang !== 'auto') return ['--lang', lang];
+  return !process.env.SOYYO_LANG && vscode.env.language.toLowerCase().startsWith('pt') ? ['--lang', 'pt-BR'] : [];
+}
+
 async function start() {
   const command = vscode.workspace.getConfiguration('soyyo').get('path');
-  client = new LanguageClient('soyyo', 'Soyyo', { command, args: ['lsp'] }, {
+  const lang = vscode.workspace.getConfiguration('soyyo').get('language');
+  client = new LanguageClient('soyyo', 'Soyyo', { command, args: lang === 'auto' ? ['lsp'] : ['lsp', '--lang', lang] }, {
     documentSelector: [{ language: 'soyyo' }],
     initializationOptions: { codeLens: true },
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.soyyo') },
@@ -13,8 +21,8 @@ async function start() {
   try {
     await client.start();
   } catch (e) {
-    const open = 'Abrir configuração';
-    const r = await vscode.window.showErrorMessage(`Não consegui iniciar "${command} lsp". Confira se o soyyo está instalado ou ajuste soyyo.path.`, open);
+    const open = vscode.l10n.t("Open settings");
+    const r = await vscode.window.showErrorMessage(vscode.l10n.t("Couldn't start \"{0} lsp\". Check that soyyo is installed, or change soyyo.path.", command), open);
     if (r === open) vscode.commands.executeCommand('workbench.action.openSettings', 'soyyo.path');
   }
 }
@@ -28,15 +36,15 @@ exports.activate = async (ctx) => {
     // ShellExecution com lista de argumentos deixa o VS Code cuidar das aspas em cada shell.
     vscode.commands.registerCommand('soyyo.run', async (file, match) => {
       if (!vscode.workspace.isTrusted) {
-        vscode.window.showWarningMessage('Confie nesta pasta antes de rodar testes: eles podem executar comandos.');
+        vscode.window.showWarningMessage(vscode.l10n.t("Trust this folder before running tests: they can run commands."));
         return;
       }
       await vscode.workspace.saveAll(false);
       const cfg = vscode.workspace.getConfiguration('soyyo');
       const quote = (value) => ({ value, quoting: vscode.ShellQuoting.Strong });
-      const args = ['run', quote(file), ...(match ? ['--match', quote(match)] : []), ...cfg.get('runArgs')];
+      const args = ['run', quote(file), ...(match ? ['--match', quote(match)] : []), ...language(cfg), ...cfg.get('runArgs')];
       const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
-      const task = new vscode.Task({ type: 'soyyo' }, folder ?? vscode.TaskScope.Workspace, 'testes', 'soyyo', new vscode.ShellExecution(quote(cfg.get('path')), args));
+      const task = new vscode.Task({ type: 'soyyo' }, folder ?? vscode.TaskScope.Workspace, 'tests', 'soyyo', new vscode.ShellExecution(quote(cfg.get('path')), args));
       task.presentationOptions = { clear: true, reveal: vscode.TaskRevealKind.Always };
       vscode.tasks.executeTask(task);
     }),

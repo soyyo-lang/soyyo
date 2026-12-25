@@ -1,0 +1,106 @@
+# Editors and AI assistants
+
+**English** · [Português](pt-BR/editores-e-ia.md)
+
+The same binary has a language server (`soyyo lsp`) and an MCP server (`soyyo mcp`). Both talk over standard input and output; the editor or the assistant starts them.
+
+## VS Code
+
+```
+code --install-extension soyyo.vsix
+```
+
+If `soyyo` is not in the PATH, change `soyyo.path` in the settings. To build the extension: `cd editors/vscode && npm install && npm run package`.
+
+## Zed
+
+You need [rustup](https://rustup.rs), because Zed compiles the extension on your machine, and `soyyo` in the PATH.
+
+1. `mise run ext:zed`, at the root of the project. The grammar has to be in a commit, which can be local.
+2. In Zed, open the command palette, run `zed: install dev extension` and choose the folder `editors/zed`.
+3. If something fails, `zed: open log` shows why.
+
+It brings colors, errors, completion, formatting, the outline and a run button next to each `scenario` and `suite`. Repeat steps 1 and 2 when the grammar changes.
+
+To use a binary outside the PATH, in `settings.json`:
+
+```json
+{ "lsp": { "soyyo": { "binary": { "path": "/path/to/soyyo" } } } }
+```
+
+The run button always uses the `soyyo` in the PATH. For the Zed assistant to use the MCP server, in the same file:
+
+```json
+{ "context_servers": { "soyyo": { "command": "soyyo", "args": ["mcp"] } } }
+```
+
+## Neovim 0.11 or newer
+
+```lua
+vim.filetype.add({ extension = { soyyo = "soyyo" } })
+vim.lsp.config("soyyo", { cmd = { "soyyo", "lsp" }, filetypes = { "soyyo" }, root_markers = { ".git" } })
+vim.lsp.enable("soyyo")
+```
+
+## Helix
+
+In `~/.config/helix/languages.toml`:
+
+```toml
+[language-server.soyyo]
+command = "soyyo"
+args = ["lsp"]
+
+[[language]]
+name = "soyyo"
+scope = "source.soyyo"
+file-types = ["soyyo"]
+comment-token = "#"
+indent = { tab-width = 2, unit = "  " }
+language-servers = ["soyyo"]
+auto-format = true
+```
+
+## Language of the messages
+
+The LSP follows the language of the editor (`locale`). To choose one, set `SOYYO_LANG` or start it with `soyyo lsp --lang pt-BR`. The MCP server is in English unless it gets `--lang pt-BR` or `SOYYO_LANG`.
+
+## What the LSP does
+
+- errors and warnings while you type, including those from imported modules that are not saved yet
+- completion by context: actions, components, fields, results of steps, variables, types, functions and paths in `use`; it works while the file is incomplete
+- help on hover and go to definition, also across files
+- quick fix for "did you mean", formatting and the list of symbols
+- run buttons for clients that send `initializationOptions: { "codeLens": true }` and implement the command `soyyo.run(file, regex?)`
+
+Several syntax errors show up together. Wrong names and fields show up once the syntax is right. Rename and find references do not exist yet.
+
+## MCP
+
+Claude Code:
+
+```
+claude mcp add soyyo -- soyyo mcp
+```
+
+Other clients use this format:
+
+```json
+{ "mcpServers": { "soyyo": { "command": "soyyo", "args": ["mcp", "--root", "/path/to/project"] } } }
+```
+
+| Tool | What it does |
+|---|---|
+| `soyyo_docs` | language guide, or the reference of one action |
+| `soyyo_check` | checks files, or a text that is not saved yet |
+| `soyyo_list` | lists scenarios and tags |
+| `soyyo_format` | returns the formatted code |
+| `soyyo_run` | runs and returns totals and failures; can be canceled and reports progress |
+
+The guide is also available as the resource `soyyo://docs/language`. The server supports version 2026-07-28 of the protocol and the earlier ones, from 2024-11-05 to 2025-11-25.
+
+### Security
+
+- `soyyo_run` runs whatever is in the `.soyyo` files, including system commands. Keep the confirmation of your assistant on for this tool, or use `soyyo mcp --read-only`, which does not offer it.
+- The paths given to the tools have to be inside `--root` (default: the current folder). That does not isolate what a test does when it runs.
+- Values marked with `secret()` are masked here too.

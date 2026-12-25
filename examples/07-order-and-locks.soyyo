@@ -1,0 +1,21 @@
+# Scenarios run in parallel. When they share something, say so.
+suite "Order and locks" { tags: ["api"], serial: true }
+
+use "lib/server.soyyo" as server
+
+before { let api = server.start {} }
+
+# Runs around each scenario of this file.
+before each { http "reset" { put: "${api.base}/stock", body: { units: 10 } } }
+
+# serial: true runs these two in this order, one at a time.
+scenario "changes the stock" {
+  lock: "stock"  # and never together with any scenario, of any file, that has the same lock
+  http { put: "${api.base}/stock", body: { units: 3 } }
+  http { get: "${api.base}/stock", expect { body.units: 3 } }
+}
+
+scenario "starts clean" {
+  lock: "stock"
+  http { get: "${api.base}/stock", expect { body.units: 10 } }
+}

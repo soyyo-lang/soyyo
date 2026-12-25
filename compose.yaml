@@ -1,4 +1,4 @@
-# Serviços para examples/infra.soyyo. Os valores combinam com .env.example.
+# Serviços para examples/10-database.soyyo. Os valores combinam com .env.example.
 services:
   postgres:
     image: postgres:17-alpine

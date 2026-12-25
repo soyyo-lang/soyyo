@@ -12,10 +12,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
 )
 
@@ -50,22 +52,30 @@ func (e *Env) lookup(n string) (any, bool) {
 	return nil, false
 }
 
+// evalErr é um erro do catálogo com a posição no arquivo.
 type evalErr struct {
 	lang.Pos
-	msg     string
-	missing bool
+	x       *i18n.Error
+	missing bool // campo ou item inexistente: ?? cobre
 }
 
-func (e *evalErr) Error() string { return e.msg }
+func (e *evalErr) Error() string { return e.x.Text }
+func (e *evalErr) Unwrap() error { return e.x }
 
-func fail(p lang.Pos, f string, a ...any) error { return &evalErr{Pos: p, msg: fmt.Sprintf(f, a...)} }
+func fail(p lang.Pos, code string, kv ...any) error {
+	return &evalErr{Pos: p, x: i18n.E(code, kv...)}
+}
 
 func wrap(p lang.Pos, err error) error {
 	var e *evalErr
 	if err == nil || errors.As(err, &e) {
 		return err
 	}
-	return fail(p, "%v", err)
+	var x *i18n.Error
+	if errors.As(err, &x) {
+		return &evalErr{Pos: p, x: x}
+	}
+	return &evalErr{Pos: p, x: explain(err)}
 }
 
 func (e *Env) eval(x lang.Expr) (any, error) {
@@ -86,10 +96,10 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 		if v, ok := e.lookup(x.Name); ok {
 			return v, nil
 		}
-		if _, ok := Types[x.Name]; ok {
+		if slices.Contains(typeNames, x.Name) {
 			return typeC(x.Name), nil
 		}
-		return nil, fail(x.Pos, "`%s` não foi definido", x.Name)
+		return nil, fail(x.Pos, "name.undefined", "name", x.Name)
 	case *lang.Select:
 		v, err := e.eval(x.X)
 		if err != nil {
@@ -110,7 +120,7 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 		}
 		n, ok := i.(int64)
 		if !ok {
-			return nil, fail(x.Pos, "o índice precisa ser int ou texto, recebi %s", typeName(i))
+			return nil, fail(x.Pos, "index.type", "type", kind(i))
 		}
 		return get(x.Pos, v, strconv.FormatInt(n, 10))
 	case *lang.Call:
@@ -139,7 +149,7 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 			case time.Duration:
 				return -n, nil
 			}
-			return nil, fail(x.Pos, "não dá para negar %s", typeName(v))
+			return nil, fail(x.Pos, "op.negate", "type", kind(v))
 		case "!":
 			if b, ok := v.(bool); ok {
 				return !b, nil
@@ -150,7 +160,7 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 		if x.Op == "=~" || x.Op == "!~" {
 			s, ok := v.(string)
 			if !ok {
-				return nil, fail(x.Pos, "%s precisa de um texto com a regex", x.Op)
+				return nil, fail(x.Pos, "regex.not_text", "op", x.Op)
 			}
 			if c.re, err = compileRE(s); err != nil {
 				return nil, wrap(x.Pos, err)
@@ -186,7 +196,7 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 	case *lang.Object:
 		return e.object(x.Fields)
 	}
-	return nil, fmt.Errorf("expressão desconhecida %T", x)
+	return nil, fmt.Errorf("unknown expression %T", x)
 }
 
 func (e *Env) object(fs []*lang.Field) (*Object, error) {
@@ -233,34 +243,38 @@ func (e *Env) object(fs []*lang.Field) (*Object, error) {
 }
 
 func get(p lang.Pos, v any, k string) (any, error) {
-	miss := func(f string, a ...any) error { return &evalErr{p, fmt.Sprintf(f, a...), true} }
+	miss := func(code string, kv ...any) *evalErr { return &evalErr{p, i18n.E(code, kv...), true} }
 	switch x := v.(type) {
 	case *Module:
 		if r, ok := x.vars[k]; ok {
 			return r, nil
 		}
-		return nil, fail(p, "`%s` não existe no módulo", k)
+		return nil, fail(p, "module.no_member", "name", k, "module", x.File.Name, "members", strings.Join(sortedKeys(x.vars), ", "))
 	case *Object:
 		if r, ok := x.M[k]; ok {
 			return r, nil
 		}
-		return nil, miss("o campo `%s` não existe; existem: %s", k, clip(strings.Join(x.Keys, ", "), 200))
+		e := miss("field.missing", "field", k, "fields", clip(strings.Join(x.Keys, ", "), 200))
+		if n := lang.Nearest(k, x.Keys); n != "" {
+			e.x.Hint = i18n.T("did_you_mean", "name", n)
+		}
+		return nil, e
 	case []any:
 		i, err := strconv.Atoi(k)
 		if err != nil {
-			return nil, miss("`%s` não é um índice; isto é uma lista com %d item(ns)", k, len(x))
+			return nil, miss("index.not_number", "index", k, "count", items(len(x)))
 		}
 		if i < 0 {
 			i += len(x)
 		}
 		if i < 0 || i >= len(x) {
-			return nil, miss("índice %s fora da lista, que tem %d item(ns)", k, len(x))
+			return nil, miss("index.out_of_range", "index", k, "count", items(len(x)))
 		}
 		return x[i], nil
 	case nil:
-		return nil, miss("não dá para ler `%s` de null", k)
+		return nil, miss("field.of_null", "field", k)
 	}
-	return nil, miss("não dá para ler `%s` de %s (%s)", k, typeName(v), clip(Repr(v), 80))
+	return nil, miss("field.of_type", "field", k, "type", kind(v), "value", clip(Repr(v), 80))
 }
 
 func (e *Env) binary(x *lang.Binary) (any, error) {
@@ -278,7 +292,7 @@ func (e *Env) binary(x *lang.Binary) (any, error) {
 	if x.Op == "&&" || x.Op == "||" {
 		a, ok := l.(bool)
 		if !ok {
-			return nil, fail(x.Pos, "%s precisa de true/false, recebi %s; para combinar restrições use %s", x.Op, typeName(l), x.Op[:1])
+			return nil, fail(x.Pos, "op.needs_bool", "op", x.Op, "type", kind(l), "single", x.Op[:1])
 		}
 		if a == (x.Op == "||") {
 			return a, nil
@@ -288,7 +302,7 @@ func (e *Env) binary(x *lang.Binary) (any, error) {
 			return nil, err
 		}
 		if _, ok := r.(bool); !ok {
-			return nil, fail(x.Pos, "%s precisa de true/false, recebi %s", x.Op, typeName(r))
+			return nil, fail(x.Pos, "op.needs_bool", "op", x.Op, "type", kind(r), "single", x.Op[:1])
 		}
 		return r, nil
 	}
@@ -306,7 +320,7 @@ func (e *Env) binary(x *lang.Binary) (any, error) {
 		return len(d) == 0, nil
 	case "in":
 		if _, ok := r.([]any); !ok {
-			return nil, fail(x.Pos, "`in` precisa de uma lista à direita, recebi %s", typeName(r))
+			return nil, fail(x.Pos, "op.in_needs_list", "type", kind(r))
 		}
 		return containsVal(r, l), nil
 	}
@@ -315,7 +329,7 @@ func (e *Env) binary(x *lang.Binary) (any, error) {
 }
 
 func binop(op string, l, r any, _ any) (any, error) {
-	bad := func() error { return fmt.Errorf("não dá para fazer %s %s %s", typeName(l), op, typeName(r)) }
+	bad := func() error { return i18n.E("op.types", "left", kind(l), "op", op, "right", kind(r)) }
 	switch op {
 	case "==", "!=":
 		return equal(l, r) == (op == "=="), nil
@@ -341,7 +355,7 @@ func binop(op string, l, r any, _ any) (any, error) {
 		if b, ok := r.(string); ok {
 			return a + b, nil
 		}
-		return nil, fmt.Errorf("para juntar texto use \"${...}\"; não dá para somar string + %s", typeName(r))
+		return nil, i18n.E("op.concat", "type", kind(r))
 	}
 	if a, ok := l.([]any); ok && op == "+" {
 		if b, ok := r.([]any); ok {
@@ -414,7 +428,7 @@ func binop(op string, l, r any, _ any) (any, error) {
 		return a * b, nil
 	}
 	if b == 0 {
-		return nil, fmt.Errorf("divisão por zero")
+		return nil, i18n.E("op.div_zero")
 	}
 	if q := a / b; q == float64(int64(q)) {
 		return int64(q), nil
@@ -422,42 +436,14 @@ func binop(op string, l, r any, _ any) (any, error) {
 	return a / b, nil
 }
 
-// Funcs documenta todas as funções disponíveis.
-var Funcs = map[string]string{
-	"env":           `env("NOME", padrao?) lê uma variável de ambiente; sem padrão, a falta dela é erro`,
-	"secret":        `secret(valor) devolve o valor e o esconde de todos os relatórios`,
-	"file":          `file("dados.json") lê um arquivo como texto, relativo ao .soyyo`,
-	"json":          `json(texto) interpreta JSON`,
-	"to_json":       `to_json(valor) gera JSON`,
-	"uuid":          `uuid() gera um UUID v4`,
-	"now":           `now() data e hora UTC em RFC 3339`,
-	"unix":          `unix() segundos desde 1970`,
-	"random_int":    `random_int(min, max) inteiro aleatório, com limites inclusos`,
-	"random_string": `random_string(n) letras minúsculas e dígitos`,
-	"len":           `len(x) tamanho; em uma forma, len(>2) restringe o tamanho`,
-	"contains":      `contains(x, item) true/false; em uma forma, contains(item)`,
-	"exact":         `exact({ ... }) forma que recusa campos extras`,
-	"upper":         `upper(texto)`, "lower": `lower(texto)`, "trim": `trim(texto)`,
-	"split": `split(texto, separador)`, "join": `join(lista, separador)`,
-	"replace":       `replace(texto, de, para)`,
-	"find":          `find(texto, 'regex') primeiro grupo capturado, ou o trecho todo; null se não achar`,
-	"keys":          `keys(objeto)`,
-	"pluck":         `pluck(lista, "campo") extrai um campo de cada item`,
-	"sum":           `sum(lista)`,
-	"sort":          `sort(lista)`,
-	"range":         `range(n) lista de 0 a n-1`,
-	"int":           `int("42") converte para inteiro`,
-	"number":        `number("4.2") converte para número`,
-	"string":        `string(valor) converte para texto`,
-	"base64":        `base64(texto)`,
-	"base64_decode": `base64_decode(texto)`,
-	"url_encode":    `url_encode(texto)`,
-	"sha256":        `sha256(texto) em hexadecimal`,
-	"hmac_sha256":   `hmac_sha256(chave, texto) em hexadecimal`,
-}
+// funcNames são todas as funções; o uso de cada uma está em function.* no catálogo.
+var funcNames = []string{"env", "secret", "file", "json", "to_json", "uuid", "now", "unix", "random_int", "random_string", "len", "contains", "exact", "upper", "lower", "trim",
+	"split", "join", "replace", "find", "keys", "pluck", "sum", "sort", "range", "int", "number", "string", "base64", "base64_decode", "url_encode", "sha256", "hmac_sha256"}
+
+func funcUsage(n string) string { return i18n.T("function." + n) }
 
 func (e *Env) call(fn string, a []any) (any, error) {
-	usage := func() error { return fmt.Errorf("uso: %s", Funcs[fn]) }
+	usage := func() error { return i18n.E("function.usage", "name", fn, "usage", funcUsage(fn)) }
 	str := func(i int) string {
 		if i < len(a) {
 			s, _ := a[i].(string)
@@ -474,9 +460,8 @@ func (e *Env) call(fn string, a []any) (any, error) {
 			return nil, usage()
 		}
 		for i, c := range sig {
-			t := typeName(a[i])
-			if exp := map[rune]string{'s': "string", 'i': "int", 'l': "list", 'o': "object"}[c]; exp != "" && t != exp {
-				return nil, fmt.Errorf("argumento %d de %s: esperava %s, recebi %s; uso: %s", i+1, fn, exp, t, Funcs[fn])
+			if exp := map[rune]string{'s': "string", 'i': "int", 'l': "list", 'o': "object"}[c]; exp != "" && typeName(a[i]) != exp {
+				return nil, i18n.E("function.argument", "n", i+1, "name", fn, "want", i18n.T("kind."+exp), "type", kind(a[i]), "usage", funcUsage(fn))
 			}
 		}
 	}
@@ -491,17 +476,20 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		if len(a) == 2 {
 			return a[1], nil
 		}
-		return nil, fmt.Errorf("a variável de ambiente %s não está definida", str(0))
+		return nil, i18n.E("env.missing", "name", str(0))
 	case "secret":
 		e.eng.addSecret(Text(a[0]))
 		return a[0], nil
 	case "file":
 		b, err := os.ReadFile(e.path(str(0)))
+		if os.IsNotExist(err) {
+			return nil, i18n.E("file.not_found", "path", filepath.ToSlash(e.path(str(0))))
+		}
 		return string(b), err
 	case "json":
 		v, err := parseJSON([]byte(str(0)))
 		if err != nil {
-			return nil, fmt.Errorf("JSON inválido: %v", err)
+			return nil, i18n.E("json.invalid", "err", err)
 		}
 		return v, nil
 	case "to_json":
@@ -602,7 +590,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		for i, x := range a[0].([]any) {
 			v, err := get(lang.Pos{}, x, str(1))
 			if err != nil {
-				return nil, fmt.Errorf("item %d: %v", i, err)
+				return nil, i18n.E("function.item", "n", i, "err", err)
 			}
 			l = append(l, v)
 		}
@@ -623,7 +611,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 			for j := i; j > 0; j-- {
 				c, ok := compare(l[j-1], l[j])
 				if !ok {
-					return nil, fmt.Errorf("sort: tipos misturados")
+					return nil, i18n.E("function.sort_mixed")
 				}
 				if c <= 0 {
 					break
@@ -635,7 +623,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 	case "range":
 		l := []any{}
 		if a[0].(int64) > 1e6 {
-			return nil, fmt.Errorf("range: máximo de 1 milhão")
+			return nil, i18n.E("function.range_max")
 		}
 		for i := int64(0); i < a[0].(int64); i++ {
 			l = append(l, i)
@@ -650,7 +638,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		case string:
 			n, err := strconv.ParseInt(strings.TrimSpace(x), 10, 64)
 			if err != nil {
-				return nil, fmt.Errorf("%q não é um inteiro", x)
+				return nil, i18n.E("number.invalid", "value", x, "want", i18n.T("kind.int"))
 			}
 			return n, nil
 		}
@@ -661,7 +649,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		}
 		f, err := strconv.ParseFloat(strings.TrimSpace(str(0)), 64)
 		if err != nil {
-			return nil, fmt.Errorf("%q não é um número", Text(a[0]))
+			return nil, i18n.E("number.invalid", "value", Text(a[0]), "want", i18n.T("kind.number"))
 		}
 		return f, nil
 	case "string":
@@ -681,7 +669,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		h.Write([]byte(str(1)))
 		return hex.EncodeToString(h.Sum(nil)), nil
 	}
-	return nil, fmt.Errorf("a função `%s` não existe", fn)
+	return nil, i18n.E("function.unknown", "name", fn)
 }
 
 func (e *Env) dir() string { return filepath.Dir(e.mod.File.Path) }

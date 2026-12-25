@@ -1,0 +1,29 @@
+# Examples
+
+```
+soyyo run examples                          # everything
+soyyo run examples/02-shapes.soyyo -v       # one file, showing every step
+soyyo run examples/02-shapes.soyyo:20       # only the scenario at line 20
+soyyo run examples --tag smoke              # by tag
+soyyo run examples --report html=out.html   # with a report
+```
+
+The suites start the demo API in [`api/`](api) by themselves, so you need Go. To use an API that is already running, set `BASE_URL`.
+
+| File | Shows |
+|---|---|
+| [01-basics](01-basics.soyyo) | a request, `expect`, `check`, `before` |
+| [02-shapes](02-shapes.soyyo) | everything an assertion can say; needs no server |
+| [03-reuse](03-reuse.soyyo) | components, modules and automatic cleanup |
+| [04-data-driven](04-data-driven.soyyo) | one scenario for many inputs, inline or from a JSON file |
+| [05-http](05-http.soyyo) | query, headers, authentication, forms, upload, cookies, redirects, tracing |
+| [06-waiting-and-parallel](06-waiting-and-parallel.soyyo) | `eventually`, `tcp`, `parallel`, `timeout` |
+| [07-order-and-locks](07-order-and-locks.soyyo) | `serial`, `lock`, `before each` |
+| [08-performance](08-performance.soyyo) | `repeat` and limits on p50, p95 and errors |
+| [09-commands](09-commands.soyyo) | `exec`: code, output, input, environment |
+| [10-database](10-database.soyyo) | `sql` and `redis`; skipped without `DATABASE_URL` and `REDIS_URL` |
+| [11-plugins](11-plugins.soyyo) | an action written in Python |
+| [12-values](12-values.soyyo) | texts, numbers, functions, `var`, `secret` |
+| [lib/](lib) | the components the others import |
+
+To see what the messages look like when something is wrong, read [`testdata/messages`](../testdata/messages).

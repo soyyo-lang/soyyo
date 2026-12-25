@@ -1,0 +1,228 @@
+# The Soyyo language
+
+`.soyyo` files describe integration tests. Three rules cover almost everything:
+
+1. `let name = value` names a value.
+2. `field: value` describes anything: a request, a body or an assertion.
+3. `action "description" { fields }` is a step. The description is optional.
+
+Comments start with `#` or `//`. Fields are separated by a comma or a line break.
+
+```soyyo
+suite "Orders" { tags: ["api"] }
+
+var base = env("BASE_URL", "http://localhost:8080")
+
+scenario "creates an order" {
+  let order = http "create" {
+    post: "${base}/orders"
+    body: { item: "book", quantity: 2 }
+    expect {
+      status: 201
+      time: <500ms
+      body: { id: int & >0, status: "new" | "paid" }
+    }
+  }
+  check order.body.total == order.body.quantity * 10, "wrong total"
+}
+```
+
+## Structure of a file
+
+| Declaration | What it is for |
+|---|---|
+| `suite "name" { ... }` | name and options: `tags`, `serial`, `timeout`, `lock` |
+| `use "lib/x.soyyo" as x` | imports components, `var` and `let` from another file |
+| `var name = default` | a value that `--var name=...` can change |
+| `let name = value` | a fixed value or a reusable shape |
+| `plugin name = "./program"` | creates an action from an external program |
+| `component name(a, b = 1) { ... }` | reusable steps |
+| `before { }` / `after { }` | once per suite; every scenario can use the `let` of before |
+| `before each { }` / `after each { }` | around each scenario |
+| `scenario "name" { ... }` | a test |
+
+A file without `scenario` is a library: it can be imported, but does not run by itself.
+
+## Steps
+
+Inside a block:
+
+| Statement | Effect |
+|---|---|
+| `action "description" { ... }` | runs |
+| `let r = action { ... }` | runs and keeps the result |
+| `let x = value` | keeps a value |
+| `check condition, "message"` | compares values with each other |
+| `parallel { ... }` | runs the statements at the same time |
+| `after { ... }` | schedules cleanup for the end of the scenario |
+| `log "text"` | appears in the output |
+
+Fields that every step accepts, including calls to components:
+
+- `expect`: the expected shape of the result
+- `eventually: 5s`: tries again until it passes or the time is over; `every: 100ms` changes the interval (default 250ms)
+- `timeout: 2s`: limit for each attempt (default 30s)
+- `when: condition`: skips the step if it is false
+
+To repeat a step: `http "deletes ${id}" for id in [1, 2] { ... }`. The result is a list.
+
+The first step that fails ends the scenario. An `expect` shows every difference at once.
+
+**Defaults that avoid tests passing by mistake:** without `expect.status`, `http` requires status < 400; without `expect.code`, `exec` requires code 0.
+
+## Assertions
+
+Write the shape of the result. An exact value is just the strictest shape.
+
+| Shape | Accepts |
+|---|---|
+| `201`, `"book"`, `true`, `null` | exactly that |
+| `>0`, `<=500ms`, `!=""` | comparison |
+| `=~'^ORD-\d+$'`, `!~'error'` | regex, matches or does not match |
+| `int`, `string`, `uuid`, `datetime`... | type or format |
+| `int & >0 & <100` | every condition |
+| `"new" \| "paid"` | any of them |
+| `!"canceled"` | anything but that |
+| `{ a: int }` | object with these fields; extra fields are accepted |
+| `{ a?: int }` | optional field |
+| `{ a: absent }` | the field must not exist |
+| `exact({ a: int })` | refuses extra fields |
+| `[1, 2]` | exactly these items |
+| `[...int]` | list of any size, all int |
+| `[1, ...]` | starts with 1 |
+| `contains({ id: 3 })` | some item matches; in a text, contains the piece |
+| `len(>2)` | size |
+
+Paths with dots avoid nesting: `body.items.0.id: 7`. Names with a hyphen need quotes: `"content-type": =~"json"`.
+
+Shapes are values: name them with `let`, join them with `+`, use `is` inside a `check`.
+
+```soyyo
+let Order = { id: int & >0, total: >=0 }
+
+scenario "shapes" {
+  let r = { id: 1, total: 10, item: "book" }
+  check r is Order
+  check r is Order + { item: string }
+}
+```
+
+## Reuse
+
+```soyyo
+let base = "http://localhost:8080"
+
+component temporary_order(token, item = "book") {
+  doc: "Creates an order and deletes it when the scenario ends"
+  let r = http "create" {
+    post: "${base}/orders"
+    auth: { bearer: token }
+    body: { item: item }
+    expect { status: 201 }
+  }
+  after { http "delete" { delete: "${base}/orders/${r.body.id}", auth: { bearer: token } } }
+  return r.body
+}
+
+scenario "uses the component" {
+  let order = temporary_order { token: "abc" }
+  check order.id > 0
+}
+```
+
+The `after` of a component runs when the scenario that called it ends, even if it fails. Cleanup runs from last to first. Put `after` right after the step that creates the resource: it only counts from the point where it appears.
+
+From another file, call it with the module name:
+
+```soyyo
+use "lib/shop.soyyo" as shop
+
+scenario "uses the module" {
+  let session = shop.login { user: "ana" }
+  shop.temporary_order { token: session.token, quantity: 3 }
+}
+```
+
+## One scenario, many inputs
+
+```soyyo
+scenario "refuses ${c.name}" for c in [
+  { name: "zero", quantity: 0 },
+  { name: "negative", quantity: -1 },
+] {
+  http { post: "http://localhost:8080/orders", body: { quantity: c.quantity }, expect { status: 422 } }
+}
+```
+
+The list can come from a file: `for c in json(file("cases.json"))`.
+
+## Parallelism
+
+Scenarios from every file run in parallel, up to `--parallel N` at a time. That is why each scenario should create its own data.
+
+- `suite "x" { serial: true }`: the scenarios of this file run in order, one at a time
+- `lock: "stock"`: scenarios with the same lock never run together, even in different files
+- `parallel { ... }`: simultaneous steps inside a scenario
+
+## Performance
+
+```soyyo
+scenario "fast query" {
+  repeat: 100
+  perf: { p95: <300ms, error_rate: <1% }
+  http { get: "http://localhost:8080/orders" }
+}
+```
+
+`perf` looks at the duration of the scenario over all the repetitions. Fields: `p50`, `p90`, `p95`, `p99`, `min`, `max`, `mean`, `error_rate`. Any repetition that fails still fails the run.
+
+## Options of a scenario
+
+`tags`, `repeat`, `perf`, `lock`, `timeout`, `when`, `doc`.
+
+## Values
+
+- Text: `"with ${interpolation}"`, `'literal, good for regex'`, `"""several lines"""`. For a literal `${` write `\${`.
+- Numbers `10`, `1.5`; durations `500ms`, `2s`, `1m30s`; percentage `1%`; size `10kb`.
+- Access: `r.body.items.0.id`, `r.body.items[-1]`, `r.headers."content-type"`.
+- `value ?? default` covers null and a missing field.
+- `secret(value)` hides the value in every output, report and telemetry.
+- `+` adds numbers, joins lists and joins objects (the one on the right wins).
+
+There is no `if` and no function definition. Use `when`, `for` and components; for real logic, an `exec` or a plugin.
+
+## Plugins
+
+A plugin is any program. It receives `{"fields": {...}, "dir": "...", "traceparent": "..."}` on standard input and writes a JSON object to standard output. Exiting with a code other than zero is an error, and stderr becomes the message.
+
+```soyyo
+plugin kafka = ["python3", "./plugins/kafka.py"]
+
+scenario "publishes an event" {
+  kafka "reads the topic" { topic: "orders", eventually: 10s, expect { messages: contains({ id: 1 }) } }
+}
+```
+
+## Running
+
+`soyyo run folder`, `soyyo run file.soyyo` or `soyyo run file.soyyo:12`, which runs only the scenario at line 12.
+
+## Messages
+
+Every error has a code that never changes with the language, says what is wrong and gives a hint. `soyyo check` reports every problem of a file at once, without running anything:
+
+```
+orders.soyyo:4:3: error: there is no action `htpp`  [action.unknown]
+     4 |   htpp { get: "${base}/orders" }
+       |   ^^^^
+  hint: did you mean `http`?
+```
+
+`--output json` in `check` and `run` gives the same as data: `code`, `message`, `hint` and position. Messages are in English by default; use `--lang pt-BR` or `SOYYO_LANG=pt-BR` for Brazilian Portuguese.
+
+## Good practices
+
+- One behavior per scenario, with a name that describes it.
+- `eventually` instead of `sleep`.
+- Check only what matters to the scenario: shapes accept extra fields on purpose.
+- Run `soyyo check` after editing: it finds wrong names, fields and parameters without running anything.

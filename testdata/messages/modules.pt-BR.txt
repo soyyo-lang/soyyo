@@ -1,0 +1,56 @@
+testdata/messages/modules.soyyo:6:3: erro: `shop.login` precisa do parâmetro `user`  [param.missing]
+     6 |   shop.login {}
+       |   ^^^^
+  dica: escreva shop.login { user: ... }, ou dê um padrão ao parâmetro no componente
+
+testdata/messages/modules.soyyo:7:3: erro: não existe a ação `shop.logn`  [action.unknown]
+     7 |   shop.logn { user: "ana" }
+       |   ^^^^
+  dica: você quis dizer `shop.login`?
+
+testdata/messages/modules.soyyo:8:16: erro: `shop.login` é um componente, então precisa ser chamado como passo  [module.component_as_value]
+     8 |   let t = shop.login
+       |                ^^^^^
+  dica: escreva shop.login { ... }, ou let resultado = shop.login { ... }
+
+testdata/messages/modules.soyyo:9:18: erro: double não tem o campo `m`  [field.unknown]
+     9 |   double { n: 1, m: 2 }
+       |                  ^
+  dica: disponíveis: n, expect, eventually, every, timeout, when
+
+testdata/messages/modules.soyyo:10:11: erro: `shop` é um módulo, não um valor  [module.as_value]
+    10 |   let u = shop
+       |           ^^^^
+  dica: use algo de dentro dele, como shop.algo
+
+testdata/messages/modules.soyyo:11:7: aviso: ${...} não é substituído dentro de aspas simples  [string.raw_interpolation]
+    11 |   log '${t}'
+       |       ^
+  dica: use aspas duplas se quiser o valor aqui
+
+testdata/messages/modules.soyyo:12:3: erro: `return` só funciona dentro de um componente  [return.outside]
+    12 |   return 1
+       |   ^^^^^^
+  dica: para encerrar um cenário antes use when: nos passos
+
+testdata/messages/modules.soyyo:15:1: erro: já existe um cenário chamado "calls" neste arquivo  [scenario.duplicate]
+    15 | scenario "calls" {}
+       | ^^^^^^^^
+  dica: relatórios e --match diferenciam cenários pelo nome: renomeie um deles
+
+testdata/messages/modules.soyyo:15:1: aviso: este cenário não tem passos, então sempre passa  [scenario.empty]
+    15 | scenario "calls" {}
+       | ^^^^^^^^
+  dica: acrescente um passo ou um check, ou remova-o
+
+testdata/messages/modules.soyyo:17:1: aviso: todos os casos deste cenário terão o mesmo nome  [scenario.same_names]
+    17 | scenario "cases" for c in [1, 2] { log c }
+       | ^^^^^^^^
+  dica: use c no nome, como em "... ${c}", para diferenciá-los nos relatórios
+
+testdata/messages/modules.soyyo:21:3: aviso: este `after` só vale se todos os passos acima dele passarem  [cleanup.late]
+    21 |   after { log "too late if ls fails" }
+       |   ^^^^^
+  dica: coloque-o logo depois do passo que cria o que ele limpa
+
+7 erros

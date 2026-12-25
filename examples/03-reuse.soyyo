@@ -1,0 +1,42 @@
+# Components, modules and cleanup that you can't forget.
+suite "Reuse" { tags: ["api"] }
+
+use "lib/server.soyyo" as server
+use "lib/shop.soyyo" as shop
+
+before {
+  let api = server.start {}
+  let session = shop.login { user: "ana", base: api.base }
+}
+
+# A component can live in the same file and call others.
+component paid_order(token, base) {
+  doc: "Creates an order and waits for its payment"
+
+  let order = shop.temporary_order { token: token, base: base }
+  let r = http "wait for the payment" {
+    get: "${base}/orders/${order.id}"
+    auth: { bearer: token }
+    eventually: 5s
+    every: 50ms
+    expect { body.status: "paid" }
+  }
+  return r.body
+}
+
+scenario "uses a component from a module" {
+  # The order is deleted when this scenario ends: the component takes care of it.
+  let order = shop.temporary_order { token: session.token, item: "pen", quantity: 3, base: api.base }
+
+  check order.total == 30
+}
+
+scenario "expects something from the result of a component" {
+  paid_order { token: session.token, base: api.base, expect: shop.Order + { status: "paid" } }
+}
+
+scenario "cleans up in the reverse order" {
+  after { log "3. runs last" }
+  after { log "2. then this" }
+  log "1. the test itself"
+}

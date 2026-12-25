@@ -1,0 +1,44 @@
+# Values, functions, configuration and secrets.
+suite "Values"
+
+# Change it without editing: soyyo run examples --var greeting=hi, or --vars file.json
+var greeting = env("GREETING", "hello")
+
+# secret hides the value from the output, the reports and the telemetry.
+let token = secret(env("API_TOKEN", "abc-123-xyz"))
+
+scenario "texts" {
+  let name = "Ana"
+
+  check "${greeting}, ${name}!" == greeting + ", Ana!"
+  check 'no ${interpolation} here' == "no \${interpolation} here"
+  check upper("abc") + lower("DEF") == "ABCdef"
+  check find("order 42 created", '(\d+)') == "42"
+  check split("a,b,c", ",") == ["a", "b", "c"]
+  log "the token is ${token}"  # shows ***
+}
+
+scenario "numbers, sizes and durations" {
+  check 10 / 4 == 2.5
+  check int("42") + 1 == 43
+  check 1500ms == 1.5s && 1m30s == 90s
+  check 1kb == 1024
+  check sum([1, 2, 3.5]) == 6.5
+}
+
+scenario "objects, lists and defaults" {
+  let r = { items: [{ id: 1 }, { id: 2 }], owner: null }
+
+  check r.items[-1].id == 2
+  check (r.owner ?? "nobody") == "nobody"
+  check (r.discount ?? 0) == 0  # also covers a field that does not exist
+  check ({ a: 1, b: 1 } + { b: 2 }) == { a: 1, b: 2 }
+  check json("{\"ok\": true}").ok
+}
+
+scenario "random data, so tests never collide" {
+  check uuid() != uuid()
+  check random_int(1, 6) is >=1 & <=6
+  check random_string(12) is len(12) & =~'^[a-z0-9]+$'
+  check now() is datetime
+}

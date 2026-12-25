@@ -1,0 +1,35 @@
+# The essentials: a request, the shape you expect, and a check between values.
+suite "Basics" { tags: ["api", "smoke"] }
+
+use "lib/server.soyyo" as server
+use "lib/shop.soyyo" as shop
+
+before {
+  # Runs once. Every scenario below can use `api` and `session`.
+  let api = server.start {}
+  let session = shop.login { user: "ana", base: api.base }
+}
+
+scenario "creates an order" {
+  let created = http "create" {
+    post: "${api.base}/orders"
+    auth: { bearer: session.token }
+    body: { item: "book", quantity: 2 }
+
+    # Every difference is reported at once, not only the first one.
+    expect {
+      status: 201
+      time: <2s
+      headers: { "content-type": =~"json" }
+      body: { id: int & >0, item: "book", status: "new" }
+    }
+  }
+
+  # expect looks at one result; check compares values with each other.
+  check created.body.total == created.body.quantity * 10, "wrong total"
+}
+
+scenario "refuses a request without a token" {
+  # Without expect.status a 401 would fail the step: say it when it is the goal.
+  http { get: "${api.base}/orders/1", expect { status: 401, body.error: "not authorized" } }
+}

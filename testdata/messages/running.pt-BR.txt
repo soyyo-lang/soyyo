@@ -1,0 +1,120 @@
+✗ Running › shape of the result <...>
+    check r is { id: 7, nome: "Ana", itens: len(3) & [...{ price: >0 }], mail: email }  testdata/messages/running.soyyo:6
+      r.id  linha 6
+        esperado  7
+        obtido    "7" (um texto, esperado um inteiro)
+      r.nome  linha 6
+        esperado  "Ana"
+        obtido    (campo ausente; existem: id, name, itens, mail)
+        dica      você quis dizer `name`?
+      r.itens  linha 6
+        esperado  len(3)
+        obtido    tamanho 2: [{ price: 10 }, { price: -1 }]
+      r.mail  linha 6
+        esperado  email
+        obtido    "ana@"
+    <...>
+✗ Running › every item <...>
+    check [{ price: 10 }, { price: -1 }, { price: "5" }] is [...{ price: >0 }]  testdata/messages/running.soyyo:10
+      [1].price  linha 10
+        esperado  >0
+        obtido    -1
+      [2].price  linha 10
+        esperado  >0
+        obtido    "5" (um texto)
+    <...>
+✗ Running › long texts <...>
+    check "the quick brown fox jumps over the lazy dog" == "the quick brown fox jumped over the lazy dog"  testdata/messages/running.soyyo:14
+      linha 14
+        esperado  "the quick brown fox jumped over the lazy dog"
+        obtido    "the quick brown fox jumps over the lazy dog"
+                  (diferem a partir do caractere 25: "…n fox jumps over the lazy dog")
+    <...>
+✗ Running › field that does not exist <...>
+    check r.staus == 200  testdata/messages/running.soyyo:19
+      não existe o campo `staus`; existem: status
+        dica      você quis dizer `status`?
+    <...>
+✗ Running › index <...>
+    check r.items.id == 1  testdata/messages/running.soyyo:24
+      isto é uma lista com 2 itens, então não tem o campo `id`
+        dica      escolha um item antes, como em [0].id, ou use pluck(lista, "id") para ler de todos
+    <...>
+✗ Running › mixing types <...>
+    check "total: " + 10 == ""  testdata/messages/running.soyyo:27
+      não dá para somar um inteiro a um texto
+        dica      use "${...}" para montar textos
+    <...>
+✗ Running › connection refused <...>
+    http GET /orders  testdata/messages/running.soyyo:29
+      ninguém está ouvindo em 127.0.0.1:1
+        dica      confira se o serviço está no ar; se ele ainda está subindo, acrescente eventually: 30s a este passo
+      → GET http://127.0.0.1:1/orders
+    <...>
+✗ Running › unknown host <...>
+    http GET /  testdata/messages/running.soyyo:31
+      não encontrei o host no-such-host.invalid
+        dica      confira a grafia, a rede e a VPN; dentro do Docker, use o nome do serviço
+      → GET http://no-such-host.invalid/
+    <...>
+✗ Running › incomplete URL <...>
+    http GET 8080/orders  testdata/messages/running.soyyo:33
+      `localhost:8080/orders` não é uma URL completa
+        dica      ela precisa começar com http:// ou https://; se vem de uma var, confira o valor
+    <...>
+✗ Running › missing program <...>
+    exec ["no-such-program"]  testdata/messages/running.soyyo:35
+      não encontrei o programa `no-such-program`
+        dica      confira se está instalado e no PATH; um caminho como ./ferramenta é relativo ao arquivo .soyyo
+      → no-such-program
+    <...>
+✗ Running › exit code <...>
+    exec exit 3  testdata/messages/running.soyyo:37
+      code  linha 37
+        esperado  0 (padrão; declare em expect para mudar)
+        obtido    3
+      → exit 3
+    <...>
+✗ Running › too slow <...>
+    exec sleep 5  testdata/messages/running.soyyo:39
+      sem resposta em <...>
+        dica      aumente timeout neste passo se isso é normal, ou veja por que o serviço está lento
+      → sleep 5
+    <...>
+✗ Running › never happens <...>
+    exec echo waiting  testdata/messages/running.soyyo:41
+      não aconteceu em <...> <...>
+      out  linha 41
+        esperado  "done\n"
+        obtido    "waiting\n"
+        dica      o último resultado aparece abaixo; se só precisa de mais tempo, aumente eventually
+      → echo waiting
+      ← waiting
+    <...>
+✗ Running › missing variable <...>
+    log env("SOYYO_NOT_SET")  testdata/messages/running.soyyo:43
+      a variável de ambiente SOYYO_NOT_SET não está definida
+        dica      rode com SOYYO_NOT_SET=... soyyo run, ou dê um padrão: env("SOYYO_NOT_SET", "padrão")
+    <...>
+✗ Running › sending a shape <...>
+    http POST /  testdata/messages/running.soyyo:45
+      `int` descreve o que é aceito, então não pode ser enviado como dado
+        dica      use um valor concreto aqui, e deixe as formas em expect ou depois de `is`
+    <...>
+✗ Running › wrong type <...>
+    exec ls  testdata/messages/running.soyyo:47
+      `env` precisa ser um objeto, não um texto
+        dica      por exemplo: env: { "name": "value" }
+    <...>
+✗ Running › argument <...>
+    log upper(5)  testdata/messages/running.soyyo:49
+      o argumento 1 de upper precisa ser um texto, não um inteiro
+        dica      uso: upper(texto)
+    <...>
+✗ Running › message of your own <...>
+    check 1 == 2  testdata/messages/running.soyyo:51
+      the total has to include shipping
+      linha 51
+        esperado  2
+        obtido    1
+    <...>

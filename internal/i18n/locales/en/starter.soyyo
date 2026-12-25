@@ -1,0 +1,29 @@
+# Run it with: soyyo run example.soyyo
+suite "Example" { tags: ["demo"] }
+
+var base = env("BASE_URL", "https://httpbin.org")
+
+scenario "returns what I sent" {
+  let response = http "sends an order" {
+    post: "${base}/post"
+    body: { item: "book", quantity: 2 }
+
+    expect {
+      status: 200
+      time: <5s
+      body.json: { item: "book", quantity: int & >0 }
+    }
+  }
+
+  check response.body.json.quantity == 2
+}
+
+scenario "answers ${c.code}" for c in [
+  { code: 200 },
+  { code: 404 },
+] {
+  http {
+    get: "${base}/status/${c.code}"
+    expect { status: c.code }
+  }
+}

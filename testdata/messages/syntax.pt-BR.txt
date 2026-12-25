@@ -1,0 +1,31 @@
+testdata/messages/syntax.soyyo:4:14: erro: esperava `:` depois de `get`, encontrei `"http://localhost"`  [syntax.missing_colon]
+     4 |   http { get "http://localhost" }
+       |              ^
+  dica: escreva get: "http://localhost"
+
+testdata/messages/syntax.soyyo:5:3: erro: `total = ...` precisa de let  [syntax.assign_without_let]
+     5 |   total = 10
+       |   ^^^^^
+  dica: escreva: let total = ...
+
+testdata/messages/syntax.soyyo:6:51: erro: campos usam `:`, não `==`  [syntax.compare_in_object]
+     6 |   http { get: "http://localhost", expect { status == 200, time < 1s } }
+       |                                                   ^
+  dica: escreva status: 200
+
+testdata/messages/syntax.soyyo:7:21: erro: um nome com hífen precisa de aspas  [syntax.key_needs_quotes]
+     7 |   http { headers: { content-type: "json" } }
+       |                     ^^^^^^^
+  dica: por exemplo: "content-type": "application/json"
+
+testdata/messages/syntax.soyyo:8:16: erro: `and` não é um operador  [syntax.word_operator]
+     8 |   check 1 == 1 and 2 == 2
+       |                ^^^
+  dica: use `&&`
+
+testdata/messages/syntax.soyyo:9:11: erro: não há nada depois de `==`  [syntax.missing_operand]
+     9 |   check 5 ==
+       |           ^
+  dica: escreva o valor que vai à direita, ou remova `==`
+
+6 erros

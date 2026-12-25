@@ -1,0 +1,1 @@
+component login(user) { return { token: user } }

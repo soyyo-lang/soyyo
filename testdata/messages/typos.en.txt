@@ -1,0 +1,41 @@
+testdata/messages/typos.soyyo:1:17: error: `tag` does not exist in suite  [field.unknown]
+     1 | suite "Typos" { tag: ["api"] }
+       |                 ^^^
+  hint: did you mean `tags`?
+
+testdata/messages/typos.soyyo:4:11: error: there is no action `htpp`  [action.unknown]
+     4 |   let r = htpp { get: "http://localhost" }
+       |           ^^^^
+  hint: did you mean `http`?
+
+testdata/messages/typos.soyyo:5:52: error: `stauts` does not exist in the result of http  [field.unknown]
+     5 |   let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
+       |                                                    ^^^^^^
+  hint: did you mean `status`?
+
+testdata/messages/typos.soyyo:5:74: error: `strng` is not defined  [name.undefined]
+     5 |   let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
+       |                                                                          ^^^^^
+  hint: did you mean `string`?
+
+testdata/messages/typos.soyyo:6:11: error: the result `s` has no field `staus`  [output.unknown]
+     6 |   check s.staus == 200
+       |           ^^^^^
+  hint: did you mean `status`?
+
+testdata/messages/typos.soyyo:7:35: error: `eventualy` does not exist in http  [field.unknown]
+     7 |   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
+       |                                   ^^^^^^^^^
+  hint: did you mean `eventually`?
+
+testdata/messages/typos.soyyo:7:50: error: `timeout` needs a duration  [field.duration]
+     7 |   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
+       |                                                  ^^^^^^^
+  hint: write a number with a unit: timeout: 5s
+
+testdata/messages/typos.soyyo:8:7: error: there is no function `uper`  [function.unknown]
+     8 |   log uper("a")
+       |       ^^^^
+  hint: did you mean `upper`?
+
+8 errors

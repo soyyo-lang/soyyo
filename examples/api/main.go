@@ -1,10 +1,11 @@
-// API de pedidos em memória, só para os exemplos.
+// A small in-memory shop API, only for the examples.
 package main
 
 import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"math/rand"
 	"net/http"
@@ -13,87 +14,150 @@ import (
 	"time"
 )
 
-type pedido struct {
-	ID       int       `json:"id"`
-	Item     string    `json:"item"`
-	Qtd      int       `json:"qtd"`
-	Total    float64   `json:"total"`
-	Situacao string    `json:"situacao"`
-	CriadoEm time.Time `json:"criado_em"`
+type order struct {
+	ID        int       `json:"id"`
+	Item      string    `json:"item"`
+	Quantity  int       `json:"quantity"`
+	Total     float64   `json:"total"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:8099", "")
+	addr := flag.String("addr", "127.0.0.1:8099", "address to listen on")
 	flag.Parse()
 	var mu sync.Mutex
-	db, next := map[int]*pedido{}, 0
-	out := func(w http.ResponseWriter, code int, v any) {
+	db, next, stock, calls := map[int]*order{}, 0, 100, map[string]int{}
+	send := func(w http.ResponseWriter, code int, v any) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(code)
 		json.NewEncoder(w).Encode(v)
 	}
-	auth := func(h http.HandlerFunc) http.HandlerFunc {
+	private := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer tok-") {
-				out(w, 401, map[string]string{"erro": "não autorizado"})
+				send(w, 401, map[string]string{"error": "not authorized"})
 				return
 			}
-			time.Sleep(time.Duration(5+rand.Intn(20)) * time.Millisecond)
+			time.Sleep(time.Duration(2+rand.Intn(10)) * time.Millisecond)
 			h(w, r)
 		}
 	}
-	http.HandleFunc("GET /saude", func(w http.ResponseWriter, r *http.Request) { out(w, 200, map[string]bool{"ok": true}) })
-	http.HandleFunc("GET /eco", func(w http.ResponseWriter, r *http.Request) {
-		out(w, 200, map[string]string{"traceparent": r.Header.Get("Traceparent"), "q": r.URL.RawQuery})
-	})
+	id := func(r *http.Request) (n int) { fmt.Sscan(r.PathValue("id"), &n); return }
+
+	http.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { send(w, 200, map[string]bool{"ok": true}) })
 	http.HandleFunc("POST /login", func(w http.ResponseWriter, r *http.Request) {
-		var c struct{ Usuario, Senha string }
+		var c struct{ User, Password string }
 		json.NewDecoder(r.Body).Decode(&c)
-		if c.Senha != "segredo123" {
-			out(w, 401, map[string]string{"erro": "credenciais inválidas"})
+		if c.Password != "secret123" {
+			send(w, 401, map[string]string{"error": "wrong user or password"})
 			return
 		}
-		out(w, 200, map[string]string{"token": "tok-" + c.Usuario})
+		http.SetCookie(w, &http.Cookie{Name: "session", Value: c.User, Path: "/"})
+		send(w, 200, map[string]string{"token": "tok-" + c.User})
 	})
-	http.HandleFunc("POST /pedidos", auth(func(w http.ResponseWriter, r *http.Request) {
-		var p pedido
-		if json.NewDecoder(r.Body).Decode(&p) != nil || p.Item == "" || p.Qtd < 1 {
-			out(w, 422, map[string]string{"erro": "item e qtd são obrigatórios"})
+	http.HandleFunc("GET /me", func(w http.ResponseWriter, r *http.Request) {
+		c, err := r.Cookie("session")
+		if err != nil {
+			send(w, 401, map[string]string{"error": "no session"})
+			return
+		}
+		send(w, 200, map[string]string{"user": c.Value})
+	})
+	http.HandleFunc("POST /orders", private(func(w http.ResponseWriter, r *http.Request) {
+		var o order
+		if json.NewDecoder(r.Body).Decode(&o) != nil || o.Item == "" || o.Quantity < 1 {
+			send(w, 422, map[string]string{"error": "item and quantity are required"})
 			return
 		}
 		mu.Lock()
 		next++
-		p.ID, p.Total, p.Situacao, p.CriadoEm = next, float64(p.Qtd)*10, "novo", time.Now()
-		db[p.ID] = &p
+		o.ID, o.Total, o.Status, o.CreatedAt = next, float64(o.Quantity)*10, "new", time.Now()
+		db[o.ID] = &o
+		n := o.ID
 		mu.Unlock()
-		id := p.ID
-		time.AfterFunc(700*time.Millisecond, func() { // pagamento assíncrono
+		time.AfterFunc(500*time.Millisecond, func() { // the payment is confirmed later
 			mu.Lock()
-			if q := db[id]; q != nil {
-				q.Situacao = "pago"
+			if x := db[n]; x != nil {
+				x.Status = "paid"
 			}
 			mu.Unlock()
 		})
-		out(w, 201, p)
+		send(w, 201, o)
 	}))
-	http.HandleFunc("GET /pedidos/{id}", auth(func(w http.ResponseWriter, r *http.Request) {
-		var id int
-		fmt.Sscan(r.PathValue("id"), &id)
+	http.HandleFunc("GET /orders", private(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
-		if p := db[id]; p != nil {
-			out(w, 200, p)
+		l := []*order{}
+		for i := 1; i <= next; i++ {
+			if o := db[i]; o != nil && (r.URL.Query().Get("item") == "" || r.URL.Query().Get("item") == o.Item) {
+				l = append(l, o)
+			}
+		}
+		send(w, 200, map[string]any{"orders": l, "count": len(l)})
+	}))
+	http.HandleFunc("GET /orders/{id}", private(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if o := db[id(r)]; o != nil {
+			send(w, 200, o)
 			return
 		}
-		out(w, 404, map[string]string{"erro": "pedido não existe"})
+		send(w, 404, map[string]string{"error": "no such order"})
 	}))
-	http.HandleFunc("DELETE /pedidos/{id}", auth(func(w http.ResponseWriter, r *http.Request) {
-		var id int
-		fmt.Sscan(r.PathValue("id"), &id)
+	http.HandleFunc("DELETE /orders/{id}", private(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
-		delete(db, id)
+		delete(db, id(r))
 		mu.Unlock()
 		w.WriteHeader(204)
 	}))
+	http.HandleFunc("GET /stock", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		send(w, 200, map[string]int{"units": stock})
+	})
+	http.HandleFunc("PUT /stock", func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ Units int }
+		json.NewDecoder(r.Body).Decode(&b)
+		mu.Lock()
+		stock = b.Units
+		mu.Unlock()
+		send(w, 200, b)
+	})
+	// Fails twice for each key and then works, like a service that is still starting.
+	http.HandleFunc("GET /unstable/{key}", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		calls[r.PathValue("key")]++
+		n := calls[r.PathValue("key")]
+		mu.Unlock()
+		if n < 3 {
+			send(w, 503, map[string]int{"attempt": n})
+			return
+		}
+		send(w, 200, map[string]int{"attempt": n})
+	})
+	http.HandleFunc("GET /old", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/health", http.StatusMovedPermanently)
+	})
+	http.HandleFunc("/echo", func(w http.ResponseWriter, r *http.Request) {
+		files := map[string]string{}
+		if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
+			r.ParseMultipartForm(1 << 20)
+			for k, l := range r.MultipartForm.File {
+				if f, err := l[0].Open(); err == nil {
+					b, _ := io.ReadAll(f)
+					files[k] = l[0].Filename + ": " + strings.TrimSpace(string(b))
+				}
+			}
+		}
+		r.ParseForm()
+		form := map[string]string{}
+		for k := range r.PostForm {
+			form[k] = r.PostForm.Get(k)
+		}
+		user, _, _ := r.BasicAuth()
+		send(w, 200, map[string]any{"method": r.Method, "query": r.URL.Query(), "form": form, "files": files, "basic_user": user,
+			"traceparent": r.Header.Get("Traceparent"), "language": r.Header.Get("Accept-Language")})
+	})
 	log.Fatal(http.ListenAndServe(*addr, nil))
 }

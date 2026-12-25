@@ -1,5 +1,5 @@
-# Soyyo para VS Code
+# Soyyo for VS Code
 
-Erros enquanto digita, completar, ajuda ao passar o mouse, ir para definição, formatação ao salvar e botões "rodar" em cada cenário.
+Errors while you type, completion, help on hover, go to definition, format on save and a "run" button on each scenario. Messages in English or Brazilian Portuguese.
 
-Precisa do executável `soyyo` no PATH, ou do caminho dele em `soyyo.path`.
+You need the `soyyo` binary in the PATH, or its path in `soyyo.path`.

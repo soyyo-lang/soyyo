@@ -17,8 +17,10 @@ const (
 )
 
 type Failure struct {
-	Kind     string `json:"kind"` // assertion | error
+	Kind     string `json:"kind"`           // assertion | error
+	Code     string `json:"code,omitempty"` // código do catálogo, igual em todos os idiomas
 	Message  string `json:"message,omitempty"`
+	Hint     string `json:"hint,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Expected string `json:"expected,omitempty"`
 	Actual   string `json:"actual,omitempty"`
@@ -88,6 +90,8 @@ type Suite struct {
 	Scenarios []*Scenario `json:"scenarios"`
 	Perf      []*Perf     `json:"perf,omitempty"`
 	Error     string      `json:"error,omitempty"`
+	Hint      string      `json:"hint,omitempty"`
+	Code      string      `json:"code,omitempty"`
 	TraceID   string      `json:"trace_id,omitempty"`
 	SpanID    string      `json:"span_id,omitempty"`
 }

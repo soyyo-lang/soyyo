@@ -1,0 +1,6 @@
+[
+  { "name": "no item", "body": { "quantity": 1 } },
+  { "name": "no quantity", "body": { "item": "book" } },
+  { "name": "zero quantity", "body": { "item": "book", "quantity": 0 } },
+  { "name": "text as quantity", "body": { "item": "book", "quantity": "two" } }
+]

@@ -1,0 +1,634 @@
+{
+  "syntax.unexpected_char": {
+    "message": "unexpected character `{char}`",
+    "hint": "remove it, or put it inside quotes if it is part of a text"
+  },
+  "syntax.int_too_big": {
+    "message": "`{text}` is too big for an integer",
+    "hint": "put it in quotes to use it as text"
+  },
+  "syntax.unknown_unit": {
+    "message": "unknown unit `{unit}` in `{text}`",
+    "hint": "units are us, ms, s, m, h, kb, mb, gb and %, as in 500ms or 10kb"
+  },
+  "syntax.unclosed_string": {
+    "message": "this text has no closing quote",
+    "hint": "close it on the same line, or use \"\"\" ... \"\"\" for several lines"
+  },
+  "syntax.bad_unicode_escape": {
+    "message": "`\\u` needs four hexadecimal digits",
+    "hint": "write it like \\u00e9"
+  },
+  "syntax.bad_escape": {
+    "message": "`\\{char}` is not a valid escape",
+    "hint": "single quotes keep backslashes as they are, which is best for regex: '\\d+'"
+  },
+  "syntax.unclosed_interpolation": {
+    "message": "`${` is never closed",
+    "hint": "add the missing `}`, or write \\${ to get a literal ${"
+  },
+  "syntax.expected": {
+    "message": "expected {what}, found {found}",
+    "hint": "look just before this point: something is missing or left over"
+  },
+  "syntax.one_per_line": {
+    "message": "{found} is not expected here",
+    "hint": "the statement was already complete: start a new line, or remove what is left over"
+  },
+  "syntax.word_operator": {
+    "message": "`{word}` is not an operator",
+    "hint": "use `{op}`"
+  },
+  "syntax.no_interpolation": {
+    "message": "{what} can't contain ${...}",
+    "hint": "write the value directly: it is read before anything runs"
+  },
+  "syntax.unexpected_top": {
+    "message": "{found} can't start a declaration",
+    "hint": "a file has suite, use, var, let, component, before, after and scenario"
+  },
+  "syntax.extra_close": {
+    "message": "this `}` closes nothing",
+    "hint": "remove it, or check whether an earlier `}` closed the block too soon"
+  },
+  "syntax.step_at_top": {
+    "message": "steps can't run at file level",
+    "hint": "move it into before { ... } to run it once, before the scenarios"
+  },
+  "syntax.block_no_fields": {
+    "message": "`{block}` only takes steps, not the field `{field}`",
+    "hint": "options such as tags and timeout go directly in the scenario or in the suite"
+  },
+  "syntax.scenario_name": {
+    "message": "expected the scenario name in quotes, found {found}",
+    "hint": "for example: scenario \"creates an order\" { ... }"
+  },
+  "syntax.unknown_declaration": {
+    "message": "`{name}` is not something a file can declare",
+    "hint": "a file has suite, use, var, let, component, before, after and scenario"
+  },
+  "syntax.foreign_word": {
+    "message": "Soyyo has no `{name}`",
+    "hint": "the equivalent is {example}"
+  },
+  "syntax.no_if": {
+    "message": "there is no `if` in Soyyo",
+    "hint": "to skip a step or a scenario use the field when: condition; to test several inputs use for"
+  },
+  "syntax.unclosed_block": {
+    "message": "this `{` is never closed",
+    "hint": "add the missing `}`; `soyyo fmt` keeps the indentation right and makes this easy to spot"
+  },
+  "syntax.missing_close": {
+    "message": "`{keyword}` can't start here: the `{` from line {line} is still open",
+    "hint": "add a `}` before this line"
+  },
+  "syntax.assign_without_let": {
+    "message": "`{name} = ...` needs let",
+    "hint": "write: let {name} = ..."
+  },
+  "syntax.expected_step": {
+    "message": "expected a step, found {found}",
+    "hint": "a step looks like: http \"creates an order\" { post: \"...\" }"
+  },
+  "syntax.not_a_step": {
+    "message": "`{name}` is not a statement, and there is no { ... } after it to make it a step",
+    "hint": "a step looks like: action \"description\" { ... }"
+  },
+  "syntax.duplicate_field": {
+    "message": "`{field}` appears twice in this block",
+    "hint": "keep only one of them"
+  },
+  "syntax.missing_colon": {
+    "message": "expected `:` after `{field}`, found {found}",
+    "hint": "write {field}: {example}"
+  },
+  "syntax.missing_operand": {
+    "message": "there is nothing after `{op}`",
+    "hint": "write the value that goes on its right, or remove `{op}`"
+  },
+  "syntax.compare_in_object": {
+    "message": "fields use `:`, not `{op}`",
+    "hint": "write {field}: {example}"
+  },
+  "syntax.key_needs_quotes": {
+    "message": "a name with a hyphen needs quotes",
+    "hint": "for example: \"content-type\": \"application/json\""
+  },
+  "syntax.rest_last": {
+    "message": "`...` has to be the last item of the list",
+    "hint": "put the fixed items first: [1, 2, ...int]"
+  },
+  "syntax.trailing_in_interpolation": {
+    "message": "{found} is left over inside ${...}",
+    "hint": "keep a single value inside ${...}; compute anything complex with let first"
+  },
+  "format.unsafe": {
+    "message": "{file}: formatting would change what the file means, so nothing was written",
+    "hint": "this is a bug in soyyo; please report it with the file"
+  },
+  "module.cycle": {
+    "message": "`{path}` ends up importing this same file",
+    "hint": "move what both files need to a third one and import that"
+  },
+  "module.not_found": {
+    "message": "can't find `{path}`",
+    "hint": "the path is relative to this file; I looked for {full}"
+  },
+  "module.has_error": {
+    "message": "`{path}` has an error on line {line}: {message}",
+    "hint": "open that file and fix it; this one can't be checked until then"
+  },
+  "module.as_value": {
+    "message": "`{name}` is a module, not a value",
+    "hint": "use something from it, like {name}.something"
+  },
+  "module.no_member": {
+    "message": "the module `{module}` has no `{name}`",
+    "hint": "it has: {members}"
+  },
+  "module.component_as_value": {
+    "message": "`{name}` is a component, so it has to be called as a step",
+    "hint": "write {name} { ... }, or let result = {name} { ... }"
+  },
+  "name.duplicate": {
+    "message": "`{name}` is already defined in this file",
+    "hint": "pick another name or remove one of them"
+  },
+  "name.is_action": {
+    "message": "`{name}` is the name of a built-in action",
+    "hint": "pick another name"
+  },
+  "name.reserved": {
+    "message": "`{name}` is a field that every step has, so it can't be a parameter",
+    "hint": "pick another name, such as my_{name}"
+  },
+  "name.undefined": {
+    "message": "`{name}` is not defined",
+    "hint": "define it with let, or put it in quotes if it is text"
+  },
+  "function.unknown": {
+    "message": "there is no function `{name}`",
+    "hint": "`soyyo docs` lists the functions; an action like http is called with { }, not ( )"
+  },
+  "action.unknown": {
+    "message": "there is no action `{name}`",
+    "hint": "available: {actions}"
+  },
+  "action.needs_one_of": {
+    "message": "`{action}` needs one of these fields: {fields}",
+    "hint": "for example:\n{example}"
+  },
+  "field.unknown": {
+    "message": "`{field}` does not exist in {where}",
+    "hint": "available: {fields}"
+  },
+  "field.duration": {
+    "message": "`{field}` needs a duration",
+    "hint": "write a number with a unit: {field}: 5s"
+  },
+  "output.unknown": {
+    "message": "the result `{name}` has no field `{field}`",
+    "hint": "it has: {fields}"
+  },
+  "component.duplicate": {
+    "message": "there is already a component called `{name}`",
+    "hint": "rename or remove one of them"
+  },
+  "component.unknown_field": {
+    "message": "`{field}` can't be used directly in a component",
+    "hint": "only doc is accepted here; to receive a value declare a parameter"
+  },
+  "component.recursion": {
+    "message": "components are nested more than 50 levels deep",
+    "hint": "a component is probably calling itself"
+  },
+  "param.missing": {
+    "message": "`{component}` needs the parameter `{param}`",
+    "hint": "write {component} { {param}: ... }, or give the parameter a default in the component"
+  },
+  "scenario.duplicate": {
+    "message": "there is already a scenario called \"{name}\" in this file",
+    "hint": "reports and --match tell scenarios apart by name: rename one of them"
+  },
+  "scenario.same_names": {
+    "message": "every case of this scenario will have the same name",
+    "hint": "use {var} in the name, as in \"... ${{var}}\", to tell them apart in reports"
+  },
+  "scenario.empty": {
+    "message": "this scenario has no steps, so it always passes",
+    "hint": "add a step or a check, or remove it"
+  },
+  "cleanup.late": {
+    "message": "this `after` only counts if every step above it passes",
+    "hint": "put it right after the step that creates what it cleans up"
+  },
+  "return.outside": {
+    "message": "`return` only works inside a component",
+    "hint": "to stop a scenario early use when: on its steps"
+  },
+  "return.unreachable": {
+    "message": "nothing runs after `return`",
+    "hint": "move this line above it or remove it"
+  },
+  "string.raw_interpolation": {
+    "message": "${...} is not replaced inside single quotes",
+    "hint": "use double quotes if you want the value here"
+  },
+  "value.shape_as_data": {
+    "message": "`{shape}` describes what is accepted, so it can't be sent as data",
+    "hint": "use a concrete value here, and keep shapes in expect or after `is`"
+  },
+  "json.invalid": {
+    "message": "this is not valid JSON: {err}",
+    "hint": "print it with log to see what came"
+  },
+  "json.not_object": {
+    "message": "expected a JSON object, like {\"name\": \"value\"}",
+    "hint": "wrap the values in { }"
+  },
+  "regex.invalid": {
+    "message": "invalid regex: {err}",
+    "hint": "the syntax is RE2, which has no lookahead or backreferences"
+  },
+  "regex.not_text": {
+    "message": "`{op}` needs a text with the regex on its right",
+    "hint": "for example: =~'^ORD-\\d+$'"
+  },
+  "index.type": {
+    "message": "an index has to be an integer or a text, not {type}",
+    "hint": "use list[0], list[-1] or object[\"field\"]"
+  },
+  "index.not_number": {
+    "message": "this is a list with {count}, so it has no field `{index}`",
+    "hint": "pick an item first, as in [0].{index}, or use pluck(list, \"{index}\") to read it from every item"
+  },
+  "index.out_of_range": {
+    "message": "there is no item {index}: the list has {count}",
+    "hint": "the first item is [0] and the last one is [-1]; check the size first with len(...)"
+  },
+  "field.missing": {
+    "message": "there is no field `{field}`; there is: {fields}",
+    "hint": "if it may be missing, give a default: value.{field} ?? \"default\""
+  },
+  "field.of_null": {
+    "message": "can't read `{field}`: the value before it is null",
+    "hint": "if that is expected, give a default with ??"
+  },
+  "field.of_type": {
+    "message": "can't read `{field}` from {type}: {value}",
+    "hint": "only objects and lists have fields; if this is JSON in a text, use json(...)"
+  },
+  "op.negate": {
+    "message": "can't negate {type}",
+    "hint": "`-` works with numbers and durations"
+  },
+  "op.needs_bool": {
+    "message": "`{op}` joins true/false values, but got {type}",
+    "hint": "to combine shapes use a single `{single}`"
+  },
+  "op.in_needs_list": {
+    "message": "`in` needs a list on its right, not {type}",
+    "hint": "for example: status in [200, 201]"
+  },
+  "op.types": {
+    "message": "can't do {left} {op} {right}",
+    "hint": "convert one side first with int(...), number(...) or string(...)"
+  },
+  "op.concat": {
+    "message": "can't add {type} to a text",
+    "hint": "use \"${...}\" to build texts"
+  },
+  "op.div_zero": {
+    "message": "division by zero",
+    "hint": "check the divisor before dividing"
+  },
+  "function.usage": {
+    "message": "wrong arguments for {name}",
+    "hint": "usage: {usage}"
+  },
+  "function.argument": {
+    "message": "argument {n} of {name} has to be {want}, not {type}",
+    "hint": "usage: {usage}"
+  },
+  "function.item": {
+    "message": "item {n}: {err}",
+    "hint": "check that every item of the list has the same format"
+  },
+  "function.sort_mixed": {
+    "message": "can't sort a list that mixes types",
+    "hint": "sort only numbers or only texts"
+  },
+  "function.range_max": {
+    "message": "range goes up to 1,000,000",
+    "hint": "use repeat to run a scenario many times"
+  },
+  "env.missing": {
+    "message": "the environment variable {name} is not set",
+    "hint": "run with {name}=... soyyo run, or give a default: env(\"{name}\", \"default\")"
+  },
+  "file.not_found": {
+    "message": "can't find the file {path}",
+    "hint": "paths are relative to the .soyyo file"
+  },
+  "number.invalid": {
+    "message": "`{value}` is not {want}",
+    "hint": "remove anything that is not a digit, or extract it first with find(text, '(\\d+)')"
+  },
+  "field.type": {
+    "message": "`{field}` has to be {want}, not {type}",
+    "hint": "for example: {example}"
+  },
+  "http.two_methods": {
+    "message": "use only one method: this step has `{a}` and `{b}`",
+    "hint": "split it into two http steps"
+  },
+  "http.bad_url": {
+    "message": "`{url}` is not a complete URL",
+    "hint": "it has to start with http:// or https://; if it comes from a var, check its value"
+  },
+  "http.body_kinds": {
+    "message": "use only one of body, form and multipart",
+    "hint": "body sends JSON, form sends a web form, multipart sends files"
+  },
+  "http.auth": {
+    "message": "I don't understand this auth",
+    "hint": "use { bearer: token } or { basic: [user, password] }"
+  },
+  "http.read_body": {
+    "message": "the connection dropped while reading the response: {err}",
+    "hint": "the service may have crashed mid-response; look at its logs"
+  },
+  "response.too_large": {
+    "message": "the response is larger than {max}",
+    "hint": "ask for less data, with paging or a filter"
+  },
+  "exec.empty": {
+    "message": "`cmd` is empty",
+    "hint": "for example: cmd: \"ls -la\" or cmd: [\"ls\", \"-la\"]"
+  },
+  "exec.not_found": {
+    "message": "can't find the program `{program}`",
+    "hint": "check that it is installed and in the PATH; a path like ./tool is relative to the .soyyo file"
+  },
+  "exec.interrupted": {
+    "message": "the command was interrupted before finishing",
+    "hint": "if it is supposed to take this long, raise timeout; for a server use background: true"
+  },
+  "plugin.failed": {
+    "message": "the plugin {plugin} failed ({err}): {stderr}",
+    "hint": "run it by hand, sending the JSON through standard input, to see the full error"
+  },
+  "plugin.bad_output": {
+    "message": "the plugin {plugin} did not write a JSON object to standard output",
+    "hint": "print only the result there, like {\"value\": 1}; send logs to stderr"
+  },
+  "plugin.invalid": {
+    "message": "the plugin {plugin} needs a path or a list",
+    "hint": "for example: plugin {plugin} = [\"python3\", \"./{plugin}.py\"]"
+  },
+  "sql.no_dsn": {
+    "message": "`dsn` is missing or empty",
+    "hint": "for example: dsn: \"postgres://user:password@localhost:5432/db\""
+  },
+  "sql.bad_dsn": {
+    "message": "this `dsn` is not a valid URL",
+    "hint": "use postgres://user:password@host:5432/db; special characters in the password go through url_encode(...)"
+  },
+  "sql.driver": {
+    "message": "`{scheme}` databases are not supported natively",
+    "hint": "only PostgreSQL is built in (postgres://...); for others, use a plugin"
+  },
+  "sql.query_or_script": {
+    "message": "use `query` or `script`, not both",
+    "hint": "query returns rows and accepts args; script runs several commands"
+  },
+  "sql.script_args": {
+    "message": "`script` does not accept args",
+    "hint": "use query for a single command with parameters"
+  },
+  "sql.interrupted": {
+    "message": "the query was interrupted before finishing",
+    "hint": "raise timeout, or check whether another transaction is holding a lock"
+  },
+  "pg.error": {
+    "message": "PostgreSQL: {message} (SQLSTATE {state})",
+    "hint": "the message comes from the database; try the same command in psql"
+  },
+  "pg.no_tls": {
+    "message": "the server does not accept TLS, but sslmode={mode} requires it",
+    "hint": "use sslmode=disable for a local database"
+  },
+  "pg.auth_unsupported": {
+    "message": "the server asked for an authentication method that is not supported: {method}",
+    "hint": "configure scram-sha-256 or md5 for this user in pg_hba.conf"
+  },
+  "pg.protocol": {
+    "message": "the server at this address does not answer like PostgreSQL",
+    "hint": "check the host and port in dsn"
+  },
+  "pg.server_proof": {
+    "message": "the server could not prove it knows the password",
+    "hint": "this may be another server at the same address; check dsn"
+  },
+  "redis.bad_url": {
+    "message": "this Redis `url` is not valid",
+    "hint": "use redis://:password@host:6379/0, or rediss:// for TLS"
+  },
+  "redis.error": {
+    "message": "Redis: {message}",
+    "hint": "the message comes from Redis; if it says NOAUTH, put the password in the url"
+  },
+  "redis.protocol": {
+    "message": "the server at this address does not answer like Redis",
+    "hint": "check the host and port in url"
+  },
+  "net.refused": {
+    "message": "nothing is listening at {address}",
+    "hint": "check that the service is running; if it is still starting, add eventually: 30s to this step"
+  },
+  "net.dns": {
+    "message": "can't find the host {host}",
+    "hint": "check the spelling, the network and the VPN; inside Docker, use the service name"
+  },
+  "net.tls": {
+    "message": "can't establish a secure connection: {err}",
+    "hint": "for a self-signed certificate in a test environment, add insecure: true"
+  },
+  "net.closed": {
+    "message": "the server closed the connection without answering",
+    "hint": "it may have crashed, or this port may speak another protocol, such as https"
+  },
+  "net.other": {
+    "message": "the connection failed: {err}",
+    "hint": "check the address and the network"
+  },
+  "step.timeout": {
+    "message": "no answer within {limit}",
+    "hint": "raise timeout on this step if that is normal, or look at why the service is slow"
+  },
+  "scenario.timeout": {
+    "message": "the scenario went over its limit of {limit}",
+    "hint": "raise timeout, or look in the report for the step that took longest"
+  },
+  "run.interrupted": {
+    "message": "the run was interrupted",
+    "hint": "the cleanup in after still ran"
+  },
+  "step.eventually": {
+    "message": "it did not happen within {limit} ({attempts})",
+    "hint": "the last result is shown; if it only needs more time, raise eventually"
+  },
+  "list.expected": {
+    "message": "`{field}` has to be a text or a list of texts, not {type}",
+    "hint": "for example: {field}: [\"a\", \"b\"]"
+  },
+  "suite.before_failed": {
+    "message": "before failed, so no scenario ran",
+    "hint": "fix the step below first"
+  },
+  "suite.cleanup_failed": {
+    "message": "the scenarios finished, but the cleanup in after failed",
+    "hint": "something may have been left behind; see the step below"
+  },
+  "for.not_list": {
+    "message": "`for` needs a list, not {type}",
+    "hint": "for example: for c in [1, 2]; for a JSON file use json(file(\"cases.json\"))"
+  },
+  "repeat.invalid": {
+    "message": "`repeat` has to be an integer greater than zero",
+    "hint": "for example: repeat: 100"
+  },
+  "when.not_bool": {
+    "message": "`when` has to be true or false, but it is {type}",
+    "hint": "compare something: when: env(\"CI\", \"\") != \"\""
+  },
+  "check.shape": {
+    "message": "a shape can't be compared with `{op}`",
+    "hint": "use is: check {left} is ..."
+  },
+  "check.not_bool": {
+    "message": "check needs something true or false, but got {type}",
+    "hint": "compare it: check a == b, or check value is shape"
+  },
+  "check.false": {
+    "message": "the condition is false",
+    "hint": "split it into several checks to see which part fails"
+  },
+  "cli.unknown_language": {
+    "message": "there is no language `{lang}`",
+    "hint": "available: {available}"
+  },
+  "cli.unknown_command": {
+    "message": "there is no command `{name}`",
+    "hint": "see them all with soyyo help"
+  },
+  "cli.unknown_flag": {
+    "message": "there is no option {flag}",
+    "hint": "see the options with soyyo help"
+  },
+  "cli.flag_needs_value": {
+    "message": "{flag} needs a value",
+    "hint": "write {flag} VALUE; soyyo help shows an example"
+  },
+  "cli.flag_bad_value": {
+    "message": "`{value}` does not work for {flag}",
+    "hint": "soyyo help shows what {flag} accepts"
+  },
+  "cli.path_not_found": {
+    "message": "can't find {path}",
+    "hint": "check the path; it is relative to the current folder"
+  },
+  "cli.no_files": {
+    "message": "there is no .soyyo file here",
+    "hint": "create an example with soyyo init, or say where the tests are: soyyo run folder"
+  },
+  "cli.no_scenario_at_line": {
+    "message": "{file} has no scenario at line {line}",
+    "hint": "soyyo list {file} shows the line of each one"
+  },
+  "cli.no_scenario": {
+    "message": "no scenario matched",
+    "hint": "check --tag and --match; soyyo list shows names and tags"
+  },
+  "cli.percent": {
+    "message": "`{value}` is not a percentage",
+    "hint": "write something like 20%"
+  },
+  "cli.bad_var": {
+    "message": "--var needs name=value, but got `{value}`",
+    "hint": "for example: --var base_url=http://localhost:8080"
+  },
+  "cli.unknown_var": {
+    "message": "no file declares var {names}",
+    "hint": "check the spelling; only var can be changed with --var, not let"
+  },
+  "cli.bad_report": {
+    "message": "--report needs type=file, but got `{value}`",
+    "hint": "the types are html, junit and json: --report html=report.html"
+  },
+  "cli.needs_baseline": {
+    "message": "--max-regression compares with a previous run, so it needs --baseline",
+    "hint": "save one with --report json=before.json and pass --baseline before.json"
+  },
+  "cli.report_write": {
+    "message": "can't write the report: {err}",
+    "hint": "check that the folder exists and can be written to"
+  },
+  "cli.report_usage": {
+    "message": "tell me which run to read and what to create",
+    "hint": "soyyo report run.json --html report.html"
+  },
+  "cli.compare_usage": {
+    "message": "tell me which two runs to compare",
+    "hint": "soyyo compare before.json after.json"
+  },
+  "cli.file_exists": {
+    "message": "{path} already exists, so I did not touch it",
+    "hint": "pass another folder: soyyo init folder"
+  },
+  "cli.otel_failed": {
+    "message": "OpenTelemetry did not get the data: {err}",
+    "hint": "the test result is not affected; check the collector address"
+  },
+  "cli.read_file": {
+    "message": "can't read {path}: {err}",
+    "hint": "check the path and the permissions"
+  },
+  "report.not_ours": {
+    "message": "{path} is not a JSON report from soyyo",
+    "hint": "create one with soyyo run --report json={path}"
+  },
+  "mcp.outside_root": {
+    "message": "{path} is outside the server root ({root})",
+    "hint": "use a path inside it, or start the server with another --root"
+  },
+  "mcp.bad_arguments": {
+    "message": "invalid arguments: {err}",
+    "hint": "follow the tool's inputSchema"
+  },
+  "mcp.no_topic": {
+    "message": "there is no action `{topic}`",
+    "hint": "call it without topic to read the whole guide"
+  },
+  "mcp.no_source": {
+    "message": "`source` is missing",
+    "hint": "send the content of a .soyyo file"
+  },
+  "mcp.html_name": {
+    "message": "html_report has to end in .html",
+    "hint": "for example: out/report.html"
+  },
+  "mcp.no_scenario": {
+    "message": "no scenario matched",
+    "hint": "check paths, tags and match; soyyo_list shows what exists"
+  },
+  "mcp.time_limit": {
+    "message": "the run went over {limit}",
+    "hint": "raise timeout_seconds, or choose fewer scenarios with match or tags"
+  },
+  "mcp.internal": {
+    "message": "internal error: {err}",
+    "hint": "this is a bug in soyyo; please report it"
+  }
+}

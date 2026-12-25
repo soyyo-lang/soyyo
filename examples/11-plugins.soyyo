@@ -1,0 +1,9 @@
+# A new action from any program that reads and writes JSON.
+suite "Plugins"
+
+plugin reverse = ["python3", "./plugins/reverse.py"]
+
+scenario "calls a plugin like any other action" {
+  # expect, eventually, timeout and when work here too.
+  reverse "turns the text around" { text: "oyyos", expect { text: "soyyo" } }
+}

@@ -2,7 +2,7 @@
 # Se há código alterado, só deixa encerrar quando lint e testes passam.
 # Sem mudança desde a última verificação que passou, sai na hora.
 cd "$CLAUDE_PROJECT_DIR" || exit 0
-files() { git ls-files -m -o --exclude-standard -- '*.go' '*.soyyo' '*.html' 'docs/*.md' go.mod; }
+files() { git ls-files -m -o --exclude-standard -- '*.go' '*.soyyo' '*.html' 'internal/i18n/locales/*' 'testdata/messages/*' go.mod; }
 [ -n "$(files)" ] || exit 0
 stamp="$(git rev-parse --git-dir)/soyyo-check"
 state="$(files | while IFS= read -r f; do echo "$f"; [ -f "$f" ] && git hash-object "$f"; done | git hash-object --stdin)"

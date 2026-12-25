@@ -1,0 +1,5 @@
+{
+  "Couldn't start \"{0} lsp\". Check that soyyo is installed, or change soyyo.path.": "Não consegui iniciar \"{0} lsp\". Confira se o soyyo está instalado ou ajuste soyyo.path.",
+  "Open settings": "Abrir configuração",
+  "Trust this folder before running tests: they can run commands.": "Confie nesta pasta antes de rodar testes: eles podem executar comandos."
+}

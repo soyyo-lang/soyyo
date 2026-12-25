@@ -12,7 +12,7 @@ import (
 // sym é um nome visível em um ponto do arquivo.
 type sym struct {
 	name   string
-	kind   string // let, var, parâmetro, for, módulo, plugin
+	kind   string // let, var, param, for, module, plugin
 	action []string
 	path   string // módulo: caminho do use
 	pos    lang.Pos
@@ -82,7 +82,7 @@ func (f *frame) end() {
 	}
 	switch {
 	case f.kind == "params" && isID(s[0]):
-		f.pend = append(f.pend, sym{name: s[0].Text, kind: "parâmetro", pos: s[0].Pos})
+		f.pend = append(f.pend, sym{name: s[0].Text, kind: "param", pos: s[0].Pos})
 	case (f.kind == "top" || f.kind == "body") && len(s) >= 2 && isID(s[0], "let", "var", "plugin") && isID(s[1]):
 		v := sym{name: s[1].Text, kind: s[0].Text, pos: s[1].Pos}
 		if f.kind == "body" {
@@ -91,7 +91,7 @@ func (f *frame) end() {
 		f.vars = append(f.vars, v)
 	case f.kind == "top" && isID(s[0], "use") && len(s) >= 2 && s[1].Kind == lang.STRING:
 		p := strings.Trim(s[1].Text, `"'`)
-		v := sym{name: strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".soyyo"), kind: "módulo", path: p, pos: s[1].Pos}
+		v := sym{name: strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".soyyo"), kind: "module", path: p, pos: s[1].Pos}
 		if len(s) >= 4 && isID(s[2], "as") {
 			v.name, v.pos = s[3].Text, s[3].Pos
 		}

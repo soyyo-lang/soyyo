@@ -1,0 +1,9 @@
+scenario "first" {
+  http {
+    get: "http://localhost"
+    expect { status: 200 }
+}
+
+scenario "second" {
+  log "I am inside the first one"
+}

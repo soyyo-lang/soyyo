@@ -8,35 +8,18 @@ import (
 	"sort"
 	"strings"
 
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
 )
 
-var keywordDocs = map[string]string{
-	"suite":     "Nome e opções do arquivo: `suite \"nome\" { tags: [\"api\"] }`",
-	"use":       "Importa outro arquivo: `use \"lib/x.soyyo\" as x`",
-	"var":       "Valor que `--var nome=...` pode trocar",
-	"let":       "Dá nome a um valor ou ao resultado de um passo",
-	"plugin":    "Cria uma ação a partir de um programa externo: `plugin kafka = \"./kafka.py\"`",
-	"component": "Passos reutilizáveis: `component login(user) { ... return { ... } }`",
-	"scenario":  "Um teste. Com `for c in lista` roda uma vez por item",
-	"before":    "Roda uma vez antes dos cenários; seus `let` valem em todos eles. `before each` roda antes de cada um",
-	"after":     "Limpeza. Dentro de um cenário, roda no fim dele, mesmo depois de uma falha",
-	"parallel":  "Roda as instruções do bloco ao mesmo tempo",
-	"check":     "Compara valores: `check a == b, \"mensagem\"`",
-	"log":       "Mostra um texto na saída",
-	"return":    "Resultado do componente",
-	"for":       "`for item in lista` repete o passo ou o cenário",
-	"is":        "`valor is forma` dá true ou false",
-	"in":        "`valor in lista` dá true ou false",
-	"true":      "", "false": "", "null": "Valor nulo do JSON. Para campo inexistente use `absent`",
-}
+func keywordDoc(k string) string { return label("keyword." + k) }
+func fieldDoc(k string) string   { return label("field." + k) }
 
-var fieldDocs = map[string]string{
-	"expect": "Forma esperada do resultado. Mostra todas as diferenças de uma vez", "eventually": "Tenta de novo até passar ou acabar o prazo, ex.: `5s`",
-	"every": "Intervalo entre tentativas do `eventually` (padrão 250ms)", "timeout": "Limite de tempo, ex.: `2s`", "when": "Só roda se a condição for verdadeira",
-	"tags": "Lista usada por `--tag`", "repeat": "Quantas vezes executar", "lock": "Cenários com o mesmo lock nunca rodam juntos", "perf": "Limites de desempenho: `{ p95: <300ms }`",
-	"doc": "Descrição", "serial": "`true` roda os cenários deste arquivo em ordem, um por vez",
-	"p50": "Mediana", "p90": "Percentil 90", "p95": "Percentil 95", "p99": "Percentil 99", "min": "Menor tempo", "max": "Maior tempo", "mean": "Média", "error_rate": "Fração de falhas, ex.: `<1%`",
+func label(k string) string {
+	if !i18n.Has(k) {
+		return ""
+	}
+	return i18n.T(k)
 }
 
 // module acha o arquivo por trás de um nome de módulo.
@@ -50,7 +33,7 @@ func (s *server) component(d *doc, sc *scan, a []string) (*lang.Component, strin
 	f, path := s.file(d.path), d.path
 	if len(a) == 2 {
 		v := sc.find(a[0])
-		if v == nil || v.kind != "módulo" {
+		if v == nil || v.kind != "module" {
 			return nil, ""
 		}
 		f, path = s.module(d, v)
@@ -90,7 +73,7 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 	f := sc.top()
 	meta := func(l []string) {
 		for _, n := range l {
-			o = append(o, lang.FieldSpec{Name: n, Doc: fieldDocs[n]})
+			o = append(o, lang.FieldSpec{Name: n, Doc: fieldDoc(n)})
 		}
 	}
 	switch f.kind {
@@ -105,9 +88,9 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 			o = append(o, a.Fields...)
 		} else if c, _ := s.component(d, sc, f.action); c != nil {
 			for _, p := range c.Params {
-				t := "Parâmetro obrigatório"
+				t := i18n.T("lsp.param_required")
 				if p.Default != nil {
-					t = "Parâmetro opcional"
+					t = i18n.T("lsp.param_optional")
 				}
 				o = append(o, lang.FieldSpec{Name: p.Name, Doc: t})
 			}
@@ -127,14 +110,14 @@ func componentMD(c *lang.Component) string {
 
 func actionMD(a *lang.ActionSpec) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "**%s**: %s\n\nCampos: ", a.Name, a.Doc)
+	fmt.Fprintf(&b, "**%s**: %s\n\n%s: ", a.Name, a.Doc, i18n.T("docs.fields"))
 	for i, f := range a.Fields {
 		if i > 0 {
 			b.WriteString(", ")
 		}
 		b.WriteString("`" + f.Name + "`")
 	}
-	b.WriteString("\n\nResultado: ")
+	b.WriteString("\n\n" + i18n.T("docs.result") + ": ")
 	for i, f := range a.Outputs {
 		if i > 0 {
 			b.WriteString(", ")
@@ -175,7 +158,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 		return nil
 	}
 	kw := func() *targetInfo {
-		if k := keywordDocs[w]; k != "" && p.idx == 0 {
+		if k := keywordDoc(w); k != "" && p.idx == 0 {
 			return &targetInfo{md: "**" + w + "**: " + k}
 		}
 		return nil
@@ -199,7 +182,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 				return t
 			}
 			if f.name == "scenario" && len(f.stmt) == 0 && slices.Contains(lang.ScenarioMeta, w) {
-				return &targetInfo{md: "**" + w + "**: " + fieldDocs[w]}
+				return &targetInfo{md: "**" + w + "**: " + fieldDoc(w)}
 			}
 			if a := s.reg.Actions[w]; a != nil {
 				return &targetInfo{md: actionMD(a)}
@@ -234,7 +217,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 	if v == nil || p.idx != 1 {
 		return nil
 	}
-	if v.kind == "módulo" {
+	if v.kind == "module" {
 		m, path := s.module(d, v)
 		if m == nil {
 			return nil
@@ -265,9 +248,9 @@ func codeLine(src string, n int) string {
 }
 
 func (s *server) symTarget(d *doc, v *sym) *targetInfo {
-	if v.kind == "módulo" {
+	if v.kind == "module" {
 		m, path := s.module(d, v)
-		md := "módulo `" + v.path + "`"
+		md := i18n.T("lsp.module", "path", v.path)
 		if m != nil {
 			for _, c := range m.Components {
 				md += "\n- `" + signature(c) + "`"
@@ -360,7 +343,7 @@ func (s *server) complete(d *doc, at0 position) any {
 		if v == nil || p.idx != 1 || p.keyPos() {
 			return done()
 		}
-		if v.kind == "módulo" {
+		if v.kind == "module" {
 			m, _ := s.module(d, v)
 			if p.actionPos() {
 				comps("", m)
@@ -379,10 +362,14 @@ func (s *server) complete(d *doc, at0 position) any {
 	}
 	exprs := func(rank int) {
 		for _, v := range p.visible() {
-			if v.kind == "módulo" {
+			if v.kind == "module" {
 				add(rank, v.name, kModule, v.path, "", "")
 			} else if v.kind != "plugin" {
-				add(rank, v.name, kVar, v.kind, codeLine(d.text, v.pos.Line), "")
+				kind := v.kind
+				if kind == "param" {
+					kind = i18n.T("lsp.kind.param")
+				}
+				add(rank, v.name, kVar, kind, codeLine(d.text, v.pos.Line), "")
 			}
 		}
 		for n, x := range s.reg.Funcs {
@@ -398,21 +385,21 @@ func (s *server) complete(d *doc, at0 position) any {
 			"scenario": "scenario \"$1\" {\n  $0\n}", "suite": "suite \"$1\" { tags: [\"$2\"] }", "use": "use \"$1\" as $2", "var": "var $1 = $0", "let": "let $1 = $0",
 			"component": "component $1($2) {\n  $0\n}", "before": "before {\n  $0\n}", "after": "after {\n  $0\n}", "plugin": "plugin $1 = \"$2\"",
 		} {
-			add(1, k, kKeyword, "", keywordDocs[k], ins)
+			add(1, k, kKeyword, "", keywordDoc(k), ins)
 		}
-		add(2, "before each", kKeyword, "", "Roda antes de cada cenário", "before each {\n  $0\n}")
-		add(2, "after each", kKeyword, "", "Roda depois de cada cenário", "after each {\n  $0\n}")
+		add(2, "before each", kKeyword, "", keywordDoc("before each"), "before each {\n  $0\n}")
+		add(2, "after each", kKeyword, "", keywordDoc("after each"), "after each {\n  $0\n}")
 	case p.actionPos():
 		for n, a := range s.reg.Actions {
 			ins := n + " \"$1\" {\n  $0\n}"
 			if n == "http" {
 				ins = "http \"$1\" {\n  ${2|get,post,put,patch,delete|}: \"$3\"\n  expect { status: ${4:200} }\n}$0"
 			}
-			add(1, n, kFunc, "ação", actionMD(a), ins)
+			add(1, n, kFunc, i18n.T("lsp.action"), actionMD(a), ins)
 		}
 		comps("", s.file(d.path))
 		for _, v := range p.visible() {
-			if v.kind == "módulo" {
+			if v.kind == "module" {
 				m, _ := s.module(d, &v)
 				comps(v.name+".", m)
 				add(2, v.name, kModule, v.path, "", "")
@@ -427,14 +414,14 @@ func (s *server) complete(d *doc, at0 position) any {
 		kws := map[string]string{"let": "let $1 = $0", "check": "check $0", "parallel": "parallel {\n  $0\n}", "after": "after {\n  $0\n}", "log": "log \"$0\""}
 		if p.frames[1].name == "component" {
 			kws["return"] = "return $0"
-			add(3, "doc", kField, "", fieldDocs["doc"], "doc: \"$0\"")
+			add(3, "doc", kField, "", fieldDoc("doc"), "doc: \"$0\"")
 		}
 		for k, ins := range kws {
-			add(2, k, kKeyword, "", keywordDocs[k], ins)
+			add(2, k, kKeyword, "", keywordDoc(k), ins)
 		}
 		if f.name == "scenario" {
 			for _, k := range lang.ScenarioMeta {
-				add(3, k, kField, "opção do cenário", fieldDocs[k], k+": $0")
+				add(3, k, kField, i18n.T("lsp.scenario_option"), fieldDoc(k), k+": $0")
 			}
 		}
 	case p.keyPos():
@@ -462,7 +449,7 @@ func (s *server) complete(d *doc, at0 position) any {
 		if n := len(f.stmt); n > 0 && (f.kind == "body" || f.kind == "top") {
 			if last := f.stmt[n-1]; isID(last, "let", "var", "for", "plugin") || last.Kind == lang.STRING || isOp(last, "}") {
 				if last.Kind == lang.STRING {
-					add(1, "for", kKeyword, "", keywordDocs["for"], "for $1 in $0")
+					add(1, "for", kKeyword, "", keywordDoc("for"), "for $1 in $0")
 				}
 				break
 			}
@@ -491,7 +478,7 @@ func (s *server) completePath(d *doc, p *point, off int, add func(int, string, i
 			continue
 		}
 		if e.IsDir() {
-			add(2, e.Name()+"/", kFile, "pasta", "", "")
+			add(2, e.Name()+"/", kFile, i18n.T("lsp.folder"), "", "")
 		} else if strings.HasSuffix(e.Name(), ".soyyo") {
 			add(1, e.Name(), kFile, "", "", "")
 		}

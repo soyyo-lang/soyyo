@@ -17,9 +17,9 @@ impl zed::Extension for Soyyo {
             .ok()
             .and_then(|s| s.binary);
         let (path, args) = binary.map(|b| (b.path, b.arguments)).unwrap_or_default();
-        let command = path.or_else(|| worktree.which("soyyo")).ok_or(
-            "não encontrei o executável `soyyo`: coloque-o no PATH ou configure lsp.soyyo.binary.path",
-        )?;
+        let command = path
+            .or_else(|| worktree.which("soyyo"))
+            .ok_or("can't find `soyyo`: put it in the PATH, or set lsp.soyyo.binary.path")?;
         Ok(zed::Command {
             command,
             args: args.unwrap_or_else(|| vec!["lsp".into()]),

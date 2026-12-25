@@ -1,0 +1,16 @@
+testdata/messages/unclosed-text.soyyo:2:7: erro: este texto não tem aspas de fechamento  [syntax.unclosed_string]
+     2 |   log "no end
+       |       ^
+  dica: feche na mesma linha, ou use """ ... """ para várias linhas
+
+testdata/messages/unclosed-text.soyyo:3:19: erro: `\d` não é um escape válido  [syntax.bad_escape]
+     3 |   log "bad escape \d"
+       |                   ^
+  dica: aspas simples mantêm as barras como estão, o melhor para regex: '\d+'
+
+testdata/messages/unclosed-text.soyyo:4:7: erro: unidade desconhecida `dias` em `5dias`  [syntax.unknown_unit]
+     4 |   log 5dias
+       |       ^^^^^
+  dica: as unidades são us, ms, s, m, h, kb, mb, gb e %, como em 500ms ou 10kb
+
+3 erros

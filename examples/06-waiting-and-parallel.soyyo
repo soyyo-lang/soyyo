@@ -1,0 +1,40 @@
+# Things that take time: wait for them without sleep, and run steps at the same time.
+suite "Waiting and parallel steps" { tags: ["api"] }
+
+use "lib/server.soyyo" as server
+use "lib/shop.soyyo" as shop
+
+before {
+  let api = server.start {}
+  let session = shop.login { user: "ana", base: api.base }
+}
+
+scenario "waits for something to happen" {
+  # Tries again until expect passes or 5s go by. Much faster than a fixed sleep.
+  http {
+    get: "${api.base}/unstable/${uuid()}"
+    eventually: 5s
+    every: 50ms
+    expect { status: 200, body.attempt: 3 }
+  }
+}
+
+scenario "waits for a port" {
+  let address = replace(api.base, "http://", "")
+  tcp { address: address, eventually: 10s }
+}
+
+scenario "runs steps at the same time" {
+  parallel {
+    let book = shop.temporary_order { token: session.token, item: "book", base: api.base }
+    let pen = shop.temporary_order { token: session.token, item: "pen", base: api.base }
+  }
+
+  # What was named inside parallel can be used after it.
+  check book.id != pen.id
+}
+
+scenario "has limits" {
+  timeout: 20s  # the whole scenario
+  http { get: "${api.base}/health", timeout: 2s }  # each attempt of this step
+}

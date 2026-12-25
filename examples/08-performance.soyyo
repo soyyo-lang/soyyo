@@ -1,0 +1,17 @@
+# Repeat a scenario and set limits on its times. See the report: soyyo run ... --report html=out.html
+suite "Performance" { tags: ["api", "perf"] }
+
+use "lib/server.soyyo" as server
+use "lib/shop.soyyo" as shop
+
+before {
+  let api = server.start {}
+  let session = shop.login { user: "ana", base: api.base }
+}
+
+scenario "listing orders is fast" {
+  repeat: 100
+  perf: { p50: <500ms, p95: <1s, error_rate: <1% }
+
+  http "list" { get: "${api.base}/orders", query: { item: "none" }, auth: { bearer: session.token }, expect { body.count: 0 } }
+}

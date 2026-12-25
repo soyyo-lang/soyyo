@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"soyyo/internal/engine"
+	"soyyo/internal/i18n"
 )
 
 // pb é um codificador protobuf mínimo; cobre só o que o OTLP usa.
@@ -132,7 +133,7 @@ func (o *OTLP) post(signal string, body []byte) error {
 			if resp.StatusCode < 300 {
 				return nil
 			}
-			last = fmt.Errorf("%s respondeu %s: %q", u, resp.Status, msg)
+			last = fmt.Errorf("%s: %s %q", u, resp.Status, msg)
 			if resp.StatusCode < 500 && resp.StatusCode != 429 {
 				return last
 			}
@@ -210,7 +211,7 @@ func failText(f engine.Failure) string {
 	if f.Expected == "" && f.Actual == "" {
 		return f.Message
 	}
-	s := fmt.Sprintf("%s: esperado %s, obtido %s", f.Path, f.Expected, f.Actual)
+	s := i18n.T("run.fail_line", "path", f.Path, "want", f.Expected, "got", f.Actual)
 	if f.Message != "" {
 		s = f.Message + " | " + s
 	}
@@ -293,7 +294,7 @@ func (o *OTLP) Export(r *engine.Result) error {
 		}
 	}
 	if err := o.post("metrics", o.metrics(r)); err != nil {
-		return fmt.Errorf("métricas: %w", err)
+		return fmt.Errorf("metrics: %w", err)
 	}
 	return nil
 }

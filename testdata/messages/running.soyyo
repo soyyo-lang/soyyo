@@ -1,0 +1,51 @@
+# Every scenario fails on purpose, to show what a failure says.
+suite "Running" { serial: true }
+
+scenario "shape of the result" {
+  let r = { id: "7", name: "Ana", itens: [{ price: 10 }, { price: -1 }], mail: "ana@" }
+  check r is { id: 7, nome: "Ana", itens: len(3) & [...{ price: >0 }], mail: email }
+}
+
+scenario "every item" {
+  check [{ price: 10 }, { price: -1 }, { price: "5" }] is [...{ price: >0 }]
+}
+
+scenario "long texts" {
+  check "the quick brown fox jumps over the lazy dog" == "the quick brown fox jumped over the lazy dog"
+}
+
+scenario "field that does not exist" {
+  let r = { status: 200 }
+  check r.staus == 200
+}
+
+scenario "index" {
+  let r = { items: [1, 2] }
+  check r.items.id == 1
+}
+
+scenario "mixing types" { check "total: " + 10 == "" }
+
+scenario "connection refused" { http { get: "http://127.0.0.1:1/orders" } }
+
+scenario "unknown host" { http { get: "http://no-such-host.invalid/" } }
+
+scenario "incomplete URL" { http { get: "localhost:8080/orders" } }
+
+scenario "missing program" { exec { cmd: ["no-such-program"] } }
+
+scenario "exit code" { exec { cmd: "exit 3" } }
+
+scenario "too slow" { exec { cmd: "sleep 5", timeout: 50ms } }
+
+scenario "never happens" { exec { cmd: "echo waiting", eventually: 60ms, every: 20ms, expect { out: "done\n" } } }
+
+scenario "missing variable" { log env("SOYYO_NOT_SET") }
+
+scenario "sending a shape" { http { post: "http://127.0.0.1:1", body: { id: int } } }
+
+scenario "wrong type" { exec { cmd: "ls", env: "A=1" } }
+
+scenario "argument" { log upper(5) }
+
+scenario "message of your own" { check 1 == 2, "the total has to include shipping" }

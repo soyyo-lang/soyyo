@@ -1,0 +1,634 @@
+{
+  "syntax.unexpected_char": {
+    "message": "caractere inesperado `{char}`",
+    "hint": "remova-o, ou coloque-o entre aspas se fizer parte de um texto"
+  },
+  "syntax.int_too_big": {
+    "message": "`{text}` é grande demais para um inteiro",
+    "hint": "coloque entre aspas para usar como texto"
+  },
+  "syntax.unknown_unit": {
+    "message": "unidade desconhecida `{unit}` em `{text}`",
+    "hint": "as unidades são us, ms, s, m, h, kb, mb, gb e %, como em 500ms ou 10kb"
+  },
+  "syntax.unclosed_string": {
+    "message": "este texto não tem aspas de fechamento",
+    "hint": "feche na mesma linha, ou use \"\"\" ... \"\"\" para várias linhas"
+  },
+  "syntax.bad_unicode_escape": {
+    "message": "`\\u` precisa de quatro dígitos hexadecimais",
+    "hint": "escreva como \\u00e9"
+  },
+  "syntax.bad_escape": {
+    "message": "`\\{char}` não é um escape válido",
+    "hint": "aspas simples mantêm as barras como estão, o melhor para regex: '\\d+'"
+  },
+  "syntax.unclosed_interpolation": {
+    "message": "`${` nunca é fechado",
+    "hint": "acrescente o `}` que falta, ou escreva \\${ para obter um ${ literal"
+  },
+  "syntax.expected": {
+    "message": "esperava {what}, encontrei {found}",
+    "hint": "olhe logo antes deste ponto: algo falta ou sobra"
+  },
+  "syntax.one_per_line": {
+    "message": "não esperava {found} aqui",
+    "hint": "a instrução já estava completa: comece outra linha, ou remova o que sobra"
+  },
+  "syntax.word_operator": {
+    "message": "`{word}` não é um operador",
+    "hint": "use `{op}`"
+  },
+  "syntax.no_interpolation": {
+    "message": "{what} não aceita ${...}",
+    "hint": "escreva o valor direto: ele é lido antes de qualquer execução"
+  },
+  "syntax.unexpected_top": {
+    "message": "{found} não pode iniciar uma declaração",
+    "hint": "um arquivo tem suite, use, var, let, component, before, after e scenario"
+  },
+  "syntax.extra_close": {
+    "message": "este `}` não fecha nada",
+    "hint": "remova-o, ou confira se um `}` anterior fechou o bloco cedo demais"
+  },
+  "syntax.step_at_top": {
+    "message": "passos não rodam no nível do arquivo",
+    "hint": "mova para dentro de before { ... } para rodar uma vez, antes dos cenários"
+  },
+  "syntax.block_no_fields": {
+    "message": "`{block}` só aceita passos, não o campo `{field}`",
+    "hint": "opções como tags e timeout vão direto no cenário ou na suite"
+  },
+  "syntax.scenario_name": {
+    "message": "esperava o nome do cenário entre aspas, encontrei {found}",
+    "hint": "por exemplo: scenario \"cria um pedido\" { ... }"
+  },
+  "syntax.unknown_declaration": {
+    "message": "`{name}` não é algo que um arquivo possa declarar",
+    "hint": "um arquivo tem suite, use, var, let, component, before, after e scenario"
+  },
+  "syntax.foreign_word": {
+    "message": "o Soyyo não tem `{name}`",
+    "hint": "o equivalente é {example}"
+  },
+  "syntax.no_if": {
+    "message": "não existe `if` no Soyyo",
+    "hint": "para pular um passo ou cenário use o campo when: condição; para testar várias entradas use for"
+  },
+  "syntax.unclosed_block": {
+    "message": "este `{` nunca é fechado",
+    "hint": "acrescente o `}` que falta; `soyyo fmt` mantém a indentação certa e facilita ver isso"
+  },
+  "syntax.missing_close": {
+    "message": "`{keyword}` não pode começar aqui: o `{` da linha {line} ainda está aberto",
+    "hint": "acrescente um `}` antes desta linha"
+  },
+  "syntax.assign_without_let": {
+    "message": "`{name} = ...` precisa de let",
+    "hint": "escreva: let {name} = ..."
+  },
+  "syntax.expected_step": {
+    "message": "esperava um passo, encontrei {found}",
+    "hint": "um passo tem esta forma: http \"cria um pedido\" { post: \"...\" }"
+  },
+  "syntax.not_a_step": {
+    "message": "`{name}` não é uma instrução, nem tem { ... } depois para ser um passo",
+    "hint": "um passo tem esta forma: acao \"descrição\" { ... }"
+  },
+  "syntax.duplicate_field": {
+    "message": "`{field}` aparece duas vezes neste bloco",
+    "hint": "deixe só um deles"
+  },
+  "syntax.missing_colon": {
+    "message": "esperava `:` depois de `{field}`, encontrei {found}",
+    "hint": "escreva {field}: {example}"
+  },
+  "syntax.missing_operand": {
+    "message": "não há nada depois de `{op}`",
+    "hint": "escreva o valor que vai à direita, ou remova `{op}`"
+  },
+  "syntax.compare_in_object": {
+    "message": "campos usam `:`, não `{op}`",
+    "hint": "escreva {field}: {example}"
+  },
+  "syntax.key_needs_quotes": {
+    "message": "um nome com hífen precisa de aspas",
+    "hint": "por exemplo: \"content-type\": \"application/json\""
+  },
+  "syntax.rest_last": {
+    "message": "`...` precisa ser o último item da lista",
+    "hint": "coloque antes os itens fixos: [1, 2, ...int]"
+  },
+  "syntax.trailing_in_interpolation": {
+    "message": "sobra {found} dentro de ${...}",
+    "hint": "deixe um só valor dentro de ${...}; calcule antes com let o que for complexo"
+  },
+  "format.unsafe": {
+    "message": "{file}: formatar mudaria o significado do arquivo, então nada foi gravado",
+    "hint": "isto é um defeito do soyyo; relate-o junto com o arquivo"
+  },
+  "module.cycle": {
+    "message": "`{path}` acaba importando este mesmo arquivo",
+    "hint": "mova o que os dois precisam para um terceiro arquivo e importe esse"
+  },
+  "module.not_found": {
+    "message": "não encontrei `{path}`",
+    "hint": "o caminho é relativo a este arquivo; procurei em {full}"
+  },
+  "module.has_error": {
+    "message": "`{path}` tem um erro na linha {line}: {message}",
+    "hint": "abra aquele arquivo e corrija; este só pode ser verificado depois"
+  },
+  "module.as_value": {
+    "message": "`{name}` é um módulo, não um valor",
+    "hint": "use algo de dentro dele, como {name}.algo"
+  },
+  "module.no_member": {
+    "message": "o módulo `{module}` não tem `{name}`",
+    "hint": "ele tem: {members}"
+  },
+  "module.component_as_value": {
+    "message": "`{name}` é um componente, então precisa ser chamado como passo",
+    "hint": "escreva {name} { ... }, ou let resultado = {name} { ... }"
+  },
+  "name.duplicate": {
+    "message": "`{name}` já foi definido neste arquivo",
+    "hint": "escolha outro nome ou remova um deles"
+  },
+  "name.is_action": {
+    "message": "`{name}` é o nome de uma ação nativa",
+    "hint": "escolha outro nome"
+  },
+  "name.reserved": {
+    "message": "`{name}` é um campo que todo passo tem, então não pode ser parâmetro",
+    "hint": "escolha outro nome, como meu_{name}"
+  },
+  "name.undefined": {
+    "message": "`{name}` não foi definido",
+    "hint": "defina com let, ou coloque entre aspas se for texto"
+  },
+  "function.unknown": {
+    "message": "não existe a função `{name}`",
+    "hint": "`soyyo docs` lista as funções; uma ação como http é chamada com { }, não com ( )"
+  },
+  "action.unknown": {
+    "message": "não existe a ação `{name}`",
+    "hint": "disponíveis: {actions}"
+  },
+  "action.needs_one_of": {
+    "message": "`{action}` precisa de um destes campos: {fields}",
+    "hint": "por exemplo:\n{example}"
+  },
+  "field.unknown": {
+    "message": "{where} não tem o campo `{field}`",
+    "hint": "disponíveis: {fields}"
+  },
+  "field.duration": {
+    "message": "`{field}` precisa de uma duração",
+    "hint": "escreva um número com unidade: {field}: 5s"
+  },
+  "output.unknown": {
+    "message": "o resultado `{name}` não tem o campo `{field}`",
+    "hint": "ele tem: {fields}"
+  },
+  "component.duplicate": {
+    "message": "já existe um componente chamado `{name}`",
+    "hint": "renomeie ou remova um deles"
+  },
+  "component.unknown_field": {
+    "message": "`{field}` não pode ser usado direto em um componente",
+    "hint": "aqui só doc é aceito; para receber um valor declare um parâmetro"
+  },
+  "component.recursion": {
+    "message": "há mais de 50 níveis de componentes aninhados",
+    "hint": "provavelmente um componente está chamando a si mesmo"
+  },
+  "param.missing": {
+    "message": "`{component}` precisa do parâmetro `{param}`",
+    "hint": "escreva {component} { {param}: ... }, ou dê um padrão ao parâmetro no componente"
+  },
+  "scenario.duplicate": {
+    "message": "já existe um cenário chamado \"{name}\" neste arquivo",
+    "hint": "relatórios e --match diferenciam cenários pelo nome: renomeie um deles"
+  },
+  "scenario.same_names": {
+    "message": "todos os casos deste cenário terão o mesmo nome",
+    "hint": "use {var} no nome, como em \"... ${{var}}\", para diferenciá-los nos relatórios"
+  },
+  "scenario.empty": {
+    "message": "este cenário não tem passos, então sempre passa",
+    "hint": "acrescente um passo ou um check, ou remova-o"
+  },
+  "cleanup.late": {
+    "message": "este `after` só vale se todos os passos acima dele passarem",
+    "hint": "coloque-o logo depois do passo que cria o que ele limpa"
+  },
+  "return.outside": {
+    "message": "`return` só funciona dentro de um componente",
+    "hint": "para encerrar um cenário antes use when: nos passos"
+  },
+  "return.unreachable": {
+    "message": "nada roda depois do `return`",
+    "hint": "mova esta linha para cima dele ou remova-a"
+  },
+  "string.raw_interpolation": {
+    "message": "${...} não é substituído dentro de aspas simples",
+    "hint": "use aspas duplas se quiser o valor aqui"
+  },
+  "value.shape_as_data": {
+    "message": "`{shape}` descreve o que é aceito, então não pode ser enviado como dado",
+    "hint": "use um valor concreto aqui, e deixe as formas em expect ou depois de `is`"
+  },
+  "json.invalid": {
+    "message": "isto não é um JSON válido: {err}",
+    "hint": "mostre com log para ver o que chegou"
+  },
+  "json.not_object": {
+    "message": "esperava um objeto JSON, como {\"nome\": \"valor\"}",
+    "hint": "coloque os valores dentro de { }"
+  },
+  "regex.invalid": {
+    "message": "regex inválida: {err}",
+    "hint": "a sintaxe é RE2, que não tem lookahead nem referência a grupos"
+  },
+  "regex.not_text": {
+    "message": "`{op}` precisa de um texto com a regex à direita",
+    "hint": "por exemplo: =~'^PED-\\d+$'"
+  },
+  "index.type": {
+    "message": "um índice precisa ser inteiro ou texto, não {type}",
+    "hint": "use lista[0], lista[-1] ou objeto[\"campo\"]"
+  },
+  "index.not_number": {
+    "message": "isto é uma lista com {count}, então não tem o campo `{index}`",
+    "hint": "escolha um item antes, como em [0].{index}, ou use pluck(lista, \"{index}\") para ler de todos"
+  },
+  "index.out_of_range": {
+    "message": "não existe o item {index}: a lista tem {count}",
+    "hint": "o primeiro item é [0] e o último é [-1]; confira antes o tamanho com len(...)"
+  },
+  "field.missing": {
+    "message": "não existe o campo `{field}`; existem: {fields}",
+    "hint": "se ele pode faltar, dê um padrão: valor.{field} ?? \"padrão\""
+  },
+  "field.of_null": {
+    "message": "não dá para ler `{field}`: o valor antes dele é null",
+    "hint": "se isso é esperado, dê um padrão com ??"
+  },
+  "field.of_type": {
+    "message": "não dá para ler `{field}` de {type}: {value}",
+    "hint": "só objetos e listas têm campos; se isto é JSON em texto, use json(...)"
+  },
+  "op.negate": {
+    "message": "não dá para negar {type}",
+    "hint": "`-` funciona com números e durações"
+  },
+  "op.needs_bool": {
+    "message": "`{op}` junta valores true/false, mas recebeu {type}",
+    "hint": "para combinar formas use um só `{single}`"
+  },
+  "op.in_needs_list": {
+    "message": "`in` precisa de uma lista à direita, não {type}",
+    "hint": "por exemplo: status in [200, 201]"
+  },
+  "op.types": {
+    "message": "não dá para fazer {left} {op} {right}",
+    "hint": "converta um dos lados antes com int(...), number(...) ou string(...)"
+  },
+  "op.concat": {
+    "message": "não dá para somar {type} a um texto",
+    "hint": "use \"${...}\" para montar textos"
+  },
+  "op.div_zero": {
+    "message": "divisão por zero",
+    "hint": "confira o divisor antes de dividir"
+  },
+  "function.usage": {
+    "message": "argumentos errados para {name}",
+    "hint": "uso: {usage}"
+  },
+  "function.argument": {
+    "message": "o argumento {n} de {name} precisa ser {want}, não {type}",
+    "hint": "uso: {usage}"
+  },
+  "function.item": {
+    "message": "item {n}: {err}",
+    "hint": "confira se todos os itens da lista têm o mesmo formato"
+  },
+  "function.sort_mixed": {
+    "message": "não dá para ordenar uma lista que mistura tipos",
+    "hint": "ordene só números ou só textos"
+  },
+  "function.range_max": {
+    "message": "range vai até 1.000.000",
+    "hint": "use repeat para rodar um cenário muitas vezes"
+  },
+  "env.missing": {
+    "message": "a variável de ambiente {name} não está definida",
+    "hint": "rode com {name}=... soyyo run, ou dê um padrão: env(\"{name}\", \"padrão\")"
+  },
+  "file.not_found": {
+    "message": "não encontrei o arquivo {path}",
+    "hint": "os caminhos são relativos ao arquivo .soyyo"
+  },
+  "number.invalid": {
+    "message": "`{value}` não é {want}",
+    "hint": "remova o que não for dígito, ou extraia antes com find(texto, '(\\d+)')"
+  },
+  "field.type": {
+    "message": "`{field}` precisa ser {want}, não {type}",
+    "hint": "por exemplo: {example}"
+  },
+  "http.two_methods": {
+    "message": "use só um método: este passo tem `{a}` e `{b}`",
+    "hint": "separe em dois passos http"
+  },
+  "http.bad_url": {
+    "message": "`{url}` não é uma URL completa",
+    "hint": "ela precisa começar com http:// ou https://; se vem de uma var, confira o valor"
+  },
+  "http.body_kinds": {
+    "message": "use só um entre body, form e multipart",
+    "hint": "body envia JSON, form envia um formulário, multipart envia arquivos"
+  },
+  "http.auth": {
+    "message": "não entendi este auth",
+    "hint": "use { bearer: token } ou { basic: [usuario, senha] }"
+  },
+  "http.read_body": {
+    "message": "a conexão caiu durante a leitura da resposta: {err}",
+    "hint": "o serviço pode ter caído no meio da resposta; veja os logs dele"
+  },
+  "response.too_large": {
+    "message": "a resposta é maior que {max}",
+    "hint": "peça menos dados, com paginação ou filtro"
+  },
+  "exec.empty": {
+    "message": "`cmd` está vazio",
+    "hint": "por exemplo: cmd: \"ls -la\" ou cmd: [\"ls\", \"-la\"]"
+  },
+  "exec.not_found": {
+    "message": "não encontrei o programa `{program}`",
+    "hint": "confira se está instalado e no PATH; um caminho como ./ferramenta é relativo ao arquivo .soyyo"
+  },
+  "exec.interrupted": {
+    "message": "o comando foi interrompido antes de terminar",
+    "hint": "se ele demora mesmo, aumente timeout; para um servidor use background: true"
+  },
+  "plugin.failed": {
+    "message": "o plugin {plugin} falhou ({err}): {stderr}",
+    "hint": "rode-o à mão, mandando o JSON pela entrada padrão, para ver o erro completo"
+  },
+  "plugin.bad_output": {
+    "message": "o plugin {plugin} não escreveu um objeto JSON na saída padrão",
+    "hint": "escreva lá só o resultado, como {\"valor\": 1}; mande logs para stderr"
+  },
+  "plugin.invalid": {
+    "message": "o plugin {plugin} precisa de um caminho ou de uma lista",
+    "hint": "por exemplo: plugin {plugin} = [\"python3\", \"./{plugin}.py\"]"
+  },
+  "sql.no_dsn": {
+    "message": "falta `dsn`, ou ele está vazio",
+    "hint": "por exemplo: dsn: \"postgres://usuario:senha@localhost:5432/banco\""
+  },
+  "sql.bad_dsn": {
+    "message": "este `dsn` não é uma URL válida",
+    "hint": "use postgres://usuario:senha@host:5432/banco; caracteres especiais na senha passam por url_encode(...)"
+  },
+  "sql.driver": {
+    "message": "bancos `{scheme}` não têm suporte nativo",
+    "hint": "só o PostgreSQL é nativo (postgres://...); para outros, use um plugin"
+  },
+  "sql.query_or_script": {
+    "message": "use `query` ou `script`, não os dois",
+    "hint": "query devolve linhas e aceita args; script roda vários comandos"
+  },
+  "sql.script_args": {
+    "message": "`script` não aceita args",
+    "hint": "use query para um só comando com parâmetros"
+  },
+  "sql.interrupted": {
+    "message": "a consulta foi interrompida antes de terminar",
+    "hint": "aumente timeout, ou veja se outra transação está segurando um lock"
+  },
+  "pg.error": {
+    "message": "PostgreSQL: {message} (SQLSTATE {state})",
+    "hint": "a mensagem vem do banco; tente o mesmo comando no psql"
+  },
+  "pg.no_tls": {
+    "message": "o servidor não aceita TLS, mas sslmode={mode} exige",
+    "hint": "use sslmode=disable para um banco local"
+  },
+  "pg.auth_unsupported": {
+    "message": "o servidor pediu um método de autenticação sem suporte: {method}",
+    "hint": "configure scram-sha-256 ou md5 para este usuário no pg_hba.conf"
+  },
+  "pg.protocol": {
+    "message": "o servidor neste endereço não responde como PostgreSQL",
+    "hint": "confira o host e a porta em dsn"
+  },
+  "pg.server_proof": {
+    "message": "o servidor não provou conhecer a senha",
+    "hint": "pode ser outro servidor no mesmo endereço; confira dsn"
+  },
+  "redis.bad_url": {
+    "message": "esta `url` do Redis não é válida",
+    "hint": "use redis://:senha@host:6379/0, ou rediss:// para TLS"
+  },
+  "redis.error": {
+    "message": "Redis: {message}",
+    "hint": "a mensagem vem do Redis; se disser NOAUTH, coloque a senha na url"
+  },
+  "redis.protocol": {
+    "message": "o servidor neste endereço não responde como Redis",
+    "hint": "confira o host e a porta em url"
+  },
+  "net.refused": {
+    "message": "ninguém está ouvindo em {address}",
+    "hint": "confira se o serviço está no ar; se ele ainda está subindo, acrescente eventually: 30s a este passo"
+  },
+  "net.dns": {
+    "message": "não encontrei o host {host}",
+    "hint": "confira a grafia, a rede e a VPN; dentro do Docker, use o nome do serviço"
+  },
+  "net.tls": {
+    "message": "não consegui estabelecer uma conexão segura: {err}",
+    "hint": "para um certificado próprio em ambiente de teste, acrescente insecure: true"
+  },
+  "net.closed": {
+    "message": "o servidor fechou a conexão sem responder",
+    "hint": "ele pode ter caído, ou esta porta pode falar outro protocolo, como https"
+  },
+  "net.other": {
+    "message": "a conexão falhou: {err}",
+    "hint": "confira o endereço e a rede"
+  },
+  "step.timeout": {
+    "message": "sem resposta em {limit}",
+    "hint": "aumente timeout neste passo se isso é normal, ou veja por que o serviço está lento"
+  },
+  "scenario.timeout": {
+    "message": "o cenário passou do limite de {limit}",
+    "hint": "aumente timeout, ou veja no relatório o passo que mais demorou"
+  },
+  "run.interrupted": {
+    "message": "a execução foi interrompida",
+    "hint": "a limpeza em after rodou mesmo assim"
+  },
+  "step.eventually": {
+    "message": "não aconteceu em {limit} ({attempts})",
+    "hint": "o último resultado aparece abaixo; se só precisa de mais tempo, aumente eventually"
+  },
+  "list.expected": {
+    "message": "`{field}` precisa ser um texto ou uma lista de textos, não {type}",
+    "hint": "por exemplo: {field}: [\"a\", \"b\"]"
+  },
+  "suite.before_failed": {
+    "message": "o before falhou, então nenhum cenário rodou",
+    "hint": "corrija primeiro o passo abaixo"
+  },
+  "suite.cleanup_failed": {
+    "message": "os cenários terminaram, mas a limpeza em after falhou",
+    "hint": "algo pode ter ficado para trás; veja o passo abaixo"
+  },
+  "for.not_list": {
+    "message": "`for` precisa de uma lista, não {type}",
+    "hint": "por exemplo: for c in [1, 2]; para um arquivo JSON use json(file(\"casos.json\"))"
+  },
+  "repeat.invalid": {
+    "message": "`repeat` precisa ser um inteiro maior que zero",
+    "hint": "por exemplo: repeat: 100"
+  },
+  "when.not_bool": {
+    "message": "`when` precisa ser true ou false, mas é {type}",
+    "hint": "compare algo: when: env(\"CI\", \"\") != \"\""
+  },
+  "check.shape": {
+    "message": "uma forma não pode ser comparada com `{op}`",
+    "hint": "use is: check {left} is ..."
+  },
+  "check.not_bool": {
+    "message": "check precisa de algo true ou false, mas recebeu {type}",
+    "hint": "compare: check a == b, ou check valor is forma"
+  },
+  "check.false": {
+    "message": "a condição é falsa",
+    "hint": "separe em vários checks para ver qual parte falha"
+  },
+  "cli.unknown_language": {
+    "message": "não existe o idioma `{lang}`",
+    "hint": "disponíveis: {available}"
+  },
+  "cli.unknown_command": {
+    "message": "não existe o comando `{name}`",
+    "hint": "veja todos com soyyo help"
+  },
+  "cli.unknown_flag": {
+    "message": "não existe a opção {flag}",
+    "hint": "veja as opções com soyyo help"
+  },
+  "cli.flag_needs_value": {
+    "message": "{flag} precisa de um valor",
+    "hint": "escreva {flag} VALOR; soyyo help mostra um exemplo"
+  },
+  "cli.flag_bad_value": {
+    "message": "`{value}` não serve para {flag}",
+    "hint": "soyyo help mostra o que {flag} aceita"
+  },
+  "cli.path_not_found": {
+    "message": "não encontrei {path}",
+    "hint": "confira o caminho; ele é relativo à pasta atual"
+  },
+  "cli.no_files": {
+    "message": "não há nenhum arquivo .soyyo aqui",
+    "hint": "crie um exemplo com soyyo init, ou diga onde estão os testes: soyyo run pasta"
+  },
+  "cli.no_scenario_at_line": {
+    "message": "{file} não tem cenário na linha {line}",
+    "hint": "soyyo list {file} mostra a linha de cada um"
+  },
+  "cli.no_scenario": {
+    "message": "nenhum cenário foi escolhido",
+    "hint": "confira --tag e --match; soyyo list mostra nomes e tags"
+  },
+  "cli.percent": {
+    "message": "`{value}` não é uma porcentagem",
+    "hint": "escreva algo como 20%"
+  },
+  "cli.bad_var": {
+    "message": "--var precisa de nome=valor, mas recebeu `{value}`",
+    "hint": "por exemplo: --var base_url=http://localhost:8080"
+  },
+  "cli.unknown_var": {
+    "message": "nenhum arquivo declara var {names}",
+    "hint": "confira a grafia; só var pode ser trocado com --var, let não"
+  },
+  "cli.bad_report": {
+    "message": "--report precisa de tipo=arquivo, mas recebeu `{value}`",
+    "hint": "os tipos são html, junit e json: --report html=relatorio.html"
+  },
+  "cli.needs_baseline": {
+    "message": "--max-regression compara com uma execução anterior, então precisa de --baseline",
+    "hint": "guarde uma com --report json=antes.json e passe --baseline antes.json"
+  },
+  "cli.report_write": {
+    "message": "não consegui gravar o relatório: {err}",
+    "hint": "confira se a pasta existe e permite escrita"
+  },
+  "cli.report_usage": {
+    "message": "diga qual execução ler e o que criar",
+    "hint": "soyyo report run.json --html relatorio.html"
+  },
+  "cli.compare_usage": {
+    "message": "diga quais duas execuções comparar",
+    "hint": "soyyo compare antes.json depois.json"
+  },
+  "cli.file_exists": {
+    "message": "{path} já existe, então não mexi nele",
+    "hint": "passe outra pasta: soyyo init pasta"
+  },
+  "cli.otel_failed": {
+    "message": "o OpenTelemetry não recebeu os dados: {err}",
+    "hint": "o resultado dos testes não muda; confira o endereço do coletor"
+  },
+  "cli.read_file": {
+    "message": "não consegui ler {path}: {err}",
+    "hint": "confira o caminho e as permissões"
+  },
+  "report.not_ours": {
+    "message": "{path} não é um relatório JSON do soyyo",
+    "hint": "gere um com soyyo run --report json={path}"
+  },
+  "mcp.outside_root": {
+    "message": "{path} está fora da raiz do servidor ({root})",
+    "hint": "use um caminho dentro dela, ou inicie o servidor com outro --root"
+  },
+  "mcp.bad_arguments": {
+    "message": "argumentos inválidos: {err}",
+    "hint": "siga o inputSchema da ferramenta"
+  },
+  "mcp.no_topic": {
+    "message": "não existe a ação `{topic}`",
+    "hint": "chame sem topic para ler o guia inteiro"
+  },
+  "mcp.no_source": {
+    "message": "falta `source`",
+    "hint": "envie o conteúdo de um arquivo .soyyo"
+  },
+  "mcp.html_name": {
+    "message": "html_report precisa terminar em .html",
+    "hint": "por exemplo: out/relatorio.html"
+  },
+  "mcp.no_scenario": {
+    "message": "nenhum cenário foi escolhido",
+    "hint": "confira paths, tags e match; soyyo_list mostra o que existe"
+  },
+  "mcp.time_limit": {
+    "message": "a execução passou de {limit}",
+    "hint": "aumente timeout_seconds, ou escolha menos cenários com match ou tags"
+  },
+  "mcp.internal": {
+    "message": "erro interno: {err}",
+    "hint": "isto é um defeito do soyyo; relate-o"
+  }
+}

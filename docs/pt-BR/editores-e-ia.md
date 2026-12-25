@@ -1,5 +1,7 @@
 # Editores e assistentes de IA
 
+[English](../editors-and-ai.md) · **Português**
+
 O mesmo binário traz um servidor de linguagem (`soyyo lsp`) e um servidor MCP (`soyyo mcp`). Os dois conversam pela entrada e saída padrão; quem os inicia é o editor ou o assistente.
 
 ## VS Code
@@ -59,6 +61,10 @@ language-servers = ["soyyo"]
 auto-format = true
 ```
 
+## Idioma
+
+O LSP segue o idioma do editor (`locale`). Para fixar um, defina `SOYYO_LANG` ou inicie com `soyyo lsp --lang pt-BR`. O MCP é em inglês, a menos que receba `--lang pt-BR` ou `SOYYO_LANG`.
+
 ## O que o LSP faz
 
 - erros e avisos enquanto você digita, também de módulos importados que ainda não foram salvos
@@ -67,7 +73,7 @@ auto-format = true
 - correção rápida para "você quis dizer", formatação e lista de símbolos
 - botões "rodar" para clientes que enviam `initializationOptions: { "codeLens": true }` e implementam o comando `soyyo.run(arquivo, regex?)`
 
-O parser para no primeiro erro de sintaxe, então um arquivo com vários mostra um por vez. Erros de nomes e campos aparecem todos juntos. Renomear e buscar referências ainda não existem.
+Vários erros de sintaxe aparecem juntos. Erros de nomes e campos aparecem depois que a sintaxe está certa. Renomear e buscar referências ainda não existem.
 
 ## MCP
 
@@ -91,7 +97,7 @@ Outros clientes usam este formato:
 | `soyyo_format` | devolve o código formatado |
 | `soyyo_run` | executa e devolve totais e falhas; aceita cancelamento e envia progresso |
 
-O guia também está disponível como o recurso `soyyo://docs/linguagem`. O servidor atende à versão 2026-07-28 do protocolo e às anteriores, de 2024-11-05 a 2025-11-25.
+O guia também está disponível como o recurso `soyyo://docs/language`. O servidor atende à versão 2026-07-28 do protocolo e às anteriores, de 2024-11-05 a 2025-11-25.
 
 ### Segurança
 

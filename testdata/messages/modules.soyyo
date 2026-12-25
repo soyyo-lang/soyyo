@@ -1,0 +1,22 @@
+use "lib/ok.soyyo" as shop
+
+component double(n) { return n * 2 }
+
+scenario "calls" {
+  shop.login {}
+  shop.logn { user: "ana" }
+  let t = shop.login
+  double { n: 1, m: 2 }
+  let u = shop
+  log '${t}'
+  return 1
+}
+
+scenario "calls" {}
+
+scenario "cases" for c in [1, 2] { log c }
+
+scenario "late cleanup" {
+  exec { cmd: "ls" }
+  after { log "too late if ls fails" }
+}

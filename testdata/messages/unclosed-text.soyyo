@@ -1,0 +1,5 @@
+scenario "quotes" {
+  log "no end
+  log "bad escape \d"
+  log 5dias
+}

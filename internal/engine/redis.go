@@ -11,13 +11,15 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"soyyo/internal/i18n"
 )
 
 // redisDo abre uma conexão, autentica, escolhe o banco e roda um comando (protocolo RESP2).
 func redisDo(ctx context.Context, raw string, argv []string) (any, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "redis" && u.Scheme != "rediss") {
-		return nil, fmt.Errorf("url do Redis inválida; use redis://host:6379/0")
+		return nil, i18n.E("redis.bad_url")
 	}
 	host := u.Host
 	if u.Port() == "" {
@@ -70,13 +72,13 @@ func resp(r *bufio.Reader) (any, error) {
 	}
 	ln = strings.TrimRight(ln, "\r\n")
 	if ln == "" {
-		return nil, fmt.Errorf("resposta vazia do Redis")
+		return nil, i18n.E("redis.protocol")
 	}
 	switch s := ln[1:]; ln[0] {
 	case '+':
 		return s, nil
 	case '-':
-		return nil, fmt.Errorf("redis: %s", s)
+		return nil, i18n.E("redis.error", "message", s)
 	case ':':
 		return strconv.ParseInt(s, 10, 64)
 	case '$':
@@ -85,7 +87,7 @@ func resp(r *bufio.Reader) (any, error) {
 			return nil, err
 		}
 		if n > 512<<20 {
-			return nil, fmt.Errorf("resposta grande demais do Redis")
+			return nil, i18n.E("response.too_large", "max", "512 MB")
 		}
 		b := make([]byte, n+2)
 		if _, err := io.ReadFull(r, b); err != nil {
@@ -107,5 +109,5 @@ func resp(r *bufio.Reader) (any, error) {
 		}
 		return l, nil
 	}
-	return nil, fmt.Errorf("resposta inesperada do Redis: %q", ln)
+	return nil, i18n.E("redis.protocol")
 }

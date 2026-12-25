@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"soyyo/internal/i18n"
 	"soyyo/internal/lang"
 )
 
@@ -20,8 +21,8 @@ type Shape interface {
 }
 
 type Mismatch struct {
-	Path, Want, Got string
-	Pos             lang.Pos
+	Path, Want, Got, Hint string
+	Pos                   lang.Pos
 }
 
 type matcher struct {
@@ -31,8 +32,10 @@ type matcher struct {
 }
 
 func (m *matcher) fail(at, want string, got string) {
-	m.out = append(m.out, Mismatch{at, want, got, m.pos})
+	m.out = append(m.out, Mismatch{Path: at, Want: want, Got: got, Pos: m.pos})
 }
+
+func (m *matcher) hint(h string) { m.out[len(m.out)-1].Hint = h }
 
 // Match compara um valor com uma forma e devolve todas as diferenças.
 func Match(shape, v any, at string, pos lang.Pos) ([]Mismatch, int) {
@@ -52,7 +55,7 @@ type missing struct{} // marca um campo que não existe
 
 func got(v any) string {
 	if _, ok := v.(missing); ok {
-		return "(campo ausente)"
+		return i18n.T("got.missing")
 	}
 	return clip(Repr(v), 300)
 }
@@ -62,7 +65,7 @@ func clip(s string, n int) string {
 	if len(r) <= n {
 		return s
 	}
-	return string(r[:n]) + fmt.Sprintf("… (+%d)", len(r)-n)
+	return string(r[:n]) + i18n.T("more_chars", "n", len(r)-n)
 }
 
 func (m *matcher) match(shape, v any, at string) {
@@ -81,7 +84,7 @@ func (m *matcher) match(shape, v any, at string) {
 		}
 		if len(l) != len(s) {
 			m.n++
-			m.fail(at, fmt.Sprintf("lista com %d item(ns)", len(s)), fmt.Sprintf("%d item(ns): %s", len(l), got(v)))
+			m.fail(at, i18n.T("want.list_size", "count", items(len(s))), i18n.T("got.list", "count", items(len(l)), "value", got(v)))
 		}
 		for i := 0; i < len(s) && i < len(l); i++ {
 			m.match(s[i], l[i], fmt.Sprintf("%s[%d]", at, i))
@@ -90,12 +93,30 @@ func (m *matcher) match(shape, v any, at string) {
 		m.n++
 		if !equal(shape, v) {
 			g := got(v)
-			if Text(shape) == Text(v) {
-				g += " (tipo " + typeName(v) + ", esperado " + typeName(shape) + ")"
+			if Text(shape) == Text(v) { // 1 e "1": o texto igual esconderia a diferença
+				g = i18n.T("got.type", "value", g, "type", kind(v), "want", kind(shape))
 			}
-			m.fail(at, Repr(shape), g)
+			m.fail(at, clip(Repr(shape), 300), differs(shape, v, g))
 		}
 	}
+}
+
+// differs mostra onde dois textos longos se separam, para ninguém precisar caçar.
+func differs(want, v any, g string) string {
+	a, ok1 := want.(string)
+	b, ok2 := v.(string)
+	if !ok1 || !ok2 || len(a) < 30 || len(b) < 30 {
+		return g
+	}
+	x, y := []rune(a), []rune(b)
+	n := 0
+	for n < len(x) && n < len(y) && x[n] == y[n] {
+		n++
+	}
+	if n == 0 {
+		return g
+	}
+	return i18n.T("got.differs", "value", g, "n", n+1, "tail", clip(Repr("…"+string(y[max(0, n-10):])), 60))
 }
 
 func (m *matcher) object(s *Object, v any, at string) {
@@ -116,7 +137,7 @@ func (m *matcher) object(s *Object, v any, at string) {
 				}
 				if i >= len(l) {
 					m.n++
-					m.fail(fmt.Sprintf("%s[%d]", at, i), Repr(s.M[k]), fmt.Sprintf("(a lista só tem %d item(ns))", len(l)))
+					m.fail(fmt.Sprintf("%s[%d]", at, i), Repr(s.M[k]), i18n.T("got.short_list", "count", items(len(l))))
 					continue
 				}
 				m.match(s.M[k], l[i], fmt.Sprintf("%s[%d]", at, i))
@@ -127,7 +148,7 @@ func (m *matcher) object(s *Object, v any, at string) {
 	o, ok := v.(*Object)
 	if !ok {
 		m.n++
-		m.fail(at, "object "+clip(Repr(s), 120), got(v))
+		m.fail(at, i18n.T("want.object", "shape", clip(Repr(s), 120)), got(v))
 		return
 	}
 	for _, k := range s.Keys {
@@ -144,7 +165,10 @@ func (m *matcher) object(s *Object, v any, at string) {
 				continue
 			}
 			m.n++
-			m.fail(join(at, k), Repr(s.M[k]), "(campo ausente; existem: "+clip(strings.Join(o.Keys, ", "), 160)+")")
+			m.fail(join(at, k), Repr(s.M[k]), i18n.T("got.missing_among", "fields", clip(strings.Join(o.Keys, ", "), 160)))
+			if n := lang.Nearest(k, o.Keys); n != "" {
+				m.hint(i18n.T("did_you_mean", "name", n))
+			}
 			continue
 		}
 		m.match(s.M[k], x, join(at, k))
@@ -154,7 +178,7 @@ func (m *matcher) object(s *Object, v any, at string) {
 		for _, k := range o.Keys {
 			if _, ok := s.M[k]; !ok {
 				m.n++
-				m.fail(join(at, k), "nenhum campo extra", got(o.M[k]))
+				m.fail(join(at, k), i18n.T("want.no_extra"), got(o.M[k]))
 			}
 		}
 	}
@@ -166,12 +190,8 @@ type typeC string
 
 func (t typeC) String() string { return string(t) }
 
-var Types = map[string]string{
-	"any": "qualquer valor, inclusive null", "absent": "o campo não pode existir",
-	"string": "texto", "int": "número inteiro", "number": "inteiro ou decimal", "bool": "true ou false",
-	"list": "lista", "object": "objeto", "uuid": "texto no formato UUID", "email": "endereço de e-mail",
-	"url": "URL absoluta", "datetime": "data e hora RFC 3339", "date": "data AAAA-MM-DD",
-}
+// typeNames são os tipos da linguagem; a descrição de cada um está em type.* no catálogo.
+var typeNames = []string{"any", "absent", "string", "int", "number", "bool", "list", "object", "uuid", "email", "url", "datetime", "date"}
 
 var uuidRE = regexp.MustCompile(`^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$`)
 
@@ -239,7 +259,7 @@ func (c cmpC) match(v any, at string, m *matcher) {
 	r, err := binop(c.op, v, c.v, c.re)
 	g := got(v)
 	if err != nil {
-		g += " (tipo " + typeName(v) + ")"
+		g = i18n.T("got.kind", "value", g, "type", kind(v))
 	}
 	if ok, _ := r.(bool); !ok || err != nil {
 		m.fail(at, c.String(), g)
@@ -304,7 +324,7 @@ func (c openList) match(v any, at string, m *matcher) {
 		return
 	}
 	if len(l) < len(c.head) {
-		m.fail(at, fmt.Sprintf("lista com pelo menos %d item(ns)", len(c.head)), got(v))
+		m.fail(at, i18n.T("want.list_min", "count", items(len(c.head))), got(v))
 		return
 	}
 	for i, x := range l {
@@ -327,7 +347,7 @@ func (c lenC) match(v any, at string, m *matcher) {
 		return
 	}
 	if x, _ := Match(c.x, n, at, m.pos); len(x) > 0 {
-		m.fail(at, c.String(), fmt.Sprintf("tamanho %d: %s", n, got(v)))
+		m.fail(at, c.String(), i18n.T("got.size", "n", n, "value", got(v)))
 	}
 }
 
@@ -403,7 +423,7 @@ func compileRE(s string) (*regexp.Regexp, error) {
 	}
 	r, err := regexp.Compile(s)
 	if err != nil {
-		return nil, fmt.Errorf("regex inválida: %v", err)
+		return nil, i18n.E("regex.invalid", "err", strings.TrimPrefix(err.Error(), "error parsing regexp: "))
 	}
 	reCache.Store(s, r)
 	return r, nil
