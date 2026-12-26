@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/engine"
 )
 
 // fakeRabbit fala AMQP 0-9-1 o bastante para os testes: filas, exchanges topic, devolução e confirmação.

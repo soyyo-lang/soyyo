@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 // callCtx é o que uma ação recebe além dos campos.

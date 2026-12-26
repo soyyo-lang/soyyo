@@ -20,11 +20,11 @@ import (
 	"syscall"
 	"time"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
-	"soyyo/internal/lsp"
-	"soyyo/internal/report"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/lsp"
+	"github.com/soyyo-lang/soyyo/internal/report"
 )
 
 type multi []string

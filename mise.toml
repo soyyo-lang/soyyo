@@ -112,17 +112,3 @@ done
 cd dist
 if command -v sha256sum >/dev/null; then sha256sum soyyo-* > SHA256SUMS; else shasum -a 256 soyyo-* > SHA256SUMS; fi
 '''
-
-[tasks."module:rename"]
-description = "Troca o caminho do módulo Go, ex.: mise run module:rename github.com/voce/soyyo"
-run = '''
-#!/usr/bin/env bash
-set -euo pipefail
-new="${1:?informe o novo caminho, ex.: github.com/voce/soyyo}"
-old="$(go list -m)"
-go mod edit -module "$new"
-OLD="$old" NEW="$new" perl -pi -e 's{"\Q$ENV{OLD}\E/internal/}{"$ENV{NEW}/internal/}g' $(git ls-files '*.go')
-gofmt -w .
-go build -o /dev/null .
-echo "módulo: $old -> $new"
-'''

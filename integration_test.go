@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/i18n"
-	"soyyo/internal/lsp"
-	"soyyo/internal/rpc"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lsp"
+	"github.com/soyyo-lang/soyyo/internal/rpc"
 )
 
 // client conversa com um servidor em memória, como um editor ou assistente faria.

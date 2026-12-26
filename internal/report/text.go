@@ -10,8 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 )
 
 type Console struct {

@@ -1,4 +1,4 @@
-module soyyo
+module github.com/soyyo-lang/soyyo
 
 go 1.26.0
 

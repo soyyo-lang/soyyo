@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 // fakeRedis responde o que o teste mandar e anota cada comando com a conexão em que chegou.

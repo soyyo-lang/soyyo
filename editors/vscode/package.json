@@ -5,6 +5,7 @@
   "version": "0.5.0",
   "publisher": "soyyo",
   "license": "UNLICENSED",
+  "repository": { "type": "git", "url": "https://github.com/soyyo-lang/soyyo.git", "directory": "editors/vscode" },
   "private": true,
   "engines": { "vscode": "^1.91.0" },
   "categories": ["Programming Languages", "Testing"],

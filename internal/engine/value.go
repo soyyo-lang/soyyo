@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 // Object é um mapa que preserva a ordem. Em uma forma, guarda também quais campos são opcionais.

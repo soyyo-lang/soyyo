@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 // Shape é uma restrição: qualquer coisa que pode aceitar ou recusar um valor.

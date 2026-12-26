@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 func keywordDoc(k string) string { return label("keyword." + k) }

@@ -16,9 +16,9 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
-	"soyyo/internal/rpc"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/rpc"
 )
 
 type doc struct {

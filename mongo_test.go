@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/engine"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 )

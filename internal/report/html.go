@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 )
 
 //go:embed report.html
