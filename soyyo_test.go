@@ -188,7 +188,7 @@ scenario "b" {
 // e leia a diferença no git como quem acabou de errar.
 func TestMessages(t *testing.T) {
 	defer i18n.Set(i18n.Default)
-	files, _ := filepath.Glob("testdata/messages/*.soyyo")
+	files, _ := filepath.Glob("testdata/_messages/*.soyyo")
 	varying := regexp.MustCompile(`\b[0-9.]+ms\b|\(\d+ (?:attempts?|tentativas?)\)|trace [0-9a-f]{32}`)
 	for _, tag := range i18n.Tags() {
 		i18n.Set(tag)
@@ -581,6 +581,30 @@ func TestCLI(t *testing.T) {
 		if strings.Contains(string(out), ".---.") {
 			t.Errorf("soyyo %s: a arte só pode aparecer em um terminal", c.args)
 		}
+	}
+}
+
+// Pastas com _ ficam de fora, a não ser que alguém as peça; e um arquivo quebrado não esconde os outros.
+func TestListFolder(t *testing.T) {
+	d := t.TempDir()
+	for name, src := range map[string]string{"a.soyyo": `scenario "good" { check true }`, "_x/b.soyyo": `scenario "hidden" { check true }`} {
+		os.MkdirAll(filepath.Dir(filepath.Join(d, name)), 0o755)
+		os.WriteFile(filepath.Join(d, name), []byte(src), 0o644)
+	}
+	list := func(path string) (string, int) {
+		cmd := exec.Command("go", "run", ".", "list", path)
+		out, _ := cmd.CombinedOutput()
+		return string(out), cmd.ProcessState.ExitCode()
+	}
+	if out, code := list(d); code != 0 || !strings.Contains(out, "good") || strings.Contains(out, "hidden") {
+		t.Errorf("%d %s", code, out)
+	}
+	if out, _ := list(filepath.Join(d, "_x")); !strings.Contains(out, "hidden") {
+		t.Error(out)
+	}
+	os.WriteFile(filepath.Join(d, "bad.soyyo"), []byte(`scenario "bad" {`), 0o644)
+	if out, code := list(d); code == 0 || !strings.Contains(out, "good") || !strings.Contains(out, "bad.soyyo:1") {
+		t.Errorf("%d %s", code, out)
 	}
 }
 

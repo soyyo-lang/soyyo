@@ -50,7 +50,7 @@ orders.soyyo:4:3: error: there is no action `htpp`  [action.unknown]
   hint: did you mean `http`?
 ```
 
-[testdata/messages](testdata/messages) has the real messages, in both languages; the tests check every one of them.
+[testdata/_messages](testdata/_messages) has the real messages, in both languages; the tests check every one of them.
 
 ## Language of the messages
 

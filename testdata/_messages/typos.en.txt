@@ -1,79 +1,79 @@
-testdata/messages/typos.soyyo:1:17: error: `tag` does not exist in suite  [field.unknown]
+testdata/_messages/typos.soyyo:1:17: error: `tag` does not exist in suite  [field.unknown]
      1 | suite "Typos" { tag: ["api"] }
        |                 ^^^
   hint: did you mean `tags`?
 
-testdata/messages/typos.soyyo:4:11: error: there is no action `htpp`  [action.unknown]
+testdata/_messages/typos.soyyo:4:11: error: there is no action `htpp`  [action.unknown]
      4 |   let r = htpp { get: "http://localhost" }
        |           ^^^^
   hint: did you mean `http`?
 
-testdata/messages/typos.soyyo:5:52: error: `stauts` does not exist in the result of http  [field.unknown]
+testdata/_messages/typos.soyyo:5:52: error: `stauts` does not exist in the result of http  [field.unknown]
      5 |   let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
        |                                                    ^^^^^^
   hint: did you mean `status`?
 
-testdata/messages/typos.soyyo:5:74: error: `strng` is not defined  [name.undefined]
+testdata/_messages/typos.soyyo:5:74: error: `strng` is not defined  [name.undefined]
      5 |   let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
        |                                                                          ^^^^^
   hint: did you mean `string`?
 
-testdata/messages/typos.soyyo:6:11: error: the result `s` has no field `staus`  [output.unknown]
+testdata/_messages/typos.soyyo:6:11: error: the result `s` has no field `staus`  [output.unknown]
      6 |   check s.staus == 200
        |           ^^^^^
   hint: did you mean `status`?
 
-testdata/messages/typos.soyyo:7:35: error: `eventualy` does not exist in http  [field.unknown]
+testdata/_messages/typos.soyyo:7:35: error: `eventualy` does not exist in http  [field.unknown]
      7 |   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
        |                                   ^^^^^^^^^
   hint: did you mean `eventually`?
 
-testdata/messages/typos.soyyo:7:50: error: `timeout` needs a duration  [field.duration]
+testdata/_messages/typos.soyyo:7:50: error: `timeout` needs a duration  [field.duration]
      7 |   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
        |                                                  ^^^^^^^
   hint: write a number with a unit: timeout: 5s
 
-testdata/messages/typos.soyyo:8:7: error: there is no function `uper`  [function.unknown]
+testdata/_messages/typos.soyyo:8:7: error: there is no function `uper`  [function.unknown]
      8 |   log uper("a")
        |       ^^^^
   hint: did you mean `upper`?
 
-testdata/messages/typos.soyyo:11:35: error: `while` needs `eventually`, which says how long to keep trying  [while.no_limit]
+testdata/_messages/typos.soyyo:11:35: error: `while` needs `eventually`, which says how long to keep trying  [while.no_limit]
     11 |   http { get: "http://localhost", while: { status: 503 } }
        |                                   ^^^^^
   hint: add it to the step: eventually: 30s
 
-testdata/messages/typos.soyyo:12:51: error: `while` takes the shape of the result, not a comparison  [while.condition]
+testdata/_messages/typos.soyyo:12:51: error: `while` takes the shape of the result, not a comparison  [while.condition]
     12 |   http { get: "http://localhost", eventually: 5s, while: status == 503 }
        |                                                   ^^^^^
   hint: write what the result looks like while it is worth trying again: while: { status: 503 }
 
-testdata/messages/typos.soyyo:13:60: error: `stauts` does not exist in the result of http  [field.unknown]
+testdata/_messages/typos.soyyo:13:60: error: `stauts` does not exist in the result of http  [field.unknown]
     13 |   http { get: "http://localhost", eventually: 5s, while: { stauts: 503 } }
        |                                                            ^^^^^^
   hint: did you mean `status`?
 
-testdata/messages/typos.soyyo:16:9: error: `dsn` is now `url` in sql  [field.renamed]
+testdata/_messages/typos.soyyo:16:9: error: `dsn` is now `url` in sql  [field.renamed]
     16 |   sql { dsn: "sqlite::memory:", query: "select 1" }
        |         ^^^
   hint: write url: ...; every action that connects to a service uses url
 
-testdata/messages/typos.soyyo:17:11: error: `brokers` is now `url` in kafka  [field.renamed]
+testdata/_messages/typos.soyyo:17:11: error: `brokers` is now `url` in kafka  [field.renamed]
     17 |   kafka { brokers: "localhost:9092", consume: "orders" }
        |           ^^^^^^^
   hint: write url: ...; every action that connects to a service uses url
 
-testdata/messages/typos.soyyo:20:29: error: argument 1 of exact has to be an object, not a list  [function.argument]
+testdata/_messages/typos.soyyo:20:29: error: argument 1 of exact has to be an object, not a list  [function.argument]
     20 |   check [{ a: 1 }] is exact([{ a: 1 }])
        |                             ^
   hint: usage: exact({ ... }) refuses extra fields; in a list, one per item: [exact({ ... })]
 
-testdata/messages/typos.soyyo:21:21: error: argument 1 of random_string has to be an integer, not a text  [function.argument]
+testdata/_messages/typos.soyyo:21:21: error: argument 1 of random_string has to be an integer, not a text  [function.argument]
     21 |   log random_string("8")
        |                     ^
   hint: usage: random_string(n) lowercase letters and digits
 
-testdata/messages/typos.soyyo:22:7: error: wrong arguments for upper  [function.usage]
+testdata/_messages/typos.soyyo:22:7: error: wrong arguments for upper  [function.usage]
     22 |   log upper()
        |       ^^^^^
   hint: usage: upper(text)

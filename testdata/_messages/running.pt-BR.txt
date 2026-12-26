@@ -1,5 +1,5 @@
 ✗ Running › shape of the result <...>
-    check r is { id: 7, nome: "Ana", itens: len(3) & [...{ price: >0 }], mail: email }  testdata/messages/running.soyyo:6
+    check r is { id: 7, nome: "Ana", itens: len(3) & [...{ price: >0 }], mail: email }  testdata/_messages/running.soyyo:6
       r.id  linha 6
         esperado  7
         obtido    "7" (um texto, esperado um inteiro)
@@ -15,7 +15,7 @@
         obtido    "ana@"
     <...>
 ✗ Running › every item <...>
-    check [{ price: 10 }, { price: -1 }, { price: "5" }] is [...{ price: >0 }]  testdata/messages/running.soyyo:10
+    check [{ price: 10 }, { price: -1 }, { price: "5" }] is [...{ price: >0 }]  testdata/_messages/running.soyyo:10
       [1].price  linha 10
         esperado  >0
         obtido    -1
@@ -24,65 +24,65 @@
         obtido    "5" (um texto)
     <...>
 ✗ Running › long texts <...>
-    check "the quick brown fox jumps over the lazy dog" == "the quick brown fox jumped over the lazy dog"  testdata/messages/running.soyyo:14
+    check "the quick brown fox jumps over the lazy dog" == "the quick brown fox jumped over the lazy dog"  testdata/_messages/running.soyyo:14
       linha 14
         esperado  "the quick brown fox jumped over the lazy dog"
         obtido    "the quick brown fox jumps over the lazy dog"
                   (diferem a partir do caractere 25: "…n fox jumps over the lazy dog")
     <...>
 ✗ Running › field that does not exist <...>
-    check r.staus == 200  testdata/messages/running.soyyo:19
+    check r.staus == 200  testdata/_messages/running.soyyo:19
       não existe o campo `staus`; existem: status
         dica      você quis dizer `status`?
     <...>
 ✗ Running › index <...>
-    check r.items.id == 1  testdata/messages/running.soyyo:24
+    check r.items.id == 1  testdata/_messages/running.soyyo:24
       isto é uma lista com 2 itens, então não tem o campo `id`
         dica      escolha um item antes, como em [0].id, ou use pluck(lista, "id") para ler de todos
     <...>
 ✗ Running › mixing types <...>
-    check "total: " + 10 == ""  testdata/messages/running.soyyo:27
+    check "total: " + 10 == ""  testdata/_messages/running.soyyo:27
       não dá para somar um inteiro a um texto
         dica      use "${...}" para montar textos
     <...>
 ✗ Running › connection refused <...>
-    http GET /orders  testdata/messages/running.soyyo:29
+    http GET /orders  testdata/_messages/running.soyyo:29
       ninguém está ouvindo em 127.0.0.1:1
         dica      confira se o serviço está no ar; se ele ainda está subindo, acrescente eventually: 30s a este passo
       → GET http://127.0.0.1:1/orders
     <...>
 ✗ Running › unknown host <...>
-    http GET /  testdata/messages/running.soyyo:31
+    http GET /  testdata/_messages/running.soyyo:31
       não encontrei o host no-such-host.invalid
         dica      confira a grafia, a rede e a VPN; dentro do Docker, use o nome do serviço
       → GET http://no-such-host.invalid/
     <...>
 ✗ Running › incomplete URL <...>
-    http GET 8080/orders  testdata/messages/running.soyyo:33
+    http GET 8080/orders  testdata/_messages/running.soyyo:33
       `localhost:8080/orders` não é uma URL completa
         dica      ela precisa começar com http:// ou https://; se vem de uma var, confira o valor
     <...>
 ✗ Running › missing program <...>
-    exec ["no-such-program"]  testdata/messages/running.soyyo:35
+    exec ["no-such-program"]  testdata/_messages/running.soyyo:35
       não encontrei o programa `no-such-program`
         dica      confira se está instalado e no PATH; um caminho como ./ferramenta é relativo ao arquivo .soyyo
       → no-such-program
     <...>
 ✗ Running › exit code <...>
-    exec exit 3  testdata/messages/running.soyyo:37
+    exec exit 3  testdata/_messages/running.soyyo:37
       code  linha 37
         esperado  0 (padrão; declare em expect para mudar)
         obtido    3
       → exit 3
     <...>
 ✗ Running › too slow <...>
-    exec sleep 5  testdata/messages/running.soyyo:39
+    exec sleep 5  testdata/_messages/running.soyyo:39
       sem resposta em <...>
         dica      aumente timeout neste passo se isso é normal, ou veja por que o serviço está lento
       → sleep 5
     <...>
 ✗ Running › never happens <...>
-    exec echo waiting  testdata/messages/running.soyyo:41
+    exec echo waiting  testdata/_messages/running.soyyo:41
       não aconteceu em <...> <...>
       out  linha 41
         esperado  "done\n"
@@ -92,75 +92,75 @@
       ← waiting
     <...>
 ✗ Running › missing variable <...>
-    log env("SOYYO_NOT_SET")  testdata/messages/running.soyyo:43
+    log env("SOYYO_NOT_SET")  testdata/_messages/running.soyyo:43
       a variável de ambiente SOYYO_NOT_SET não está definida
         dica      rode com SOYYO_NOT_SET=... soyyo run, ou dê um padrão: env("SOYYO_NOT_SET", "padrão")
     <...>
 ✗ Running › sending a shape <...>
-    http POST /  testdata/messages/running.soyyo:45
+    http POST /  testdata/_messages/running.soyyo:45
       `int` descreve o que é aceito, então não pode ser enviado como dado
         dica      use um valor concreto aqui, e deixe as formas em expect ou depois de `is`
     <...>
 ✗ Running › wrong type <...>
-    exec ls  testdata/messages/running.soyyo:47
+    exec ls  testdata/_messages/running.soyyo:47
       `env` precisa ser um objeto, não um texto
         dica      por exemplo: env: { "name": "value" }
     <...>
 ✗ Running › argument <...>
-    log upper(n)  testdata/messages/running.soyyo:51
+    log upper(n)  testdata/_messages/running.soyyo:51
       o argumento 1 de upper precisa ser um texto, não um inteiro
         dica      uso: upper(texto)
     <...>
 ✗ Running › message of your own <...>
-    check 1 == 2  testdata/messages/running.soyyo:54
+    check 1 == 2  testdata/_messages/running.soyyo:54
       the total has to include shipping
       linha 54
         esperado  2
         obtido    1
     <...>
 ✗ Running › unknown database <...>
-    sql select 1  testdata/messages/running.soyyo:55
+    sql select 1  testdata/_messages/running.soyyo:55
       não há suporte para bancos `postgre://`
         dica      você quis dizer `postgres://`?
       → select 1
     <...>
 ✗ Running › args of another database <...>
-    sql select * from orders where id = $1  testdata/messages/running.soyyo:56
+    sql select * from orders where id = $1  testdata/_messages/running.soyyo:56
       esta consulta marca os args no estilo de outro banco
         dica      o SQLite espera ?, como em where id = ?
       → select * from orders where id = $1
         args: [7]
     <...>
 ✗ Running › missing table <...>
-    sql select * from orders  testdata/messages/running.soyyo:57
+    sql select * from orders  testdata/_messages/running.soyyo:57
       SQLite: no such table: orders (código 1)
         dica      cada cenário tem o seu banco sqlite::memory:, que começa vazio; crie a tabela nele, ou use um arquivo
       → select * from orders
     <...>
 ✗ Running › missing arg <...>
-    sql select ? as a  testdata/messages/running.soyyo:58
+    sql select ? as a  testdata/_messages/running.soyyo:58
       a quantidade de args não bate com a consulta
         dica      passe em args um item para cada $1 ou ? da consulta, na mesma ordem
       → select ? as a
     <...>
 ✗ Running › folder that does not exist <...>
-    sql select 1 as a  testdata/messages/running.soyyo:59
+    sql select 1 as a  testdata/_messages/running.soyyo:59
       SQLite: unable to open database file (código 14)
-        dica      não consegui abrir testdata/messages/nowhere/shop.db; confira se a pasta dele existe
+        dica      não consegui abrir testdata/_messages/nowhere/shop.db; confira se a pasta dele existe
       → select 1 as a
     <...>
 ✗ Running › no brokers <...>
-    kafka consume orders  testdata/messages/running.soyyo:60
+    kafka consume orders  testdata/_messages/running.soyyo:60
       falta `url`, ou ela está vazia
         dica      por exemplo: url: "kafka://localhost:9092"
     <...>
 ✗ Running › filter in the wrong field <...>
-    kafka consume orders  testdata/messages/running.soyyo:61
+    kafka consume orders  testdata/_messages/running.soyyo:61
       `key` não funciona com `consume`
         dica      para filtrar o que chega use where: { key: ... }
     <...>
 ✗ Running › will not change anymore <...>
-    exec echo refused  testdata/messages/running.soyyo:62
+    exec echo refused  testdata/_messages/running.soyyo:62
       parou depois de 1 tentativa (<...>): o resultado não casa com while
       out: while espera "pending", obteve "refused\n"
       out  linha 62
@@ -171,12 +171,12 @@
       ← refused
     <...>
 ✗ Running › key in the wrong verb <...>
-    rabbitmq send jobs  testdata/messages/running.soyyo:63
+    rabbitmq send jobs  testdata/_messages/running.soyyo:63
       `key` não funciona com `send`
         dica      com send você pode usar: value, headers, properties
     <...>
 ✗ Running › delete with no filter <...>
-    mongo delete orders  testdata/messages/running.soyyo:64
+    mongo delete orders  testdata/_messages/running.soyyo:64
       `delete` precisa de `filter`
         dica      diga quais documentos: filter: { status: "antigo" }; para a coleção inteira, filter: {}
     <...>

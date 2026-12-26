@@ -1,5 +1,5 @@
 ✗ Running › shape of the result <...>
-    check r is { id: 7, nome: "Ana", itens: len(3) & [...{ price: >0 }], mail: email }  testdata/messages/running.soyyo:6
+    check r is { id: 7, nome: "Ana", itens: len(3) & [...{ price: >0 }], mail: email }  testdata/_messages/running.soyyo:6
       r.id  line 6
         expected  7
         got       "7" (a text, expected an integer)
@@ -15,7 +15,7 @@
         got       "ana@"
     <...>
 ✗ Running › every item <...>
-    check [{ price: 10 }, { price: -1 }, { price: "5" }] is [...{ price: >0 }]  testdata/messages/running.soyyo:10
+    check [{ price: 10 }, { price: -1 }, { price: "5" }] is [...{ price: >0 }]  testdata/_messages/running.soyyo:10
       [1].price  line 10
         expected  >0
         got       -1
@@ -24,65 +24,65 @@
         got       "5" (a text)
     <...>
 ✗ Running › long texts <...>
-    check "the quick brown fox jumps over the lazy dog" == "the quick brown fox jumped over the lazy dog"  testdata/messages/running.soyyo:14
+    check "the quick brown fox jumps over the lazy dog" == "the quick brown fox jumped over the lazy dog"  testdata/_messages/running.soyyo:14
       line 14
         expected  "the quick brown fox jumped over the lazy dog"
         got       "the quick brown fox jumps over the lazy dog"
                   (they differ from character 25: "…n fox jumps over the lazy dog")
     <...>
 ✗ Running › field that does not exist <...>
-    check r.staus == 200  testdata/messages/running.soyyo:19
+    check r.staus == 200  testdata/_messages/running.soyyo:19
       there is no field `staus`; there is: status
         hint      did you mean `status`?
     <...>
 ✗ Running › index <...>
-    check r.items.id == 1  testdata/messages/running.soyyo:24
+    check r.items.id == 1  testdata/_messages/running.soyyo:24
       this is a list with 2 items, so it has no field `id`
         hint      pick an item first, as in [0].id, or use pluck(list, "id") to read it from every item
     <...>
 ✗ Running › mixing types <...>
-    check "total: " + 10 == ""  testdata/messages/running.soyyo:27
+    check "total: " + 10 == ""  testdata/_messages/running.soyyo:27
       can't add an integer to a text
         hint      use "${...}" to build texts
     <...>
 ✗ Running › connection refused <...>
-    http GET /orders  testdata/messages/running.soyyo:29
+    http GET /orders  testdata/_messages/running.soyyo:29
       nothing is listening at 127.0.0.1:1
         hint      check that the service is running; if it is still starting, add eventually: 30s to this step
       → GET http://127.0.0.1:1/orders
     <...>
 ✗ Running › unknown host <...>
-    http GET /  testdata/messages/running.soyyo:31
+    http GET /  testdata/_messages/running.soyyo:31
       can't find the host no-such-host.invalid
         hint      check the spelling, the network and the VPN; inside Docker, use the service name
       → GET http://no-such-host.invalid/
     <...>
 ✗ Running › incomplete URL <...>
-    http GET 8080/orders  testdata/messages/running.soyyo:33
+    http GET 8080/orders  testdata/_messages/running.soyyo:33
       `localhost:8080/orders` is not a complete URL
         hint      it has to start with http:// or https://; if it comes from a var, check its value
     <...>
 ✗ Running › missing program <...>
-    exec ["no-such-program"]  testdata/messages/running.soyyo:35
+    exec ["no-such-program"]  testdata/_messages/running.soyyo:35
       can't find the program `no-such-program`
         hint      check that it is installed and in the PATH; a path like ./tool is relative to the .soyyo file
       → no-such-program
     <...>
 ✗ Running › exit code <...>
-    exec exit 3  testdata/messages/running.soyyo:37
+    exec exit 3  testdata/_messages/running.soyyo:37
       code  line 37
         expected  0 (default; set it in expect to change)
         got       3
       → exit 3
     <...>
 ✗ Running › too slow <...>
-    exec sleep 5  testdata/messages/running.soyyo:39
+    exec sleep 5  testdata/_messages/running.soyyo:39
       no answer within <...>
         hint      raise timeout on this step if that is normal, or look at why the service is slow
       → sleep 5
     <...>
 ✗ Running › never happens <...>
-    exec echo waiting  testdata/messages/running.soyyo:41
+    exec echo waiting  testdata/_messages/running.soyyo:41
       it did not happen within <...> <...>
       out  line 41
         expected  "done\n"
@@ -92,75 +92,75 @@
       ← waiting
     <...>
 ✗ Running › missing variable <...>
-    log env("SOYYO_NOT_SET")  testdata/messages/running.soyyo:43
+    log env("SOYYO_NOT_SET")  testdata/_messages/running.soyyo:43
       the environment variable SOYYO_NOT_SET is not set
         hint      run with SOYYO_NOT_SET=... soyyo run, or give a default: env("SOYYO_NOT_SET", "default")
     <...>
 ✗ Running › sending a shape <...>
-    http POST /  testdata/messages/running.soyyo:45
+    http POST /  testdata/_messages/running.soyyo:45
       `int` describes what is accepted, so it can't be sent as data
         hint      use a concrete value here, and keep shapes in expect or after `is`
     <...>
 ✗ Running › wrong type <...>
-    exec ls  testdata/messages/running.soyyo:47
+    exec ls  testdata/_messages/running.soyyo:47
       `env` has to be an object, not a text
         hint      for example: env: { "name": "value" }
     <...>
 ✗ Running › argument <...>
-    log upper(n)  testdata/messages/running.soyyo:51
+    log upper(n)  testdata/_messages/running.soyyo:51
       argument 1 of upper has to be a text, not an integer
         hint      usage: upper(text)
     <...>
 ✗ Running › message of your own <...>
-    check 1 == 2  testdata/messages/running.soyyo:54
+    check 1 == 2  testdata/_messages/running.soyyo:54
       the total has to include shipping
       line 54
         expected  2
         got       1
     <...>
 ✗ Running › unknown database <...>
-    sql select 1  testdata/messages/running.soyyo:55
+    sql select 1  testdata/_messages/running.soyyo:55
       there is no support for `postgre://` databases
         hint      did you mean `postgres://`?
       → select 1
     <...>
 ✗ Running › args of another database <...>
-    sql select * from orders where id = $1  testdata/messages/running.soyyo:56
+    sql select * from orders where id = $1  testdata/_messages/running.soyyo:56
       this query marks its args in the style of another database
         hint      SQLite expects ?, as in where id = ?
       → select * from orders where id = $1
         args: [7]
     <...>
 ✗ Running › missing table <...>
-    sql select * from orders  testdata/messages/running.soyyo:57
+    sql select * from orders  testdata/_messages/running.soyyo:57
       SQLite: no such table: orders (code 1)
         hint      each scenario has its own sqlite::memory: database, which starts empty; create the table in it, or use a file
       → select * from orders
     <...>
 ✗ Running › missing arg <...>
-    sql select ? as a  testdata/messages/running.soyyo:58
+    sql select ? as a  testdata/_messages/running.soyyo:58
       the number of args does not match the query
         hint      pass one item in args for each $1 or ? of the query, in the same order
       → select ? as a
     <...>
 ✗ Running › folder that does not exist <...>
-    sql select 1 as a  testdata/messages/running.soyyo:59
+    sql select 1 as a  testdata/_messages/running.soyyo:59
       SQLite: unable to open database file (code 14)
-        hint      could not open testdata/messages/nowhere/shop.db; check that its folder exists
+        hint      could not open testdata/_messages/nowhere/shop.db; check that its folder exists
       → select 1 as a
     <...>
 ✗ Running › no brokers <...>
-    kafka consume orders  testdata/messages/running.soyyo:60
+    kafka consume orders  testdata/_messages/running.soyyo:60
       `url` is missing or empty
         hint      for example: url: "kafka://localhost:9092"
     <...>
 ✗ Running › filter in the wrong field <...>
-    kafka consume orders  testdata/messages/running.soyyo:61
+    kafka consume orders  testdata/_messages/running.soyyo:61
       `key` does not work with `consume`
         hint      to filter what arrives use where: { key: ... }
     <...>
 ✗ Running › will not change anymore <...>
-    exec echo refused  testdata/messages/running.soyyo:62
+    exec echo refused  testdata/_messages/running.soyyo:62
       stopped after 1 attempt (<...>): the result does not match while
       out: while expects "pending", got "refused\n"
       out  line 62
@@ -171,12 +171,12 @@
       ← refused
     <...>
 ✗ Running › key in the wrong verb <...>
-    rabbitmq send jobs  testdata/messages/running.soyyo:63
+    rabbitmq send jobs  testdata/_messages/running.soyyo:63
       `key` does not work with `send`
         hint      with send you can use: value, headers, properties
     <...>
 ✗ Running › delete with no filter <...>
-    mongo delete orders  testdata/messages/running.soyyo:64
+    mongo delete orders  testdata/_messages/running.soyyo:64
       `delete` needs `filter`
         hint      say which documents: filter: { status: "old" }; for the whole collection, filter: {}
     <...>

@@ -213,7 +213,7 @@ func find(paths []string) ([]string, error) {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() && q != p && (strings.HasPrefix(d.Name(), ".") || d.Name() == "node_modules" || d.Name() == "vendor") {
+			if d.IsDir() && q != p && (strings.HasPrefix(d.Name(), ".") || strings.HasPrefix(d.Name(), "_") || d.Name() == "node_modules" || d.Name() == "vendor") {
 				return filepath.SkipDir
 			}
 			if !d.IsDir() && strings.HasSuffix(q, ".soyyo") {
@@ -454,13 +454,10 @@ func cmdList(args []string) int {
 	if err != nil {
 		return die(err)
 	}
-	if show(probs) > 0 {
-		return 2
-	}
 	items := listItems(files)
 	if *out == "json" {
 		report.WriteJSON(os.Stdout, items)
-		return 0
+		items = nil
 	}
 	for _, i := range items {
 		t := ""
@@ -468,6 +465,9 @@ func cmdList(args []string) int {
 			t = "  [" + i.Tags + "]"
 		}
 		fmt.Printf("%s:%d  %s › %s%s\n", i.File, i.Line, i.Suite, i.Scenario, t)
+	}
+	if show(probs) > 0 { // um arquivo com erro não esconde os cenários dos outros
+		return 2
 	}
 	return 0
 }
