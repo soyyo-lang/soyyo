@@ -19,6 +19,17 @@ scenario "waits for something to happen" {
   }
 }
 
+scenario "waits only while it is worth it" {
+  # Any result other than 503 is final: a 500 would fail at once instead of using up the 5s.
+  http {
+    get: "${api.base}/unstable/${uuid()}"
+    eventually: 5s
+    while: { status: 503 }
+    every: 50ms
+    expect { status: 200, body.attempt: 3 }
+  }
+}
+
 scenario "waits for a port" {
   let address = replace(api.base, "http://", "")
   tcp { address: address, eventually: 10s }

@@ -16,7 +16,7 @@ testdata/messages/modules.soyyo:8:16: erro: `shop.login` é um componente, entã
 testdata/messages/modules.soyyo:9:18: erro: double não tem o campo `m`  [field.unknown]
      9 |   double { n: 1, m: 2 }
        |                  ^
-  dica: disponíveis: n, expect, eventually, every, timeout, when
+  dica: disponíveis: n, expect, eventually, while, every, timeout, when
 
 testdata/messages/modules.soyyo:10:11: erro: `shop` é um módulo, não um valor  [module.as_value]
     10 |   let u = shop

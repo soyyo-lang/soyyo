@@ -136,6 +136,8 @@ func TestLSPCompletion(t *testing.T) {
 		{"scenario \"x\" {\n  http { get: \"x\", | }\n}", "headers body expect timeout", "get post status"},
 		{"scenario \"x\" {\n  http { get: \"x\", expect { | } }\n}", "status body time", "get expect"},
 		{"scenario \"x\" {\n  http { get: \"x\", expect { status: 2, body: { id: | } } }\n}", "int uuid contains", "status"},
+		{"scenario \"x\" {\n  http { get: \"x\", eventually: 1s, while: { | } }\n}", "status body time", "get expect"},
+		{"scenario \"x\" {\n  http { get: \"x\", eventually: 1s, | }\n}", "while every", "status"},
 		{"scenario \"x\" {\n  let r = http { get: \"x\" }\n  check r.|", "status body headers time", "get"},
 		{"scenario \"x\" {\n  let r = http { get: \"x\" }\n  check r.st|atus == 2\n}", "status", ""},
 		{"scenario \"x\" {\n  let r = http { get: \"x\" }\n  log \"tempo ${r.|}\"\n}", "status time", ""},

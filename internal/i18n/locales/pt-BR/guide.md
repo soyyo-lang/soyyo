@@ -61,8 +61,24 @@ Campos que todo passo aceita, inclusive chamadas a componentes:
 
 - `expect`: a forma esperada do resultado
 - `eventually: 5s`: tenta de novo até passar ou acabar o prazo; `every: 100ms` muda o intervalo (padrão 250ms)
+- `while: { status: 503 }`: com `eventually`, só tenta de novo enquanto o resultado tiver esta forma
 - `timeout: 2s`: limite de cada tentativa (padrão 30s)
 - `when: condição`: pula o passo se for falsa
+
+Por padrão, `eventually` tenta de novo depois de qualquer falha. Com `while`, um resultado que não vai mudar falha na hora, em vez de gastar o prazo:
+
+```soyyo
+scenario "espera o pagamento" {
+  http {
+    get: "http://localhost:8080/orders/1"
+    eventually: 30s
+    while: { body.status: "pending" | "processing" }
+    expect { body.status: "paid" }
+  }
+}
+```
+
+Depois de cada tentativa: se `expect` passa, o passo termina; se não passa e o resultado casa com `while`, tenta de novo; senão, falha. Quando não há resultado, como em uma conexão recusada, continua tentando. Cuidado com `eventually` em pedidos que criam algo: se a resposta se perde depois de o serviço fazer o trabalho, a próxima tentativa faz de novo.
 
 Repetição de um passo: `http "apaga ${id}" for id in [1, 2] { ... }`. O resultado é uma lista.
 

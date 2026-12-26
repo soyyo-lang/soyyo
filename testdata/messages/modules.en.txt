@@ -16,7 +16,7 @@ testdata/messages/modules.soyyo:8:16: error: `shop.login` is a component, so it 
 testdata/messages/modules.soyyo:9:18: error: `m` does not exist in double  [field.unknown]
      9 |   double { n: 1, m: 2 }
        |                  ^
-  hint: available: n, expect, eventually, every, timeout, when
+  hint: available: n, expect, eventually, while, every, timeout, when
 
 testdata/messages/modules.soyyo:10:11: error: `shop` is a module, not a value  [module.as_value]
     10 |   let u = shop

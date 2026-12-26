@@ -587,6 +587,18 @@
     "message": "the run was interrupted",
     "hint": "the cleanup in after still ran"
   },
+  "step.while": {
+    "message": "stopped after {attempts} ({time}): the result does not match while\n{why}",
+    "hint": "if this result is also temporary, add it to while"
+  },
+  "while.no_limit": {
+    "message": "`while` needs `eventually`, which says how long to keep trying",
+    "hint": "add it to the step: eventually: 30s"
+  },
+  "while.condition": {
+    "message": "`while` takes the shape of the result, not a comparison",
+    "hint": "write what the result looks like while it is worth trying again: while: { status: 503 }"
+  },
   "step.eventually": {
     "message": "it did not happen within {limit} ({attempts})",
     "hint": "the last result is shown; if it only needs more time, raise eventually"

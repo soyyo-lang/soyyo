@@ -159,3 +159,14 @@
       `key` does not work with `consume`
         hint      to filter what arrives use where: { key: ... }
     <...>
+✗ Running › will not change anymore <...>
+    exec echo refused  testdata/messages/running.soyyo:59
+      stopped after 1 attempt (<...>): the result does not match while
+      out: while expects "pending", got "refused\n"
+      out  line 59
+        expected  "paid"
+        got       "refused\n"
+        hint      if this result is also temporary, add it to while
+      → echo refused
+      ← refused
+    <...>

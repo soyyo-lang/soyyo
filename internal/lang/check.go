@@ -32,7 +32,7 @@ type Registry struct {
 }
 
 var (
-	StepMeta     = []string{"expect", "eventually", "every", "timeout", "when"}
+	StepMeta     = []string{"expect", "eventually", "while", "every", "timeout", "when"}
 	ScenarioMeta = []string{"tags", "repeat", "lock", "timeout", "when", "perf", "doc"}
 	SuiteMeta    = []string{"tags", "serial", "timeout", "lock", "doc"}
 	PerfFields   = []string{"p50", "p90", "p95", "p99", "min", "max", "mean", "error_rate"}
@@ -316,8 +316,15 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 		c.expr(st.Desc, in)
 	}
 	for _, f := range st.Fields {
+		if b, ok := f.Val.(*Binary); ok && f.Path[0] == "while" && slices.Contains([]string{"==", "!=", "<", ">", "<=", ">=", "&&", "||", "is"}, b.Op) {
+			c.err(f.Pos, "while.condition") // os nomes ali seriam campos do resultado, "não existe" só confundiria
+			continue
+		}
 		c.expr(f.Val, in)
 		c.duration(f)
+	}
+	if w := FindField(st.Fields, "while"); w != nil && FindField(st.Fields, "eventually") == nil {
+		c.err(w.Pos, "while.no_limit")
 	}
 	name := strings.Join(st.Action, ".")
 	var allowed []string
@@ -338,8 +345,10 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 		if len(a.OneOf) > 0 && !slices.ContainsFunc(a.OneOf, given) {
 			c.err(st.Pos, "action.needs_one_of", "action", name, "fields", list(a.OneOf), "example", a.Example)
 		}
-		if e := FindField(st.Fields, "expect"); e != nil {
-			c.keys(e.Val, outputs, i18n.T("where.result_of", "action", name))
+		for _, k := range []string{"expect", "while"} {
+			if e := FindField(st.Fields, k); e != nil {
+				c.keys(e.Val, outputs, i18n.T("where.result_of", "action", name))
+			}
 		}
 	} else {
 		var opts []string

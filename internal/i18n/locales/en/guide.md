@@ -61,8 +61,24 @@ Fields that every step accepts, including calls to components:
 
 - `expect`: the expected shape of the result
 - `eventually: 5s`: tries again until it passes or the time is over; `every: 100ms` changes the interval (default 250ms)
+- `while: { status: 503 }`: with `eventually`, tries again only while the result has this shape
 - `timeout: 2s`: limit for each attempt (default 30s)
 - `when: condition`: skips the step if it is false
+
+By default `eventually` tries again after any failure. With `while`, a result that will not change fails at once, instead of using up the time:
+
+```soyyo
+scenario "waits for the payment" {
+  http {
+    get: "http://localhost:8080/orders/1"
+    eventually: 30s
+    while: { body.status: "pending" | "processing" }
+    expect { body.status: "paid" }
+  }
+}
+```
+
+After each attempt: if `expect` passes, the step ends; if not, and the result matches `while`, it tries again; otherwise it fails. When there is no result, as in a refused connection, it keeps trying. Be careful with `eventually` in requests that create something: if the answer is lost after the service has done the work, the next attempt does it again.
 
 To repeat a step: `http "deletes ${id}" for id in [1, 2] { ... }`. The result is a list.
 

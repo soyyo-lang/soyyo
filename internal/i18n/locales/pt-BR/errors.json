@@ -587,6 +587,18 @@
     "message": "a execução foi interrompida",
     "hint": "a limpeza em after rodou mesmo assim"
   },
+  "step.while": {
+    "message": "parou depois de {attempts} ({time}): o resultado não casa com while\n{why}",
+    "hint": "se este resultado também é passageiro, acrescente-o a while"
+  },
+  "while.no_limit": {
+    "message": "`while` precisa de `eventually`, que diz por quanto tempo tentar",
+    "hint": "acrescente ao passo: eventually: 30s"
+  },
+  "while.condition": {
+    "message": "`while` recebe a forma do resultado, não uma comparação",
+    "hint": "escreva como é o resultado enquanto vale a pena tentar de novo: while: { status: 503 }"
+  },
   "step.eventually": {
     "message": "não aconteceu em {limit} ({attempts})",
     "hint": "o último resultado aparece abaixo; se só precisa de mais tempo, aumente eventually"

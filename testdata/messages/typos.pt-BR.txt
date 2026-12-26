@@ -38,4 +38,19 @@ testdata/messages/typos.soyyo:8:7: erro: não existe a função `uper`  [functio
        |       ^^^^
   dica: você quis dizer `upper`?
 
-8 erros
+testdata/messages/typos.soyyo:11:35: erro: `while` precisa de `eventually`, que diz por quanto tempo tentar  [while.no_limit]
+    11 |   http { get: "http://localhost", while: { status: 503 } }
+       |                                   ^^^^^
+  dica: acrescente ao passo: eventually: 30s
+
+testdata/messages/typos.soyyo:12:51: erro: `while` recebe a forma do resultado, não uma comparação  [while.condition]
+    12 |   http { get: "http://localhost", eventually: 5s, while: status == 503 }
+       |                                                   ^^^^^
+  dica: escreva como é o resultado enquanto vale a pena tentar de novo: while: { status: 503 }
+
+testdata/messages/typos.soyyo:13:60: erro: o resultado de http não tem o campo `stauts`  [field.unknown]
+    13 |   http { get: "http://localhost", eventually: 5s, while: { stauts: 503 } }
+       |                                                            ^^^^^^
+  dica: você quis dizer `status`?
+
+11 erros

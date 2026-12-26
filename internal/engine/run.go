@@ -1116,6 +1116,7 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		return out, mismatches(mm)
 	}
 
+	again, limited := m.M["while"]
 	deadline := time.Now().Add(eventually)
 	for {
 		s.Attempts++
@@ -1132,6 +1133,24 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		if len(fs) == 0 && !inner {
 			s.Ms = ms(time.Since(t0))
 			return out, nil
+		}
+		// while diz que resultado ainda pode mudar; outro qualquer já é a resposta. Sem resultado (conexão recusada,
+		// passo interno que falhou) não há o que comparar, e o serviço pode estar subindo: continua.
+		if limited && eventually > 0 && len(fs) > 0 && out != nil && x.ctx.Err() == nil {
+			if mm, _ := Match(again, out, "", st.Pos); len(mm) > 0 {
+				at := mm[0].Path
+				if at != "" {
+					at += ": "
+				}
+				stop := i18n.E("step.while", "attempts", i18n.N("attempts", s.Attempts), "time", fmtDur(time.Since(t0).Round(time.Millisecond)),
+					"why", i18n.T("while.differs", "path", at, "want", mm[0].Want, "got", mm[0].Got))
+				last := &fs[len(fs)-1]
+				last.Message = strings.TrimPrefix(last.Message+"\n"+stop.Text, "\n")
+				if last.Hint == "" {
+					last.Hint = stop.Hint
+				}
+				return end(fs...)
+			}
 		}
 		// A última tentativa acontece no fim do prazo, não antes dele.
 		if left := time.Until(deadline); left <= 0 || x.ctx.Err() != nil || wait(x.ctx, min(every, left)) != nil {
