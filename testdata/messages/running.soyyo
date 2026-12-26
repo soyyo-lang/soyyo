@@ -57,3 +57,4 @@ scenario "folder that does not exist" { sql { dsn: "sqlite:nowhere/shop.db", que
 scenario "no brokers" { kafka { brokers: "", consume: "orders" } }
 scenario "filter in the wrong field" { kafka { brokers: "localhost:9092", consume: "orders", key: "42" } }
 scenario "will not change anymore" { exec { cmd: "echo refused", eventually: 10s, while: { out: "pending" }, expect { out: "paid" } } }
+scenario "key in the wrong verb" { rabbitmq { url: "amqp://localhost", send: "jobs", key: "a", value: 1 } }

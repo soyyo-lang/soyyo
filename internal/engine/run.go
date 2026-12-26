@@ -53,6 +53,8 @@ type Engine struct {
 	dbs     map[string]*sql.DB
 	kafkas  map[string]*kafkaConn
 	redises map[string]*redis.Client
+	rabbits map[string]*rabbitConn
+	listens map[string]rabbitListening // por fila temporária
 	cbMu    sync.Mutex
 	modMu   sync.Mutex
 	mods    map[*lang.File]*Module
@@ -71,7 +73,7 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
@@ -313,6 +315,7 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 	defer func() {
 		x.finish(node, ctx)
 		e.closeMemory(x.traceID)
+		e.closeRabbits(x.traceID)
 		for _, s := range node.steps {
 			if s.Phase == "after" {
 				su.Teardown = append(su.Teardown, s)
@@ -673,6 +676,7 @@ func (e *Engine) scenario(ctx context.Context, f *lang.File, su *Suite, j *job) 
 	}
 	x.finish(n, ctx)
 	e.closeMemory(x.traceID)
+	e.closeRabbits(x.traceID)
 	s.Ms = ms(time.Since(s.Start))
 	s.Steps = n.steps
 	e.cleanSteps(s.Steps)
@@ -919,8 +923,8 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 				}
 			}
 		}
-	case "kafka":
-		for _, v := range []string{"produce", "consume"} {
+	case "kafka", "rabbitmq":
+		for _, v := range []string{"produce", "publish", "send", "listen", "consume"} {
 			if f := lang.FindField(st.Fields, v); f != nil {
 				key = act + " " + v + " " + strings.Trim(f.Src, `"'`)
 				name = strings.TrimPrefix(key, act+" ")

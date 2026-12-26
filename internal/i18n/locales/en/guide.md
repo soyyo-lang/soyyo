@@ -144,6 +144,38 @@ scenario "announces the paid order" {
 - `brokers` is `host:9092,other:9092`, a list, or `kafka://user:password@host:9092?tls=true&sasl=scram-sha-256`. `sasl` is `plain` (default), `scram-sha-256` or `scram-sha-512`; `tls` is `true` or `skip-verify`.
 - `value` is parsed JSON, or text. Avro and Protobuf messages come as `\x00ff`.
 
+## Messages in RabbitMQ
+
+A message published before a queue exists is lost, so the test has to listen before it causes the message:
+
+```soyyo
+scenario "announces the paid order" {
+  let url = "amqp://guest:guest@localhost:5672"
+  let id = uuid()
+
+  let events = rabbitmq "listens" { url: url, listen: "orders", key: "order.*" }
+  http { post: "http://localhost:8080/orders", body: { id: id } }
+
+  rabbitmq "the event arrived" {
+    url: url
+    consume: events.queue
+    where: { value.id: id }
+    timeout: 10s
+    expect { messages: [{ key: "order.paid", value: { status: "paid" } }] }
+  }
+  rabbitmq "publishes" { url: url, publish: "orders", key: "order.shipped", value: { id: id } }
+  rabbitmq "asks for a job" { url: url, send: "jobs", value: { id: id } }
+}
+```
+
+- `listen` creates a temporary queue bound to the exchange, only for this scenario, and gives its name in `queue`. `key` accepts one or a list, with `*` and `#` in topic exchanges; the default is `#`. In `before`, the queue serves the whole suite.
+- `consume` waits for `count` messages (default 1) that match `where`, until `timeout`. `count: 0` requires that none arrives, and waits the whole `timeout`.
+- In a queue of the application, `consume` **takes** the messages that match; the others go back to it. To only observe, use `listen`.
+- `publish` sends to an exchange, and `send` straight to a queue. If no queue receives the message, the step fails: RabbitMQ would throw it away without a word.
+- Except for the queue of `listen`, nothing is created: an exchange or queue that does not exist is an error.
+- `properties` has `content_type`, `correlation_id`, `reply_to`, `message_id`, `type`, `app_id`, `expiration` and `priority`.
+- `url` is `amqp://user:password@host:5672/vhost`, or `amqps://` for TLS.
+
 ## Assertions
 
 Write the shape of the result. An exact value is just the strictest shape.

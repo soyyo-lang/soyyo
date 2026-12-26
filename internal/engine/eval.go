@@ -440,6 +440,15 @@ func binop(op string, l, r any, _ any) (any, error) {
 var funcNames = []string{"env", "secret", "file", "json", "to_json", "uuid", "now", "unix", "random_int", "random_string", "len", "contains", "exact", "upper", "lower", "trim",
 	"split", "join", "replace", "find", "keys", "pluck", "sum", "sort", "range", "int", "number", "string", "base64", "base64_decode", "url_encode", "sha256", "hmac_sha256"}
 
+func randomString(n int) string {
+	b := make([]byte, n)
+	rand.Read(b)
+	for i := range b {
+		b[i] = "abcdefghijklmnopqrstuvwxyz0123456789"[int(b[i])%36]
+	}
+	return string(b)
+}
+
 func funcUsage(n string) string { return i18n.T("function." + n) }
 
 func (e *Env) call(fn string, a []any) (any, error) {
@@ -516,12 +525,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		if n < 0 || n > 1<<20 {
 			return nil, usage()
 		}
-		b := make([]byte, n)
-		rand.Read(b)
-		for i := range b {
-			b[i] = "abcdefghijklmnopqrstuvwxyz0123456789"[int(b[i])%36]
-		}
-		return string(b), nil
+		return randomString(int(n)), nil
 	case "len":
 		if n, ok := a[0].(int64); ok {
 			return lenC{n}, nil
