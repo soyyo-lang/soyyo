@@ -366,6 +366,7 @@
   "messages.hint.no_match": "compare a diferença acima com where; se a mensagem é de outro teste, a certa não foi publicada",
   "messages.hint.where": "para filtrar o que chega use where: { {field}: ... }",
   "kafka.hint.from": "só vê mensagens publicadas desde o começo do cenário; para as antigas use from: \"start\"",
+  "plugin.hint.env": "plugins não recebem {name} do seu ambiente; passe em um campo: {field}: secret(env(\"{name}\"))",
   "rabbitmq.hint.listen": "listen só recebe o que é publicado depois dele; confira também key: uma exchange topic aceita padrões como order.*, e uma direct exige a chave exata",
   "redis.hint.NOAUTH": "este servidor pede senha: redis://:senha@host:6379",
   "redis.hint.WRONGPASS": "usuário ou senha errados em url",

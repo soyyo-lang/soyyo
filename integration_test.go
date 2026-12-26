@@ -351,20 +351,24 @@ func clip(s string) string { return s[:min(200, len(s))] }
 
 func TestMCPCancelProgressReadOnly(t *testing.T) {
 	c, _ := mcpClient(t, false)
-	os.WriteFile("a.soyyo", []byte("scenario \"rapido\" { log 1 }\nscenario \"lento\" {\n  after { exec { cmd: \"echo x > limpou\" } }\n  exec { cmd: \"sleep 30\" }\n}"), 0o644)
+	os.WriteFile("a.soyyo", []byte("scenario \"rapido\" { log 1 }\nscenario \"lento\" {\n  after { exec { cmd: \"echo x > limpou\" } }\n  exec { cmd: \"echo x > comecou; sleep 30\" }\n}"), 0o644)
 	m := obj{metaVersion: mcpModern, metaCaps: obj{}, "progressToken": "p"}
 	c.send(map[string]any{"id": "longa", "method": "tools/call", "params": obj{"name": "soyyo_run", "arguments": obj{}, "_meta": m}})
 	c.wait(func(m map[string]any) bool { return m["method"] == "notifications/progress" })
-	c.send(map[string]any{"method": "notifications/cancelled", "params": obj{"requestId": "longa"}})
-	for i := 0; ; i++ {
-		if _, err := os.Stat("limpou"); err == nil {
-			break
+	waitFile := func(name, msg string) {
+		for i := 0; ; i++ {
+			if _, err := os.Stat(name); err == nil {
+				return
+			}
+			if i > 100 {
+				t.Fatal(msg)
+			}
+			time.Sleep(50 * time.Millisecond)
 		}
-		if i > 100 {
-			t.Fatal("a limpeza não rodou depois do cancelamento")
-		}
-		time.Sleep(50 * time.Millisecond)
 	}
+	waitFile("comecou", "o cenário lento não começou") // cancelado antes disso, não haveria o que limpar
+	c.send(map[string]any{"method": "notifications/cancelled", "params": obj{"requestId": "longa"}})
+	waitFile("limpou", "a limpeza não rodou depois do cancelamento")
 	c2, _ := mcpClient(t, true)
 	if s := fmt.Sprint(c2.call("tools/list", obj{"_meta": modernMeta})); strings.Contains(s, "soyyo_run") {
 		t.Error("--read-only não deveria oferecer soyyo_run")

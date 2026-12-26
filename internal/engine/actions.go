@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -544,6 +545,27 @@ func clipTail(s string, n int) string {
 
 // ---- plugin: JSON na entrada padrão, JSON na saída padrão ----
 
+// O que um programa precisa para funcionar, e nada que costume guardar segredo. Os nomes do Windows não têm dono melhor.
+var pluginEnvNames = strings.Fields(`PATH HOME USER LOGNAME SHELL LANG LANGUAGE TZ TERM TMPDIR TMP TEMP SSL_CERT_FILE SSL_CERT_DIR
+	SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC PATHEXT USERPROFILE USERNAME HOMEDRIVE HOMEPATH APPDATA LOCALAPPDATA PROGRAMDATA PROGRAMFILES`)
+
+// pluginEnv separa o ambiente que o plugin recebe dos nomes que ficam de fora.
+// Um plugin pode ser de outra pessoa: ele só vê o segredo que o teste lhe der, em um campo.
+func pluginEnv(all []string) (pass, held []string) {
+	for _, kv := range all {
+		name, _, _ := strings.Cut(kv, "=")
+		up := strings.ToUpper(name) // no Windows, "Path"
+		if slices.Contains(pluginEnvNames, up) || strings.HasPrefix(up, "LC_") || strings.HasPrefix(up, "XDG_") {
+			pass = append(pass, kv)
+		} else if len(name) > 2 && name != "TRACEPARENT" {
+			held = append(held, name)
+		}
+	}
+	return
+}
+
+var envNameRE = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+
 func doPlugin(argv []string) actionFn {
 	return func(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		in := NewObj("fields", f, "dir", c.env.dir(), "traceparent", c.traceparent)
@@ -560,7 +582,8 @@ func doPlugin(argv []string) actionFn {
 		cmd := exec.CommandContext(ctx, prog, argv[1:]...)
 		cmd.Dir = c.env.dir()
 		cmd.Stdin = bytes.NewReader(b)
-		cmd.Env = append(os.Environ(), "TRACEPARENT="+c.traceparent)
+		pass, held := pluginEnv(os.Environ())
+		cmd.Env = append(pass, "TRACEPARENT="+c.traceparent)
 		out, errOut := &tail{max: maxBody}, &tail{max: 1 << 20}
 		cmd.Stdout, cmd.Stderr = out, errOut
 		cmd.WaitDelay = 2 * time.Second
@@ -578,7 +601,13 @@ func doPlugin(argv []string) actionFn {
 			if errors.Is(err, exec.ErrNotFound) || os.IsNotExist(err) {
 				return nil, i18n.E("exec.not_found", "program", argv[0])
 			}
-			return nil, i18n.E("plugin.failed", "plugin", argv[0], "err", err, "stderr", clipTail(strings.TrimSpace(errOut.String()), 500))
+			e := i18n.E("plugin.failed", "plugin", argv[0], "err", err, "stderr", clipTail(strings.TrimSpace(errOut.String()), 500))
+			for _, w := range envNameRE.FindAllString(e.Text, -1) {
+				if slices.Contains(held, w) { // o erro cita uma variável que existe aqui e não foi passada
+					return nil, e.WithHint(i18n.T("plugin.hint.env", "name", w, "field", strings.ToLower(w)))
+				}
+			}
+			return nil, e
 		}
 		v, err := parseJSON([]byte(out.String()))
 		if err != nil {

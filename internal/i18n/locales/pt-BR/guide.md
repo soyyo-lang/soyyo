@@ -301,6 +301,8 @@ Não existe `if` nem definição de funções. Use `when`, `for` e componentes; 
 
 Um plugin é qualquer programa. Ele recebe na entrada padrão `{"fields": {...}, "dir": "...", "traceparent": "..."}` e escreve um objeto JSON na saída padrão. Sair com código diferente de zero é erro, e o stderr vira a mensagem.
 
+Por segurança, um plugin não recebe as suas variáveis de ambiente, só as básicas, como `PATH`, `HOME` e `LANG`. Passe em campos o que ele precisar, como `token: secret(env("TOKEN"))`. Um plugin ainda é um programa rodando com as suas permissões: use só os de confiança.
+
 ```soyyo
 plugin mqtt = ["python3", "./plugins/mqtt.py"]
 

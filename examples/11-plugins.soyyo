@@ -4,6 +4,7 @@ suite "Plugins"
 plugin reverse = ["python3", "./plugins/reverse.py"]
 
 scenario "calls a plugin like any other action" {
+  # A plugin does not see your environment variables. Pass what it needs: token: secret(env("TOKEN", "")).
   # expect, eventually, timeout and when work here too.
   reverse "turns the text around" { text: "oyyos", expect { text: "soyyo" } }
 }
