@@ -345,7 +345,7 @@ scenario "publica evento" {
 
 ## Rodar
 
-`soyyo run pasta`, `soyyo run arquivo.soyyo` ou `soyyo run arquivo.soyyo:12`, que roda só o cenário da linha 12.
+`soyyo run pasta`, `soyyo run arquivo.soyyo` ou `soyyo run arquivo.soyyo:12`, que roda só o cenário da linha 12. Em uma pasta, o `soyyo` lê também as subpastas, menos `node_modules`, `vendor` e as que começam com `.` ou `_`.
 
 ## Mensagens
 

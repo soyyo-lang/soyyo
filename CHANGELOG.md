@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Ao ler uma pasta, o `soyyo` ignora subpastas que começam com `_`
+- `soyyo list` mostra os cenários mesmo que outro arquivo tenha erro; os erros vêm depois
 - Licença Apache 2.0; cada versão publicada leva também as licenças das bibliotecas
 - Logo do projeto no README, nas extensões, na tela de ajuda e no ícone da aba do relatório HTML
 - O módulo Go agora é `github.com/soyyo-lang/soyyo`: dá para instalar com `go install`

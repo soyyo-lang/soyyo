@@ -1,0 +1,6 @@
+testdata/_messages/missing-brace.soyyo:7:1: erro: `scenario` não pode começar aqui: o `{` da linha 1 ainda está aberto  [syntax.missing_close]
+     7 | scenario "second" {
+       | ^^^^^^^^
+  dica: acrescente um `}` antes desta linha
+
+1 erro

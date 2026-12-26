@@ -1,29 +1,29 @@
-testdata/messages/syntax.soyyo:4:14: error: expected `:` after `get`, found `"http://localhost"`  [syntax.missing_colon]
+testdata/_messages/syntax.soyyo:4:14: error: expected `:` after `get`, found `"http://localhost"`  [syntax.missing_colon]
      4 |   http { get "http://localhost" }
        |              ^
   hint: write get: "http://localhost"
 
-testdata/messages/syntax.soyyo:5:3: error: `total = ...` needs let  [syntax.assign_without_let]
+testdata/_messages/syntax.soyyo:5:3: error: `total = ...` needs let  [syntax.assign_without_let]
      5 |   total = 10
        |   ^^^^^
   hint: write: let total = ...
 
-testdata/messages/syntax.soyyo:6:51: error: fields use `:`, not `==`  [syntax.compare_in_object]
+testdata/_messages/syntax.soyyo:6:51: error: fields use `:`, not `==`  [syntax.compare_in_object]
      6 |   http { get: "http://localhost", expect { status == 200, time < 1s } }
        |                                                   ^
   hint: write status: 200
 
-testdata/messages/syntax.soyyo:7:21: error: a name with a hyphen needs quotes  [syntax.key_needs_quotes]
+testdata/_messages/syntax.soyyo:7:21: error: a name with a hyphen needs quotes  [syntax.key_needs_quotes]
      7 |   http { headers: { content-type: "json" } }
        |                     ^^^^^^^
   hint: for example: "content-type": "application/json"
 
-testdata/messages/syntax.soyyo:8:16: error: `and` is not an operator  [syntax.word_operator]
+testdata/_messages/syntax.soyyo:8:16: error: `and` is not an operator  [syntax.word_operator]
      8 |   check 1 == 1 and 2 == 2
        |                ^^^
   hint: use `&&`
 
-testdata/messages/syntax.soyyo:9:11: error: there is nothing after `==`  [syntax.missing_operand]
+testdata/_messages/syntax.soyyo:9:11: error: there is nothing after `==`  [syntax.missing_operand]
      9 |   check 5 ==
        |           ^
   hint: write the value that goes on its right, or remove `==`

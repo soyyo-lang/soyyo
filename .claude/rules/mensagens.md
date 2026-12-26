@@ -1,7 +1,7 @@
 ---
 paths:
   - "internal/i18n/**"
-  - "testdata/messages/**"
+  - "testdata/_messages/**"
 ---
 - `errors.json`: cada código tem `message` e `hint`. `ui.json`: rótulos e documentação. Os dois idiomas mudam juntos.
 - A mensagem diz o que está errado, com os nomes do arquivo da pessoa: "there is no action `htpp`", não "unknown identifier".

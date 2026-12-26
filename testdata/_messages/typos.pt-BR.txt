@@ -1,79 +1,79 @@
-testdata/messages/typos.soyyo:1:17: erro: suite não tem o campo `tag`  [field.unknown]
+testdata/_messages/typos.soyyo:1:17: erro: suite não tem o campo `tag`  [field.unknown]
      1 | suite "Typos" { tag: ["api"] }
        |                 ^^^
   dica: você quis dizer `tags`?
 
-testdata/messages/typos.soyyo:4:11: erro: não existe a ação `htpp`  [action.unknown]
+testdata/_messages/typos.soyyo:4:11: erro: não existe a ação `htpp`  [action.unknown]
      4 |   let r = htpp { get: "http://localhost" }
        |           ^^^^
   dica: você quis dizer `http`?
 
-testdata/messages/typos.soyyo:5:52: erro: o resultado de http não tem o campo `stauts`  [field.unknown]
+testdata/_messages/typos.soyyo:5:52: erro: o resultado de http não tem o campo `stauts`  [field.unknown]
      5 |   let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
        |                                                    ^^^^^^
   dica: você quis dizer `status`?
 
-testdata/messages/typos.soyyo:5:74: erro: `strng` não foi definido  [name.undefined]
+testdata/_messages/typos.soyyo:5:74: erro: `strng` não foi definido  [name.undefined]
      5 |   let s = http { get: "http://localhost", expect { stauts: 200, body.id: strng } }
        |                                                                          ^^^^^
   dica: você quis dizer `string`?
 
-testdata/messages/typos.soyyo:6:11: erro: o resultado `s` não tem o campo `staus`  [output.unknown]
+testdata/_messages/typos.soyyo:6:11: erro: o resultado `s` não tem o campo `staus`  [output.unknown]
      6 |   check s.staus == 200
        |           ^^^^^
   dica: você quis dizer `status`?
 
-testdata/messages/typos.soyyo:7:35: erro: http não tem o campo `eventualy`  [field.unknown]
+testdata/_messages/typos.soyyo:7:35: erro: http não tem o campo `eventualy`  [field.unknown]
      7 |   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
        |                                   ^^^^^^^^^
   dica: você quis dizer `eventually`?
 
-testdata/messages/typos.soyyo:7:50: erro: `timeout` precisa de uma duração  [field.duration]
+testdata/_messages/typos.soyyo:7:50: erro: `timeout` precisa de uma duração  [field.duration]
      7 |   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
        |                                                  ^^^^^^^
   dica: escreva um número com unidade: timeout: 5s
 
-testdata/messages/typos.soyyo:8:7: erro: não existe a função `uper`  [function.unknown]
+testdata/_messages/typos.soyyo:8:7: erro: não existe a função `uper`  [function.unknown]
      8 |   log uper("a")
        |       ^^^^
   dica: você quis dizer `upper`?
 
-testdata/messages/typos.soyyo:11:35: erro: `while` precisa de `eventually`, que diz por quanto tempo tentar  [while.no_limit]
+testdata/_messages/typos.soyyo:11:35: erro: `while` precisa de `eventually`, que diz por quanto tempo tentar  [while.no_limit]
     11 |   http { get: "http://localhost", while: { status: 503 } }
        |                                   ^^^^^
   dica: acrescente ao passo: eventually: 30s
 
-testdata/messages/typos.soyyo:12:51: erro: `while` recebe a forma do resultado, não uma comparação  [while.condition]
+testdata/_messages/typos.soyyo:12:51: erro: `while` recebe a forma do resultado, não uma comparação  [while.condition]
     12 |   http { get: "http://localhost", eventually: 5s, while: status == 503 }
        |                                                   ^^^^^
   dica: escreva como é o resultado enquanto vale a pena tentar de novo: while: { status: 503 }
 
-testdata/messages/typos.soyyo:13:60: erro: o resultado de http não tem o campo `stauts`  [field.unknown]
+testdata/_messages/typos.soyyo:13:60: erro: o resultado de http não tem o campo `stauts`  [field.unknown]
     13 |   http { get: "http://localhost", eventually: 5s, while: { stauts: 503 } }
        |                                                            ^^^^^^
   dica: você quis dizer `status`?
 
-testdata/messages/typos.soyyo:16:9: erro: `dsn` agora é `url` em sql  [field.renamed]
+testdata/_messages/typos.soyyo:16:9: erro: `dsn` agora é `url` em sql  [field.renamed]
     16 |   sql { dsn: "sqlite::memory:", query: "select 1" }
        |         ^^^
   dica: escreva url: ...; toda ação que se conecta a um serviço usa url
 
-testdata/messages/typos.soyyo:17:11: erro: `brokers` agora é `url` em kafka  [field.renamed]
+testdata/_messages/typos.soyyo:17:11: erro: `brokers` agora é `url` em kafka  [field.renamed]
     17 |   kafka { brokers: "localhost:9092", consume: "orders" }
        |           ^^^^^^^
   dica: escreva url: ...; toda ação que se conecta a um serviço usa url
 
-testdata/messages/typos.soyyo:20:29: erro: o argumento 1 de exact precisa ser um objeto, não uma lista  [function.argument]
+testdata/_messages/typos.soyyo:20:29: erro: o argumento 1 de exact precisa ser um objeto, não uma lista  [function.argument]
     20 |   check [{ a: 1 }] is exact([{ a: 1 }])
        |                             ^
   dica: uso: exact({ ... }) recusa campos extras; em uma lista, um por item: [exact({ ... })]
 
-testdata/messages/typos.soyyo:21:21: erro: o argumento 1 de random_string precisa ser um inteiro, não um texto  [function.argument]
+testdata/_messages/typos.soyyo:21:21: erro: o argumento 1 de random_string precisa ser um inteiro, não um texto  [function.argument]
     21 |   log random_string("8")
        |                     ^
   dica: uso: random_string(n) letras minúsculas e dígitos
 
-testdata/messages/typos.soyyo:22:7: erro: argumentos errados para upper  [function.usage]
+testdata/_messages/typos.soyyo:22:7: erro: argumentos errados para upper  [function.usage]
     22 |   log upper()
        |       ^^^^^
   dica: uso: upper(texto)

@@ -29,4 +29,4 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [15-mongodb](15-mongodb.soyyo) | `mongo`: insert, find, update, delete, aggregate and commands; skipped without `MONGO_URL` |
 | [lib/](lib) | the components the others import |
 
-To see what the messages look like when something is wrong, read [`testdata/messages`](../testdata/messages).
+To see what the messages look like when something is wrong, read [`testdata/_messages`](../testdata/_messages).

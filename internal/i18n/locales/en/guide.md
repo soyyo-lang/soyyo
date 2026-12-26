@@ -345,7 +345,7 @@ scenario "publishes an event" {
 
 ## Running
 
-`soyyo run folder`, `soyyo run file.soyyo` or `soyyo run file.soyyo:12`, which runs only the scenario at line 12.
+`soyyo run folder`, `soyyo run file.soyyo` or `soyyo run file.soyyo:12`, which runs only the scenario at line 12. In a folder, `soyyo` reads the subfolders too, except `node_modules`, `vendor` and those whose name starts with `.` or `_`.
 
 ## Messages
 

@@ -39,7 +39,7 @@ pedidos.soyyo:4:3: erro: não existe a ação `htpp`  [action.unknown]
   dica: você quis dizer `http`?
 ```
 
-Em [testdata/messages](testdata/messages) estão as mensagens reais, nos dois idiomas; os testes conferem cada uma.
+Em [testdata/_messages](testdata/_messages) estão as mensagens reais, nos dois idiomas; os testes conferem cada uma.
 
 ## Idioma
 
