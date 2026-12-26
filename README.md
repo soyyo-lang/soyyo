@@ -106,3 +106,7 @@ To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for eve
 | `CLAUDE.md`, `.claude`, `.mcp.json` | setup for Claude Code |
 
 To add a language, copy `internal/i18n/locales/en` to a folder with its code and translate the files. The tests point out whatever is missing.
+
+## License
+
+[Apache 2.0](LICENSE). It covers the code; the Soyyo name and logo are not included.

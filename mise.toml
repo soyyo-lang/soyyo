@@ -109,6 +109,14 @@ for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64 windows/amd64; d
   echo "$target $version"
   GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w -X $module/internal/engine.Version=$version" -o "dist/soyyo-$os-$arch$ext" .
 done
+# As licenças das bibliotecas pedem que o texto delas acompanhe o binário.
+for os in darwin linux windows; do GOOS=$os go list -deps -f '{% raw %}{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}{% endraw %}' .; done | sort -u | while read -r path version dir; do
+  echo "== $path $version (https://pkg.go.dev/$path@$version)"
+  cat "$dir"/LICENSE*
+  echo
+done > dist/THIRD_PARTY.txt
+{ echo "== Go $(go env GOVERSION)"; cat "$(go env GOROOT)/LICENSE"; } >> dist/THIRD_PARTY.txt
+cp LICENSE NOTICE dist/
 cd dist
 if command -v sha256sum >/dev/null; then sha256sum soyyo-* > SHA256SUMS; else shasum -a 256 soyyo-* > SHA256SUMS; fi
 '''

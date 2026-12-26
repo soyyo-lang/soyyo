@@ -2,3 +2,5 @@ node_modules/**
 extension.js
 .gitignore
 package-lock.json
+licenses.mjs
+dist/meta.json
