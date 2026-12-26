@@ -1,0 +1,163 @@
+# Comparativo com outras ferramentas
+
+Todas as ferramentas daqui são boas em alguma coisa, e para alguns projetos uma delas é melhor que o Soyyo. Esta página quer ajudar você a escolher, não ganhar a disputa.
+
+::: info Como esta página foi feita
+Ela foi escrita pelo projeto Soyyo, em dezembro de 2026, a partir da documentação oficial de cada ferramenta, com os links abaixo. O código do exemplo lado a lado foi executado nas três. Ferramentas mudam: se algo aqui estiver errado ou velho, use o link no fim da página para corrigir.
+:::
+
+## Resposta rápida
+
+| Se você... | Veja |
+|---|---|
+| só testa HTTP e quer o arquivo mais simples possível | **Hurl** |
+| quer explorar uma API clicando, e compartilhar com o time | **Postman** ou **Bruno** |
+| precisa saber quantos usuários o sistema aguenta | **k6** |
+| já vive em Java, ou também precisa de mocks | **Karate** |
+| precisa de SMTP, IMAP, SSH ou gRPC hoje, em YAML | **Venom** |
+| testa um serviço **e** o que ele faz com bancos e filas, em um arquivo fácil de ler | **Soyyo** |
+
+## Visão geral
+
+| Ferramenta | Você escreve | Você instala | Fala com, sem extras | Em paralelo |
+|---|---|---|---|---|
+| **Soyyo** | uma linguagem própria | um binário | HTTP, SQL, MongoDB, Redis, Kafka, RabbitMQ, TCP, comandos | os cenários, por padrão |
+| [Venom](https://github.com/ovh/venom) | YAML | um binário | HTTP, gRPC, SQL, Redis, Kafka, RabbitMQ, AMQP, MQTT, SMTP, IMAP, SSH, web, comandos | os casos de uma suite rodam [em sequência](https://github.com/ovh/venom) |
+| [Hurl](https://hurl.dev) | um formato de texto próprio | um binário | HTTP, inclusive GraphQL e SOAP | os arquivos, [com `--test`](https://hurl.dev/docs/manual.html) |
+| [Karate](https://docs.karatelabs.io) | Gherkin | [Java 21](https://docs.karatelabs.io/getting-started/install-dependencies/) | HTTP, GraphQL; bancos [por meio de Java](https://github.com/karatelabs/karate-examples); Kafka [com uma licença](https://github.com/karatelabs/karate-addons/blob/main/karate-kafka/README.md) | sim, [por threads](https://docs.karatelabs.io/getting-started/standalone-execution/) |
+| [Postman](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection) | coleções e JavaScript | aplicativo, e uma CLI para o CI | HTTP; na CLI, gRPC, GraphQL e Kafka [nos planos pagos](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection) | — |
+| [Bruno](https://docs.usebruno.com) | coleções em arquivos de texto, e JavaScript | aplicativo, e uma CLI em [Node.js](https://www.npmjs.com/package/@usebruno/cli) | HTTP, GraphQL, gRPC, WebSocket, SOAP | as requisições, [com `--parallel`](https://docs.usebruno.com/bru-cli/commandOptions) |
+| [k6](https://grafana.com/docs/k6/latest/) | JavaScript | um binário | HTTP, WebSocket, gRPC; SQL, Kafka e Redis [com extensões](https://grafana.com/docs/k6/latest/using-k6/protocols/) | usuários virtuais: é para isso que ele existe |
+
+Um traço quer dizer que não encontramos isso na documentação.
+
+## O mesmo teste em três ferramentas
+
+Criar um pedido; esperar status 201, uma resposta em menos de meio segundo, um id e o status `new`.
+
+**Soyyo**
+
+```soyyo
+scenario "cria um pedido" {
+  http {
+    post: "http://127.0.0.1:8099/orders"
+    auth: { bearer: "tok-ana" }
+    body: { item: "book", quantity: 2 }
+    expect { status: 201, time: <500ms, body: { id: >0, status: "new" } }
+  }
+}
+```
+
+**Hurl**
+
+```
+POST http://127.0.0.1:8099/orders
+Authorization: Bearer tok-ana
+{ "item": "book", "quantity": 2 }
+
+HTTP 201
+[Asserts]
+duration < 500
+jsonpath "$.id" > 0
+jsonpath "$.status" == "new"
+```
+
+**Venom**
+
+```yaml
+name: Pedidos
+testcases:
+- name: cria um pedido
+  steps:
+  - type: http
+    method: POST
+    url: http://127.0.0.1:8099/orders
+    headers:
+      Authorization: Bearer tok-ana
+      Content-Type: application/json
+    body: '{"item": "book", "quantity": 2}'
+    assertions:
+    - result.statuscode ShouldEqual 201
+    - result.timeseconds ShouldBeLessThan 0.5
+    - result.bodyjson.id ShouldBeGreaterThan 0
+    - result.bodyjson.status ShouldEqual new
+```
+
+Para um único pedido HTTP, o Hurl é o mais curto que dá para ser. A diferença aparece quando o teste precisa entrar uma vez, esperar um pagamento, olhar no banco e limpar: no Soyyo, isso são os [componentes](/pt-BR/learn/reuse), o [`eventually`](/pt-BR/learn/wait) e o [`after`](/pt-BR/learn/reuse).
+
+## Uma por uma
+
+### Venom
+
+É a mais próxima do Soyyo no propósito, e a inspiração dele: suites com passos de vários tipos, em um binário.
+
+- **Melhor no Venom:** mais tipos de passo, como gRPC, MQTT, SMTP, IMAP, SSH e web; YAML puro, que todo editor conhece; anos de uso.
+- **Melhor no Soyyo:** os erros aparecem [antes de rodar](/pt-BR/guide/messages), os cenários rodam em paralelo por padrão, uma forma descreve a resposta inteira em vez de uma asserção por linha, e há ajuda no editor.
+
+### Hurl
+
+- **Melhor no Hurl:** formato bem pequeno, próximo do próprio HTTP; HTTP/3; XPath para HTML e XML; verificação do certificado TLS; feito sobre a libcurl.
+- **Melhor no Soyyo:** bancos, filas e comandos no mesmo teste; componentes, para não repetir passos; valores com nome e contas entre eles.
+
+### Karate
+
+- **Melhor no Karate:** projeto grande e maduro; mocks embutidos; os mesmos testes viram testes de carga com o Gatling; tudo o que Java faz está a uma chamada de distância.
+- **Melhor no Soyyo:** nada para instalar além do binário, e bancos, Kafka e RabbitMQ sem escrever Java e sem licença.
+
+### Postman e Bruno
+
+São, antes de tudo, lugares para **explorar** uma API: você clica, olha a resposta e guarda a requisição. Os testes vêm depois, em JavaScript.
+
+- **Melhor neles:** a interface gráfica, a documentação e o trabalho com quem não escreve código. O Bruno guarda tudo como arquivos de texto no seu repositório.
+- **Melhor no Soyyo:** o arquivo é feito para ser lido e revisado como um teste, e cobre o que está por trás da API.
+
+Se você usa o **Newman**, saiba que [ele não recebe mais atualizações](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/): a Postman recomenda a CLI dela.
+
+### k6
+
+- **Melhor no k6:** carga. Rampas, milhares de usuários virtuais, execução distribuída e painéis.
+- **Melhor no Soyyo:** conferir se as coisas estão **certas**. O Soyyo tem o [`perf`](/pt-BR/guide/performance) para notar que uma operação ficou mais lenta, mas não é um gerador de carga.
+
+Os dois funcionam bem juntos: o Soyyo a cada push, o k6 antes de um grande lançamento.
+
+## Quando não escolher o Soyyo
+
+- **Você precisa de gRPC, WebSocket ou um navegador.** Ainda não há ação para eles. Um [plugin](/pt-BR/guide/plugins) ou o [`exec`](/pt-BR/reference/actions#exec) podem resolver, mas outra ferramenta será mais fácil.
+- **Você precisa de um certificado de cliente (mTLS) no HTTP.** Ainda não é aceito.
+- **Você quer uma interface gráfica.** Não há: o Soyyo vive no editor e no terminal.
+- **Você precisa de algo com anos de estrada.** O Soyyo é novo, na versão 0.x: a linguagem ainda pode mudar, e a comunidade está começando.
+- **O time não quer aprender uma linguagem.** Ela é pequena, mas é mais uma. YAML e JavaScript já são conhecidos.
+
+## Vindo do Venom
+
+| Venom | Soyyo |
+|---|---|
+| `testcases`, `steps` | [`scenario`](/pt-BR/guide/structure) e os passos dele |
+| `vars`, `--var` | `var`, `--var` |
+| `result.bodyjson.id ShouldEqual 1` | `expect { body.id: 1 }` |
+| `ShouldBeGreaterThan 0`, `ShouldMatchRegex` | `>0`, `=~'regex'` |
+| `ShouldNotExist` | `absent` |
+| `vars` de um passo, com `from` | `let r = http { ... }`, e depois `r.body.id` |
+| `retry` e `delay` | [`eventually` e `every`](/pt-BR/learn/wait) |
+| `retry_if` | `while` |
+| `range` | [`for`](/pt-BR/learn/cases) |
+| `skip` | `when` |
+| executores próprios, em `lib/` | [`component`](/pt-BR/learn/reuse) e `use` |
+| `secrets` | `secret(...)` |
+
+No Venom, os casos de teste rodam em ordem, e um pode usar o que o anterior deixou. No Soyyo, eles rodam ao mesmo tempo. Na mudança, coloque os passos que dependem uns dos outros **no mesmo cenário**, ou use `serial: true` na suite enquanto adapta.
+
+## Vindo do Hurl
+
+| Hurl | Soyyo |
+|---|---|
+| cada requisição do arquivo | um passo, `http { ... }` |
+| `HTTP 201` | `expect { status: 201 }` |
+| `[Asserts]` com `jsonpath` | `expect { body: { ... } }` |
+| `[Captures]` | `let r = http { ... }`, e depois `r.body.id` |
+| <code v-pre>{{name}}</code>, `--variable` | `${name}`, `--var` |
+| `--secret` | `secret(env("NAME"))` |
+| `--retry` | [`eventually`](/pt-BR/learn/wait), só no passo que precisa |
+| `[Multipart]` | `multipart: { file: "@dados.csv" }` |
+
+Quer experimentar? Comece pelo [seu primeiro teste](/pt-BR/learn/first-test).
