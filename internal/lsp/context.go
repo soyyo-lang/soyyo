@@ -136,7 +136,7 @@ func (f *frame) open(br string) *frame {
 			n.kind, n.action, n.vars = "step", a, forVar(s)
 		}
 	case "step":
-		if len(s) > 0 && isID(s[0], "expect") {
+		if len(s) > 0 && (isID(s[0], "expect") || isID(s[0], "while")) {
 			n.kind, n.action = "expect", f.action
 		}
 	}

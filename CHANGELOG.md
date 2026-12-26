@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- `while` em qualquer passo com `eventually`: só tenta de novo enquanto o resultado tiver a forma dada; outro resultado falha na hora
 - `redis` usa o go-redis: reaproveita conexões, aceita `unix://` e, com `?protocol=3`, devolve objetos em `HGETALL` e semelhantes
 - Ação `kafka`: publica com `produce` e espera mensagens com `consume`, filtradas por `where`
 - `sql` funciona com PostgreSQL, MySQL e SQLite; o começo de `dsn` escolhe o banco (`postgres://`, `mysql://`, `sqlite:`)

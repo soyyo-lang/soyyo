@@ -7,3 +7,8 @@ scenario "names that almost exist" {
   http { get: "http://localhost", eventualy: 5s, timeout: 5 }
   log uper("a")
 }
+scenario "trying again" {
+  http { get: "http://localhost", while: { status: 503 } }
+  http { get: "http://localhost", eventually: 5s, while: status == 503 }
+  http { get: "http://localhost", eventually: 5s, while: { stauts: 503 } }
+}

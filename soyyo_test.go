@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -350,6 +351,71 @@ func TestEventually(t *testing.T) {
 	defer srv.Close()
 	r := exec1(t, `scenario "x" { http { get: "`+srv.URL+`", eventually: 3s, every: 5ms, expect { body.n: 4 } } }`, engine.Options{})
 	if r.Status != engine.Passed || r.Suites[0].Scenarios[0].Steps[0].Attempts != 4 {
+		t.Error(fails(r))
+	}
+}
+
+func TestEventuallyWhile(t *testing.T) {
+	var n atomic.Int32
+	// Cada letra do caminho é a resposta de uma tentativa; a última se repete.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seq := r.URL.Path[1:]
+		c := seq[min(int(n.Add(1)), len(seq))-1]
+		status := map[byte]int{'b': 503, 'e': 500}[c]
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(max(status, 200))
+		fmt.Fprintf(w, `{"status":%q}`, map[byte]string{'p': "pending", 'o': "paid", 'r': "refused"}[c])
+	}))
+	defer srv.Close()
+	for _, c := range []struct {
+		seq, fields string
+		attempts    int
+		fail        string // vazio: passa
+	}{
+		{"ppo", `while: { body.status: "pending" }, expect { body.status: "paid" }`, 3, ""},
+		{"ppr", `while: { body.status: "pending" }, expect { body.status: "paid" }`, 3, "stopped after 3 attempts"},
+		{"r", `while: { body.status: "pending" }, expect { body.status: "paid" }`, 1, "stopped after 1 attempt "},
+		{"bbo", `while: { status: 429 | 503 }`, 3, ""},                         // vale também para o status implícito
+		{"be", `while: { status: 503 }`, 2, "stopped after 2 attempts"},        // 500 não é passageiro
+		{"o", `while: { status: 200 }, expect { body.status: "paid" }`, 1, ""}, // expect decide primeiro
+		{"rro", `expect { body.status: "paid" }`, 3, ""},                       // sem while, repete como sempre
+		{"p", `eventually: 60ms, while: { body.status: "pending" }, expect { body.status: "paid" }`, 0, "did not happen within 60ms"},
+	} {
+		n.Store(0)
+		if !strings.Contains(c.fields, "eventually") {
+			c.fields = "eventually: 5s, " + c.fields
+		}
+		t0 := time.Now()
+		r := exec1(t, `scenario "x" { http { get: "`+srv.URL+"/"+c.seq+`", every: 5ms, `+c.fields+` } }`, engine.Options{})
+		s := r.Suites[0].Scenarios[0].Steps[0]
+		if (r.Status == engine.Passed) != (c.fail == "") || !strings.Contains(strings.Join(fails(r), "\n"), c.fail) || c.attempts > 0 && s.Attempts != c.attempts {
+			t.Errorf("%s %s: %d tentativas, %v", c.seq, c.fields, s.Attempts, fails(r))
+		}
+		if time.Since(t0) > 2*time.Second {
+			t.Errorf("%s: gastou o prazo à toa", c.seq)
+		}
+	}
+
+	// Um componente é julgado pelo que devolve, e uma porta fechada ainda pode abrir.
+	n.Store(0)
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	time.AfterFunc(150*time.Millisecond, func() {
+		if l, err := net.Listen("tcp", addr); err == nil {
+			go http.Serve(l, srv.Config.Handler)
+		}
+	})
+	r := exec1(t, `component state(u) {
+  let r = http { get: u }
+  return r.body.status
+}
+scenario "component" { state { u: "`+srv.URL+`/ppr", eventually: 5s, every: 5ms, while: "pending", expect: "refused" } }
+scenario "port opens later" { http { get: "http://`+addr+`/o", eventually: 5s, every: 20ms, while: { status: 503 } } }`, engine.Options{Parallel: 1})
+	if r.Status != engine.Passed {
 		t.Error(fails(r))
 	}
 }
