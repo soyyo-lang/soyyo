@@ -578,6 +578,9 @@ func TestCLI(t *testing.T) {
 		if code := cmd.ProcessState.ExitCode(); code != c.code || !strings.Contains(string(out), c.want) {
 			t.Errorf("%s soyyo %s: saiu com %d, queria %d e %q:\n%.600s", c.env, c.args, code, c.code, c.want, out)
 		}
+		if strings.Contains(string(out), ".---.") {
+			t.Errorf("soyyo %s: a arte só pode aparecer em um terminal", c.args)
+		}
 	}
 }
 

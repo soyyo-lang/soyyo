@@ -88,6 +88,8 @@ function hint(e,txt){
   for(const n of['mouseleave','blur'])e.addEventListener(n,()=>tip.style.display='none');return e}
 const all=[];(R.suites||[]).forEach(su=>(su.scenarios||[]).forEach(s=>all.push({su,s})));
 const T=R.totals,okRun=R.status==='passed';
+// Ícone da aba: a vagem do logo, com o último grão vermelho se algo falhou.
+document.head.append(Object.assign($('link'),{rel:'icon',href:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><g transform="translate(100 100) scale(1.12) rotate(-45) translate(-100 0)"><path d="M6 0C6-21 20-33 40-33C54-33 53-28 64-28C75-28 74-33 88-33C102-33 101-28 112-28C123-28 123-33 138-32C160-30 170-12 196-9C178 15 160 32 138 33C123 33 123 28 112 28C101 28 102 33 88 33C74 33 75 28 64 28C53 28 54 33 40 33C20 33 6 21 6 0Z" fill="#F4C64F"/>${[40,88,136].map(x=>`<circle cx="${x}" r="22" fill="${x===136&&!okRun?'#dc3c3d':'#2F9E5E'}"/>`).join('')}</g></svg>`)}));
 app.append($('h1','',$('span',okRun?'ok':'ko',okRun?'✓ '+t('passed'):'✗ '+t('failed'))),
   $('p','sub',`${okRun&&T.passed?'La garantía soy yo · ':''}`+t('sub',{date:new Date(R.start).toLocaleString(LANG),time:ms(R.duration_ms),parallel:R.parallel,id:R.run_id})));
 const tile=(v,l,c)=>$('div','tile',$('b',c||'',v),$('span','',l));

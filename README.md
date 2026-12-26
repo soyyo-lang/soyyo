@@ -1,4 +1,7 @@
-# Soyyo
+<h1 align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/logo/soyyo-dark.svg">
+  <img src="docs/logo/soyyo.svg" alt="Soyyo" width="420">
+</picture></h1>
 
 > La garantía soy yo.
 
