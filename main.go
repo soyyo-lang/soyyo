@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -74,7 +75,7 @@ func main() {
 		os.Exit(die(err))
 	}
 	if len(args) == 0 {
-		fmt.Print(i18n.Asset("usage.txt"))
+		usage()
 		os.Exit(2)
 	}
 	cmd, args := args[0], args[1:]
@@ -86,11 +87,24 @@ func main() {
 	case cmd == "version" || cmd == "--version":
 		fmt.Printf("soyyo %s %s/%s\n", engine.Version, runtime.GOOS, runtime.GOARCH)
 	case cmd == "help" || cmd == "-h" || cmd == "--help":
-		fmt.Print(i18n.Asset("usage.txt"))
+		usage()
 	default:
 		names := []string{"run", "check", "fmt", "list", "init", "docs", "report", "compare", "lsp", "mcp", "version", "help"}
 		os.Exit(die(i18n.E("cli.unknown_command", "name", cmd).WithHint(near(cmd, names))))
 	}
+}
+
+// art é a vagem do logo: três grãos, três testes que passam. Só a ajuda a mostra, e só em um terminal:
+// run, check e tudo que um script lê ficam sem enfeite.
+//
+//go:embed docs/logo/cli.txt
+var art string
+
+func usage() {
+	if isTerminal(os.Stdout) {
+		fmt.Printf(strings.ReplaceAll(art, "✓", paint(os.Stdout, "32;1", "✓")), engine.Version)
+	}
+	fmt.Print(i18n.Asset("usage.txt"))
 }
 
 func near(name string, opts []string) string {
@@ -160,7 +174,7 @@ func parse(f *flag.FlagSet, args []string) ([]string, error) {
 	for {
 		if err := f.Parse(args); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
-				fmt.Print(i18n.Asset("usage.txt"))
+				usage()
 				os.Exit(0)
 			}
 			die(flagError(f, err))
@@ -702,10 +716,12 @@ func cmdRun(args []string) int {
 	return code
 }
 
-func hasColor(f *os.File) bool {
+func isTerminal(f *os.File) bool {
 	st, err := f.Stat()
-	return err == nil && st.Mode()&os.ModeCharDevice != 0 && os.Getenv("NO_COLOR") == ""
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
 }
+
+func hasColor(f *os.File) bool { return isTerminal(f) && os.Getenv("NO_COLOR") == "" }
 
 func paint(f *os.File, code, s string) string {
 	if !hasColor(f) {

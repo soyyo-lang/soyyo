@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- Logo do projeto no README, nas extensões, na tela de ajuda e no ícone da aba do relatório HTML
 - O módulo Go agora é `github.com/soyyo-lang/soyyo`: dá para instalar com `go install`
 - Ação `mongo`: `find`, `insert`, `update`, `delete`, `aggregate` e `command`
 - O `soyyo check` confere a quantidade e o tipo dos argumentos de uma função quando estão escritos ali mesmo
