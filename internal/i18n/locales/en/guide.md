@@ -302,6 +302,21 @@ Scenarios from every file run in parallel, up to `--parallel N` at a time. That 
 - `lock: "stock"`: scenarios with the same lock never run together, even in different files
 - `parallel { ... }`: simultaneous steps inside a scenario
 
+```soyyo
+scenario "asks two services at once" {
+  parallel {
+    let stock = http { get: "http://localhost:8080/stock" }
+    let price = http { get: "http://localhost:8080/price" }
+  }
+  check stock.body.units * price.body.value > 0  # what was named inside can be used after
+}
+
+scenario "changes the stock" {
+  lock: "stock"
+  http { put: "http://localhost:8080/stock", body: { units: 3 } }
+}
+```
+
 ## Performance
 
 ```soyyo
@@ -316,7 +331,27 @@ scenario "fast query" {
 
 ## Options of a scenario
 
-`tags`, `repeat`, `perf`, `lock`, `timeout`, `when`, `doc`.
+They go at the beginning of the scenario, before the steps:
+
+| Option | What it does |
+|---|---|
+| `tags: ["smoke"]` | groups, to choose with `--tag` |
+| `when: condition` | skips the scenario if it is false; it is reported as skipped |
+| `timeout: 1m` | limit for the whole scenario |
+| `lock: "stock"` | never at the same time as others with this lock |
+| `repeat: 100` | runs it many times |
+| `perf: { p95: <300ms }` | limits for the duration, over the repetitions |
+| `doc: "..."` | explanation for whoever reads |
+
+```soyyo
+scenario "pays for real" {
+  doc: "Charges a test card, so it only runs in staging"
+  tags: ["slow"]
+  when: env("STAGING", "") != ""
+  timeout: 2m
+  http { post: "http://localhost:8080/payments", body: { amount: 10 }, expect { status: 201 } }
+}
+```
 
 ## Values
 
@@ -326,6 +361,18 @@ scenario "fast query" {
 - `value ?? default` covers null and a missing field.
 - `secret(value)` hides the value in every output, report and telemetry.
 - `+` adds numbers, joins lists and joins objects (the one on the right wins).
+
+```soyyo
+scenario "values" {
+  let order = { items: [{ name: "book", price: 10 }, { name: "pen", price: 2.5 }], note: null }
+
+  check order.items[-1].name == "pen"
+  check sum(pluck(order.items, "price")) == 12.5
+  check (order.note ?? "no note") == "no note"
+  check order + { note: "gift" } is { note: "gift", items: len(2) }
+  check "${len(order.items)} items" == "2 items"
+}
+```
 
 There is no `if` and no function definition. Use `when`, `for` and components; for real logic, an `exec` or a plugin.
 
@@ -346,6 +393,16 @@ scenario "publishes an event" {
 ## Running
 
 `soyyo run folder`, `soyyo run file.soyyo` or `soyyo run file.soyyo:12`, which runs only the scenario at line 12. In a folder, `soyyo` reads the subfolders too, except `node_modules`, `vendor` and those whose name starts with `.` or `_`.
+
+```
+soyyo run tests --tag smoke                 # only this tag; '!slow' excludes
+soyyo run tests --match payment -v          # by name, showing every step
+soyyo run tests --var base=http://other     # changes a var
+soyyo run tests --fail-fast                 # stops at the first failure
+soyyo run tests --report html=report.html   # also junit and json
+```
+
+It exits with 0 if everything passed, 1 if a test failed and 2 if there is a mistake in the files or in the options.
 
 ## Messages
 

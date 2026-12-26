@@ -26,9 +26,11 @@ CLAUDE.local.md
 
 # gerados por site/pages.mjs e pelo VitePress
 /site/guide/
+/site/reference/
 /site/editors.md
 /site/examples.md
 /site/pt-BR/guide/
+/site/pt-BR/reference/
 /site/pt-BR/editors.md
 /site/pt-BR/examples.md
 /site/public/

@@ -2,7 +2,8 @@
 
 ## Não lançado
 
-- Site com o guia e os exemplos, em inglês e português: https://soyyo-lang.github.io/soyyo/
+- Site em inglês e português, com sete lições, receitas, o guia e a referência: https://soyyo-lang.github.io/soyyo/
+- O guia tem mais exemplos: opções de um cenário, paralelismo, valores e linha de comando
 - O exemplo em português do `soyyo init` dizia o nome errado do arquivo
 
 ## 0.5.0 (2026-12-26)

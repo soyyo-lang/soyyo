@@ -40,12 +40,8 @@ soyyo run example.soyyo
 
 `soyyo help` shows the others, and `soyyo docs` prints the guide in your terminal.
 
-## In your CI
+## Where to go now
 
-`soyyo run` exits with an error if a scenario fails. For a report that your CI can show:
-
-```
-soyyo run --report junit=report.xml --report html=report.html
-```
-
-Next: [the language](/guide/language), or [the examples](/examples).
+- **New here?** Follow the [seven lessons](/learn/first-test). They go from the first request to tests running in your CI.
+- **Have a task to solve?** See the [recipes](/recipes).
+- **Coming from another tool?** Read [the language](/guide/language) and look at the [examples](/examples).

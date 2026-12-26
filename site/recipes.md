@@ -1,0 +1,312 @@
+---
+outline: [2, 3]
+---
+
+# Recipes
+
+Short answers for common tasks. Copy one, change the address and the names, and run it. If something in the code is new to you, the [lessons](/learn/first-test) explain it step by step.
+
+The addresses with port 8099 are from the [demo shop](/learn/first-test#open-the-shop), so you can try them as they are.
+
+## HTTP
+
+### Log in once for the whole file
+
+```soyyo
+let base = "http://127.0.0.1:8099"
+
+before {
+  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") } }
+  let auth = { bearer: secret(login.body.token) }
+}
+
+scenario "lists the orders" {
+  http { get: "${base}/orders", auth: auth, expect { body.orders: [...{ id: int }] } }
+}
+
+scenario "creates an order" {
+  http { post: "${base}/orders", auth: auth, body: { item: "book", quantity: 1 }, expect { status: 201 } }
+}
+```
+
+If the login is by cookie, you don't need any of this: `http` keeps the cookies during the scenario.
+
+### Expect an error
+
+```soyyo
+scenario "refuses a wrong password" {
+  http {
+    post: "http://127.0.0.1:8099/login"
+    body: { user: "ana", password: "wrong" }
+    expect { status: 401, body.error: string }
+  }
+}
+```
+
+### Send a form or a file
+
+The path after `@` starts at the folder of the `.soyyo` file.
+
+<!-- check -->
+```soyyo
+scenario "imports a spreadsheet" {
+  http {
+    post: "http://localhost:8080/import"
+    multipart: { note: "first import", sheet: "@data/orders.csv" }
+    expect { status: 200, body.rows: >0 }
+  }
+}
+```
+
+For a simple web form, use `form: { name: "Ana" }`.
+
+### Call a GraphQL API
+
+GraphQL answers 200 even when something goes wrong, so require that `errors` does not exist.
+
+<!-- check -->
+```soyyo
+scenario "finds the customer" {
+  http {
+    post: "http://localhost:8080/graphql"
+    body: {
+      query: "query ($id: ID!) { customer(id: $id) { name } }"
+      variables: { id: 7 }
+    }
+    expect { body: { errors: absent, data.customer.name: "Ana" } }
+  }
+}
+```
+
+### Compare with a saved answer
+
+What is in the file has to match; extra fields in the answer are accepted. Wrap it in `exact(...)` to refuse them.
+
+<!-- check -->
+```soyyo
+scenario "the catalog did not change" {
+  http { get: "http://localhost:8080/catalog", expect { body: json(file("catalog.json")) } }
+}
+```
+
+## Data
+
+### Check what the API saved in the database
+
+The test sees the two sides: what the API answered and what is in the table.
+
+<!-- check -->
+```soyyo
+let db = secret(env("DATABASE_URL", "postgres://app:app@localhost:5432/app"))
+
+scenario "saves the order" {
+  let order = http { post: "http://localhost:8080/orders", body: { item: "book" }, expect { status: 201 } }
+
+  sql "is in the table" {
+    url: db
+    query: "select item, status from orders where id = $1"
+    args: [order.body.id]
+    expect { rows: [{ item: "book", status: "new" }] }
+  }
+}
+```
+
+If the API saves later, in the background, add `eventually: 5s` to the `sql` step.
+
+### Prepare data and clean up
+
+Write the `after` right after the step that creates: from there on, the cleanup is guaranteed.
+
+<!-- check -->
+```soyyo
+let db = env("DATABASE_URL", "postgres://app:app@localhost:5432/app")
+
+scenario "blocks a customer in debt" {
+  let id = uuid()
+  sql "creates" { url: db, query: "insert into customers (id, debt) values ($1, 500)", args: [id] }
+  after { sql "deletes" { url: db, query: "delete from customers where id = $1", args: [id] } }
+
+  http { post: "http://localhost:8080/orders", body: { customer: id }, expect { status: 403 } }
+}
+```
+
+### Test a query with no server
+
+SQLite in memory is born empty in each scenario.
+
+```soyyo
+scenario "adds up by customer" {
+  let db = "sqlite::memory:"
+  sql { url: db, script: "create table sales (customer text, total int); insert into sales values ('ana', 10), ('ana', 15), ('bia', 7)" }
+  sql {
+    url: db
+    query: "select customer, sum(total) as total from sales group by customer order by customer"
+    expect { rows: [{ customer: "ana", total: 25 }, { customer: "bia", total: 7 }] }
+  }
+}
+```
+
+For a larger script, use a file: `script: file("schema.sql")`.
+
+### Data that never collides
+
+Scenarios run in parallel, so each one needs its own data.
+
+```soyyo
+scenario "random data" {
+  let id = uuid()
+  let email = "test-${random_string(8)}@example.com"
+  let age = random_int(18, 90)
+
+  check { id: id, email: email, age: age } is { id: uuid, email: email, age: >=18 & <=90 }
+}
+```
+
+## Services
+
+### Start the application and stop it at the end
+
+`background` keeps the program running until the file ends. The `http` step waits until it answers.
+
+<!-- check -->
+```soyyo
+before {
+  exec "starts the app" { cmd: ["./app", "--port", "8080"], env: { MODE: "test" }, background: true }
+  http "waits for it" { get: "http://localhost:8080/health", eventually: 30s }
+}
+
+scenario "answers" {
+  http { get: "http://localhost:8080/", expect { status: 200 } }
+}
+```
+
+### Wait for a port
+
+```soyyo
+scenario "the shop is listening" {
+  tcp { address: "127.0.0.1:8099", eventually: 30s }
+}
+```
+
+### Check that a message was published
+
+`where` picks the message of this test, even with others in the same topic.
+
+<!-- check -->
+```soyyo
+scenario "announces the new order" {
+  let order = http { post: "http://localhost:8080/orders", body: { item: "book" } }
+
+  kafka {
+    url: "localhost:9092"
+    consume: "orders"
+    where: { value.id: order.body.id }
+    timeout: 10s
+    expect { messages: [{ value.status: "new" }] }
+  }
+}
+```
+
+In RabbitMQ, you have to listen before causing the message: see [Messages in RabbitMQ](/guide/rabbitmq).
+
+### Check that nothing happened
+
+`count: 0` waits the whole `timeout` and fails if a message arrives. Use a short time.
+
+<!-- check -->
+```soyyo
+scenario "a refused order is not announced" {
+  let id = uuid()
+  http { post: "http://localhost:8080/orders", body: { id: id, quantity: 0 }, expect { status: 422 } }
+  kafka { url: "localhost:9092", consume: "orders", where: { value.id: id }, count: 0, timeout: 2s }
+}
+```
+
+### Test a program
+
+```soyyo
+scenario "the program writes JSON" {
+  exec {
+    cmd: "echo '{\"version\": 3}'"
+    expect { code: 0, json.version: >=3 }
+  }
+}
+
+scenario "the program refuses a wrong option" {
+  exec { cmd: "echo 'unknown option' >&2; exit 2", expect { code: 2, err: contains("unknown") } }
+}
+```
+
+## Running
+
+### Skip when something is missing
+
+The scenario is reported as skipped, not as passed.
+
+```soyyo
+let db = secret(env("DATABASE_URL", ""))
+
+scenario "uses the database" {
+  when: db != ""
+  sql { url: db, query: "select 1 as one", expect { rows: [{ one: 1 }] } }
+}
+```
+
+### Two scenarios that can't run together
+
+`lock` keeps apart the scenarios that share something, even in different files. The others go on in parallel.
+
+```soyyo
+let stock = "http://127.0.0.1:8099/stock"
+
+scenario "sells out" {
+  lock: "stock"
+  http { put: stock, body: { units: 0 } }
+  http { get: stock, expect { body.units: 0 } }
+}
+
+scenario "restocks" {
+  lock: "stock"
+  http { put: stock, body: { units: 50 } }
+  http { get: stock, expect { body.units: 50 } }
+}
+```
+
+### Set a time limit
+
+Repeats 50 times and fails if the slowest 5% go over the limit.
+
+```soyyo
+scenario "the stock is fast" {
+  repeat: 50
+  perf: { p95: <500ms, error_rate: <1% }
+  http { get: "http://127.0.0.1:8099/stock" }
+}
+```
+
+To compare with a previous run, keep its report:
+
+```
+soyyo run tests --report json=before.json
+soyyo run tests --baseline before.json --max-regression 20%
+```
+
+### Find a test that fails now and then
+
+```
+soyyo run tests/orders.soyyo --repeat 50 -q
+```
+
+A test that passes sometimes usually shares data with another, or needs `eventually`.
+
+### Do several things at the same time
+
+```soyyo
+scenario "two requests at once" {
+  parallel {
+    let stock = http { get: "http://127.0.0.1:8099/stock" }
+    let health = http { get: "http://127.0.0.1:8099/health" }
+  }
+  check stock.status == health.status
+}
+```

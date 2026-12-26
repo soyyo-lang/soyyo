@@ -8,22 +8,24 @@ const grammar = json('../../editors/vscode/syntaxes/soyyo.tmLanguage.json');
 const repo = 'https://github.com/soyyo-lang/soyyo';
 const base = process.env.SITE_BASE ?? '/soyyo/';
 
-function sidebar(lang: 'en' | 'pt-BR', start: string, groups: Record<string, string[]>): DefaultTheme.SidebarItem[] {
-  const dir = lang === 'en' ? '/' : `/${lang}/`;
-  const item = (slug: string) => {
-    if (slug === 'start') return { text: start, link: dir + 'start' };
-    return { text: menu[lang][slug], link: dir + (['editors', 'examples'].includes(slug) ? slug : 'guide/' + slug) };
-  };
-  return Object.entries(groups).map(([text, slugs]) => ({ text, items: slugs.map(item) }));
-}
+type Lang = 'en' | 'pt-BR';
+const learn = ['first-test', 'describe', 'connect', 'wait', 'reuse', 'cases', 'project'];
 
-const groups = [
-  ['start', 'language', 'structure', 'steps', 'examples'],
-  ['assertions', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance'],
-  ['databases', 'mongodb', 'kafka', 'rabbitmq', 'plugins'],
-  ['running', 'messages', 'editors', 'good-practices'],
-];
-const named = (names: string[]) => Object.fromEntries(names.map((n, i) => [n, groups[i]]));
+// O título de uma página escrita à mão é o primeiro # dela.
+const title = (dir: string, page: string) => readFileSync(new URL(`..${dir}${page}.md`, import.meta.url), 'utf8').match(/^# (.+)$/m)![1];
+
+function sidebar(lang: Lang, t: Record<'learn' | 'tasks' | 'language' | 'services' | 'reference', string>): DefaultTheme.SidebarItem[] {
+  const dir = lang === 'en' ? '/' : `/${lang}/`;
+  const own = (...pages: string[]) => pages.map((p) => ({ text: title(dir, p), link: dir + p }));
+  const made = (folder: string, ...pages: string[]) => pages.map((p) => ({ text: menu[lang][p], link: dir + folder + p }));
+  return [
+    { text: t.learn, items: own('start', ...learn.map((p) => 'learn/' + p)) },
+    { text: t.tasks, items: [...own('recipes'), ...made('', 'examples', 'editors'), ...made('guide/', 'good-practices')] },
+    { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
+    { text: t.services, collapsed: false, items: made('guide/', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'plugins') },
+    { text: t.reference, collapsed: false, items: made('reference/', 'actions', 'functions', 'cli') },
+  ];
+}
 
 export default defineConfig({
   base,
@@ -34,7 +36,17 @@ export default defineConfig({
     ['meta', { property: 'og:image', content: 'https://soyyo-lang.github.io/soyyo/icon.png' }],
     ['meta', { name: 'theme-color', content: '#17332A' }],
   ],
-  markdown: { languages: [{ ...grammar, name: 'soyyo' }] },
+  markdown: {
+    languages: [{ ...grammar, name: 'soyyo' }],
+    // ```soyyo [pedidos.soyyo] mostra o nome do arquivo acima do código.
+    config: (md) => {
+      const fence = md.renderer.rules.fence!;
+      md.renderer.rules.fence = (tokens, i, ...rest) => {
+        const name = tokens[i].info.match(/^soyyo \[(.+)\]$/)?.[1];
+        return (name ? `<div class="file-name">${md.utils.escapeHtml(name)}</div>` : '') + fence(tokens, i, ...rest);
+      };
+    },
+  },
   sitemap: { hostname: 'https://soyyo-lang.github.io' + base },
   themeConfig: {
     logo: '/icon.svg',
@@ -69,12 +81,13 @@ export default defineConfig({
       description: 'Readable integration tests, in a single binary.',
       themeConfig: {
         nav: [
-          { text: 'Get started', link: '/start' },
-          { text: 'Guide', link: '/guide/language', activeMatch: '/guide/' },
-          { text: 'Examples', link: '/examples' },
+          { text: 'Learn', link: '/start', activeMatch: '^/(start|learn/)' },
+          { text: 'Recipes', link: '/recipes' },
+          { text: 'Guide', link: '/guide/language', activeMatch: '^/guide/' },
+          { text: 'Reference', link: '/reference/actions', activeMatch: '^/reference/' },
           { text: 'Releases', link: repo + '/releases' },
         ],
-        sidebar: sidebar('en', 'Get started', named(['Start here', 'Writing tests', 'Services', 'Day to day'])),
+        sidebar: sidebar('en', { learn: 'Learn', tasks: 'Get things done', language: 'The language', services: 'Services', reference: 'Reference' }),
       },
     },
     'pt-BR': {
@@ -84,12 +97,13 @@ export default defineConfig({
       description: 'Testes de integração fáceis de ler, em um único binário.',
       themeConfig: {
         nav: [
-          { text: 'Começar', link: '/pt-BR/start' },
-          { text: 'Guia', link: '/pt-BR/guide/language', activeMatch: '/pt-BR/guide/' },
-          { text: 'Exemplos', link: '/pt-BR/examples' },
+          { text: 'Aprender', link: '/pt-BR/start', activeMatch: '^/pt-BR/(start|learn/)' },
+          { text: 'Receitas', link: '/pt-BR/recipes' },
+          { text: 'Guia', link: '/pt-BR/guide/language', activeMatch: '^/pt-BR/guide/' },
+          { text: 'Referência', link: '/pt-BR/reference/actions', activeMatch: '^/pt-BR/reference/' },
           { text: 'Versões', link: repo + '/releases' },
         ],
-        sidebar: sidebar('pt-BR', 'Começar', named(['Comece aqui', 'Escrever testes', 'Serviços', 'No dia a dia'])),
+        sidebar: sidebar('pt-BR', { learn: 'Aprender', tasks: 'Resolver tarefas', language: 'A linguagem', services: 'Serviços', reference: 'Referência' }),
         outline: { label: 'Nesta página' },
         docFooter: { prev: 'Anterior', next: 'Próxima' },
         editLink: {

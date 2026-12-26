@@ -42,3 +42,25 @@ scenario "random data, so tests never collide" {
   check random_string(12) is len(12) & =~'^[a-z0-9]+$'
   check now() is datetime
 }
+
+scenario "what each function returns" {
+  check trim("  ana  ") == "ana"
+  check replace("a-b-c", "-", ".") == "a.b.c"
+  check join(["a", "b"], ", ") == "a, b"
+  check contains("order created", "created")
+
+  check len([10, 20, 30]) == 3
+  check sort([3, 1, 2]) == [1, 2, 3]
+  check range(3) == [0, 1, 2]
+  check pluck([{ id: 1 }, { id: 2 }], "id") == [1, 2]
+  check keys({ a: 1, b: 2 }) == ["a", "b"]
+
+  check to_json({ ok: true }) == "{\"ok\":true}"
+  check number("4.2") + 1 == 5.2
+  check string(42) == "42"
+
+  check base64("ana") == "YW5h" && base64_decode("YW5h") == "ana"
+  check url_encode("a b&c") is =~'^a(\+|%20)b%26c$'
+  check sha256("ana") is len(64)
+  check hmac_sha256("key", "text") is len(64)
+}

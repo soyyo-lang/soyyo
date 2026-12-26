@@ -1,0 +1,312 @@
+---
+outline: [2, 3]
+---
+
+# Receitas
+
+Respostas curtas para tarefas comuns. Copie uma, troque o endereço e os nomes, e rode. Se algo no código for novidade, as [lições](/pt-BR/learn/first-test) explicam passo a passo.
+
+Os endereços com a porta 8099 são da [loja de demonstração](/pt-BR/learn/first-test#abra-a-loja), então dá para experimentar como estão.
+
+## HTTP
+
+### Fazer o login uma vez para o arquivo todo
+
+```soyyo
+let base = "http://127.0.0.1:8099"
+
+before {
+  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") } }
+  let auth = { bearer: secret(login.body.token) }
+}
+
+scenario "lista os pedidos" {
+  http { get: "${base}/orders", auth: auth, expect { body.orders: [...{ id: int }] } }
+}
+
+scenario "cria um pedido" {
+  http { post: "${base}/orders", auth: auth, body: { item: "book", quantity: 1 }, expect { status: 201 } }
+}
+```
+
+Se o login é por cookie, nada disso é preciso: o `http` guarda os cookies durante o cenário.
+
+### Esperar um erro
+
+```soyyo
+scenario "recusa uma senha errada" {
+  http {
+    post: "http://127.0.0.1:8099/login"
+    body: { user: "ana", password: "errada" }
+    expect { status: 401, body.error: string }
+  }
+}
+```
+
+### Enviar um formulário ou um arquivo
+
+O caminho depois do `@` começa na pasta do arquivo `.soyyo`.
+
+<!-- check -->
+```soyyo
+scenario "importa uma planilha" {
+  http {
+    post: "http://localhost:8080/import"
+    multipart: { note: "primeira carga", sheet: "@dados/pedidos.csv" }
+    expect { status: 200, body.rows: >0 }
+  }
+}
+```
+
+Para um formulário simples, use `form: { name: "Ana" }`.
+
+### Chamar uma API GraphQL
+
+GraphQL responde 200 mesmo quando algo dá errado, então exija que `errors` não exista.
+
+<!-- check -->
+```soyyo
+scenario "encontra o cliente" {
+  http {
+    post: "http://localhost:8080/graphql"
+    body: {
+      query: "query ($id: ID!) { customer(id: $id) { name } }"
+      variables: { id: 7 }
+    }
+    expect { body: { errors: absent, data.customer.name: "Ana" } }
+  }
+}
+```
+
+### Comparar com uma resposta guardada
+
+O que está no arquivo tem de casar; campos extras na resposta são aceitos. Use `exact(...)` em volta para recusá-los.
+
+<!-- check -->
+```soyyo
+scenario "o catálogo não mudou" {
+  http { get: "http://localhost:8080/catalog", expect { body: json(file("catalog.json")) } }
+}
+```
+
+## Dados
+
+### Conferir o que a API gravou no banco
+
+O teste vê os dois lados: o que a API respondeu e o que está na tabela.
+
+<!-- check -->
+```soyyo
+let db = secret(env("DATABASE_URL", "postgres://app:app@localhost:5432/app"))
+
+scenario "grava o pedido" {
+  let pedido = http { post: "http://localhost:8080/orders", body: { item: "book" }, expect { status: 201 } }
+
+  sql "está na tabela" {
+    url: db
+    query: "select item, status from orders where id = $1"
+    args: [pedido.body.id]
+    expect { rows: [{ item: "book", status: "new" }] }
+  }
+}
+```
+
+Se a API grava depois, em segundo plano, acrescente `eventually: 5s` ao passo do `sql`.
+
+### Preparar dados e limpar
+
+Escreva o `after` logo depois do passo que cria: dali em diante, a limpeza está garantida.
+
+<!-- check -->
+```soyyo
+let db = env("DATABASE_URL", "postgres://app:app@localhost:5432/app")
+
+scenario "bloqueia um cliente com dívida" {
+  let id = uuid()
+  sql "cria" { url: db, query: "insert into customers (id, debt) values ($1, 500)", args: [id] }
+  after { sql "apaga" { url: db, query: "delete from customers where id = $1", args: [id] } }
+
+  http { post: "http://localhost:8080/orders", body: { customer: id }, expect { status: 403 } }
+}
+```
+
+### Testar uma consulta sem servidor
+
+O SQLite em memória nasce vazio em cada cenário.
+
+```soyyo
+scenario "soma por cliente" {
+  let db = "sqlite::memory:"
+  sql { url: db, script: "create table sales (customer text, total int); insert into sales values ('ana', 10), ('ana', 15), ('bia', 7)" }
+  sql {
+    url: db
+    query: "select customer, sum(total) as total from sales group by customer order by customer"
+    expect { rows: [{ customer: "ana", total: 25 }, { customer: "bia", total: 7 }] }
+  }
+}
+```
+
+Para um script maior, use um arquivo: `script: file("schema.sql")`.
+
+### Dados que nunca se misturam
+
+Os cenários rodam em paralelo, então cada um precisa dos próprios dados.
+
+```soyyo
+scenario "dados aleatórios" {
+  let id = uuid()
+  let email = "teste-${random_string(8)}@example.com"
+  let idade = random_int(18, 90)
+
+  check { id: id, email: email, idade: idade } is { id: uuid, email: email, idade: >=18 & <=90 }
+}
+```
+
+## Serviços
+
+### Subir a aplicação e parar no fim
+
+`background` mantém o programa rodando até o arquivo terminar. O passo `http` espera até ele responder.
+
+<!-- check -->
+```soyyo
+before {
+  exec "sobe a aplicação" { cmd: ["./app", "--port", "8080"], env: { MODE: "test" }, background: true }
+  http "espera por ela" { get: "http://localhost:8080/health", eventually: 30s }
+}
+
+scenario "responde" {
+  http { get: "http://localhost:8080/", expect { status: 200 } }
+}
+```
+
+### Esperar uma porta
+
+```soyyo
+scenario "a loja está atendendo" {
+  tcp { address: "127.0.0.1:8099", eventually: 30s }
+}
+```
+
+### Conferir que uma mensagem foi publicada
+
+`where` escolhe a mensagem deste teste, mesmo com outras no mesmo tópico.
+
+<!-- check -->
+```soyyo
+scenario "anuncia o pedido novo" {
+  let pedido = http { post: "http://localhost:8080/orders", body: { item: "book" } }
+
+  kafka {
+    url: "localhost:9092"
+    consume: "orders"
+    where: { value.id: pedido.body.id }
+    timeout: 10s
+    expect { messages: [{ value.status: "new" }] }
+  }
+}
+```
+
+No RabbitMQ, é preciso escutar antes de causar a mensagem: veja [Mensagens no RabbitMQ](/pt-BR/guide/rabbitmq).
+
+### Conferir que nada aconteceu
+
+`count: 0` espera o `timeout` inteiro e falha se uma mensagem chegar. Use um tempo curto.
+
+<!-- check -->
+```soyyo
+scenario "um pedido recusado não é anunciado" {
+  let id = uuid()
+  http { post: "http://localhost:8080/orders", body: { id: id, quantity: 0 }, expect { status: 422 } }
+  kafka { url: "localhost:9092", consume: "orders", where: { value.id: id }, count: 0, timeout: 2s }
+}
+```
+
+### Testar um programa
+
+```soyyo
+scenario "o programa escreve JSON" {
+  exec {
+    cmd: "echo '{\"version\": 3}'"
+    expect { code: 0, json.version: >=3 }
+  }
+}
+
+scenario "o programa recusa uma opção errada" {
+  exec { cmd: "echo 'opção desconhecida' >&2; exit 2", expect { code: 2, err: contains("desconhecida") } }
+}
+```
+
+## Execução
+
+### Pular quando falta algo
+
+O cenário aparece como pulado, não como aprovado.
+
+```soyyo
+let db = secret(env("DATABASE_URL", ""))
+
+scenario "usa o banco" {
+  when: db != ""
+  sql { url: db, query: "select 1 as um", expect { rows: [{ um: 1 }] } }
+}
+```
+
+### Dois cenários que não podem rodar juntos
+
+`lock` separa os cenários que dividem algo, mesmo em arquivos diferentes. Os outros seguem em paralelo.
+
+```soyyo
+let estoque = "http://127.0.0.1:8099/stock"
+
+scenario "esgota" {
+  lock: "estoque"
+  http { put: estoque, body: { units: 0 } }
+  http { get: estoque, expect { body.units: 0 } }
+}
+
+scenario "repõe" {
+  lock: "estoque"
+  http { put: estoque, body: { units: 50 } }
+  http { get: estoque, expect { body.units: 50 } }
+}
+```
+
+### Definir um limite de tempo
+
+Repete 50 vezes e falha se os 5% mais lentos passarem do limite.
+
+```soyyo
+scenario "o estoque é rápido" {
+  repeat: 50
+  perf: { p95: <500ms, error_rate: <1% }
+  http { get: "http://127.0.0.1:8099/stock" }
+}
+```
+
+Para comparar com uma execução anterior, guarde o relatório dela:
+
+```
+soyyo run testes --report json=antes.json
+soyyo run testes --baseline antes.json --max-regression 20%
+```
+
+### Achar um teste que falha de vez em quando
+
+```
+soyyo run testes/pedidos.soyyo --repeat 50 -q
+```
+
+Um teste que só passa às vezes costuma dividir dados com outro, ou precisa de `eventually`.
+
+### Fazer várias coisas ao mesmo tempo
+
+```soyyo
+scenario "dois pedidos de uma vez" {
+  parallel {
+    let estoque = http { get: "http://127.0.0.1:8099/stock" }
+    let saude = http { get: "http://127.0.0.1:8099/health" }
+  }
+  check estoque.status == saude.status
+}
+```

@@ -19,3 +19,9 @@
 .VPNavBarTitle .logo {
   border-radius: 5px;
 }
+.vp-doc .file-name {
+  margin: 16px 0 -8px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}

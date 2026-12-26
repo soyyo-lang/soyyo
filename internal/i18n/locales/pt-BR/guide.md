@@ -302,6 +302,21 @@ Cenários de todos os arquivos rodam em paralelo, até `--parallel N` de cada ve
 - `lock: "estoque"`: cenários com o mesmo lock nunca rodam juntos, mesmo em arquivos diferentes
 - `parallel { ... }`: passos simultâneos dentro de um cenário
 
+```soyyo
+scenario "consulta dois serviços de uma vez" {
+  parallel {
+    let estoque = http { get: "http://localhost:8080/stock" }
+    let preco = http { get: "http://localhost:8080/price" }
+  }
+  check estoque.body.units * preco.body.value > 0  # o que ganhou nome lá dentro vale depois
+}
+
+scenario "muda o estoque" {
+  lock: "estoque"
+  http { put: "http://localhost:8080/stock", body: { units: 3 } }
+}
+```
+
 ## Desempenho
 
 ```soyyo
@@ -316,7 +331,27 @@ scenario "consulta rápida" {
 
 ## Opções de um cenário
 
-`tags`, `repeat`, `perf`, `lock`, `timeout`, `when`, `doc`.
+Ficam no começo do cenário, antes dos passos:
+
+| Opção | O que faz |
+|---|---|
+| `tags: ["smoke"]` | agrupa, para escolher com `--tag` |
+| `when: condição` | pula o cenário se for falsa; ele aparece como pulado |
+| `timeout: 1m` | limite para o cenário inteiro |
+| `lock: "estoque"` | nunca ao mesmo tempo que outros com este lock |
+| `repeat: 100` | roda muitas vezes |
+| `perf: { p95: <300ms }` | limites para a duração, somando as repetições |
+| `doc: "..."` | explicação para quem lê |
+
+```soyyo
+scenario "paga de verdade" {
+  doc: "Cobra um cartão de teste, por isso só roda em homologação"
+  tags: ["lento"]
+  when: env("STAGING", "") != ""
+  timeout: 2m
+  http { post: "http://localhost:8080/payments", body: { amount: 10 }, expect { status: 201 } }
+}
+```
 
 ## Valores
 
@@ -326,6 +361,18 @@ scenario "consulta rápida" {
 - `valor ?? padrão` cobre null e campo inexistente.
 - `secret(valor)` esconde o valor em toda saída, relatório e telemetria.
 - `+` soma números, junta listas e junta objetos (o da direita vence).
+
+```soyyo
+scenario "valores" {
+  let pedido = { itens: [{ nome: "livro", preco: 10 }, { nome: "caneta", preco: 2.5 }], nota: null }
+
+  check pedido.itens[-1].nome == "caneta"
+  check sum(pluck(pedido.itens, "preco")) == 12.5
+  check (pedido.nota ?? "sem nota") == "sem nota"
+  check pedido + { nota: "presente" } is { nota: "presente", itens: len(2) }
+  check "${len(pedido.itens)} itens" == "2 itens"
+}
+```
 
 Não existe `if` nem definição de funções. Use `when`, `for` e componentes; para lógica de verdade, um `exec` ou um plugin.
 
@@ -346,6 +393,16 @@ scenario "publica evento" {
 ## Rodar
 
 `soyyo run pasta`, `soyyo run arquivo.soyyo` ou `soyyo run arquivo.soyyo:12`, que roda só o cenário da linha 12. Em uma pasta, o `soyyo` lê também as subpastas, menos `node_modules`, `vendor` e as que começam com `.` ou `_`.
+
+```
+soyyo run testes --tag smoke                 # só esta tag; '!lento' exclui
+soyyo run testes --match pagamento -v        # pelo nome, mostrando cada passo
+soyyo run testes --var base=http://outro     # muda uma var
+soyyo run testes --fail-fast                 # para na primeira falha
+soyyo run testes --report html=relatorio.html  # também junit e json
+```
+
+Sai com 0 se tudo passou, 1 se um teste falhou e 2 se há um erro nos arquivos ou nas opções.
 
 ## Mensagens
 
