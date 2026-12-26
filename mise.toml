@@ -2,7 +2,7 @@ min_version = "2026.9.0"
 
 [tools]
 go = "1.27.5"
-node = "22.24.0" # só para a extensão do VS Code
+node = "22.24.0" # só para a extensão do VS Code e o site
 
 [settings]
 lockfile = true
@@ -93,6 +93,16 @@ repo="${ZED_REPOSITORY:-file://$PWD}"
 sed -e "s|@REPOSITORY@|$repo|g" -e "s|@REV@|$rev|g" editors/zed/extension.toml.in > editors/zed/extension.toml
 echo "pronto. No Zed: comando 'zed: install dev extension' e escolha $PWD/editors/zed"
 '''
+
+[tasks."site:dev"]
+description = "Abre o site em http://localhost:5173/soyyo/ e atualiza enquanto você edita site/"
+dir = "site"
+run = ["npm ci", "npm run dev"]
+
+[tasks."site:build"]
+description = "Gera o site em site/.vitepress/dist"
+dir = "site"
+run = ["npm ci", "npm run build"]
 
 [tasks.dist]
 description = "Gera em dist/ os binários de todas as plataformas e os checksums"

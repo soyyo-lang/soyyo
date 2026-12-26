@@ -1,4 +1,4 @@
-# Rode com: soyyo run exemplo.soyyo
+# Rode com: soyyo run example.soyyo
 suite "Exemplo" { tags: ["demo"] }
 
 var base = env("BASE_URL", "https://httpbin.org")

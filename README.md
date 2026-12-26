@@ -100,6 +100,7 @@ To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for eve
 | `internal/engine` | evaluation, shapes, actions, parallel execution |
 | `internal/report` | console, HTML, JUnit, JSON, OTLP |
 | `internal/i18n` | texts in each language: errors, labels, guide; all embedded in the binary |
+| `site` | the website; the guide and the examples are generated from the files above (`mise run site:dev`) |
 | `internal/lsp`, `mcp.go` | language server and MCP server |
 | `editors/vscode`, `editors/zed` | editor extensions |
 | `editors/tree-sitter-soyyo` | grammar used by Zed; also works for Neovim and Helix |

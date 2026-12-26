@@ -23,3 +23,15 @@ CLAUDE.local.md
 .claude/worktrees/
 .DS_Store
 .idea/
+
+# gerados por site/pages.mjs e pelo VitePress
+/site/guide/
+/site/editors.md
+/site/examples.md
+/site/pt-BR/guide/
+/site/pt-BR/editors.md
+/site/pt-BR/examples.md
+/site/public/
+/site/.vitepress/menu.json
+/site/.vitepress/cache/
+/site/.vitepress/dist/

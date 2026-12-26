@@ -1,5 +1,10 @@
 # Mudanças
 
+## Não lançado
+
+- Site com o guia e os exemplos, em inglês e português: https://soyyo-lang.github.io/soyyo/
+- O exemplo em português do `soyyo init` dizia o nome errado do arquivo
+
 ## 0.5.0 (2026-12-26)
 
 Primeira versão pública.
