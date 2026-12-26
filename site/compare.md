@@ -15,6 +15,7 @@ It was written by the Soyyo project, in December 2026, from the official documen
 | need to know how many users the system can take | **k6** |
 | already live in Java, or also need mocks | **Karate** |
 | need SMTP, IMAP, SSH or gRPC today, in YAML | **Venom** |
+| write tests with an AI assistant, and want it to check its own work | **Soyyo**, **k6** or **Bruno** |
 | test a service **and** what it does to databases and queues, in one readable file | **Soyyo** |
 
 ## At a glance
@@ -85,6 +86,27 @@ testcases:
 
 For one request, Hurl is as short as it gets. The difference appears when the test has to log in once, wait for a payment, look in the database and clean up: in Soyyo these are [components](/learn/reuse), [`eventually`](/learn/wait) and [`after`](/learn/reuse).
 
+## In the editor and with AI
+
+| Tool | Help in the editor | MCP server, for AI assistants |
+|---|---|---|
+| **Soyyo** | language server inside the binary, for any editor with LSP; extensions for VS Code and Zed | inside the binary: `soyyo mcp` |
+| Venom | [community extension](https://github.com/Thiht/vscode-venom) for VS Code, with a schema that completes and validates the YAML | — |
+| Hurl | [community language server](https://docs.rs/hurl-lsp) | [community](https://glama.ai/mcp/servers/@Oungseik/openapi-hurl-mcp) |
+| Karate | official plugins for [VS Code](https://github.com/karatelabs/karate-vscode-extension) and [IntelliJ](https://github.com/karatelabs/intellij-plugin), with paid features | [community](https://github.com/vspaswin/karate-mcp-server) |
+| Postman | its own app, and a VS Code extension | [official](https://learning.postman.com/docs/developer/postman-mcp-server/), to manage what is in your Postman account |
+| Bruno | its own app, and a VS Code extension | [official](https://github.com/usebruno/bruno-mcp), installed with npm |
+| k6 | [types](https://grafana.com/docs/k6/latest/set-up/configure-your-code-editor/) that complete the code, and extensions for VS Code and IntelliJ | [official](https://grafana.com/docs/k6/latest/set-up/configure-ai-assistant): `k6 x mcp` |
+
+So Soyyo is not the only one with these things. What changes is how they fit together: **the editor, the CI and the assistant use the same program**.
+
+- **They never disagree.** The error underlined while you type is the one that `soyyo check` gives in the CI, with the same code and the same hint.
+- **Nothing extra to install or keep up to date.** The language server and the MCP server are the version of your `soyyo`, because they are your `soyyo`.
+- **The editor knows your test, not only the syntax.** It completes the fields of each action, the result of a previous step and the components of another file, and goes to where they were defined.
+- **The assistant can check before it answers.** It reads the guide, writes a test, validates it without running, fixes it by the hints and only then runs. With `--read-only`, it never runs anything.
+
+Not there yet: the extensions are not in the stores. For now, the VS Code one is a file in the [release](https://github.com/soyyo-lang/soyyo/releases), and the Zed one is installed from the source. See [Editors and AI assistants](/editors).
+
 ## One by one
 
 ### Venom
@@ -92,7 +114,7 @@ For one request, Hurl is as short as it gets. The difference appears when the te
 The closest to Soyyo in purpose, and the inspiration for it: suites with steps of several types, in one binary.
 
 - **Better in Venom:** more types of step, such as gRPC, MQTT, SMTP, IMAP, SSH and web; plain YAML, which every editor knows; years of use.
-- **Better in Soyyo:** mistakes are found [before running](/guide/messages), scenarios run in parallel by default, one shape describes a whole answer instead of one assertion per line, and there is help in the editor.
+- **Better in Soyyo:** mistakes are found [before running](/guide/messages), scenarios run in parallel by default, one shape describes a whole answer instead of one assertion per line, and the help in the editor and for AI assistants [comes in the binary](#in-the-editor-and-with-ai).
 
 ### Hurl
 

@@ -15,6 +15,7 @@ Ela foi escrita pelo projeto Soyyo, em dezembro de 2026, a partir da documentaç
 | precisa saber quantos usuários o sistema aguenta | **k6** |
 | já vive em Java, ou também precisa de mocks | **Karate** |
 | precisa de SMTP, IMAP, SSH ou gRPC hoje, em YAML | **Venom** |
+| escreve testes com um assistente de IA, e quer que ele confira o próprio trabalho | **Soyyo**, **k6** ou **Bruno** |
 | testa um serviço **e** o que ele faz com bancos e filas, em um arquivo fácil de ler | **Soyyo** |
 
 ## Visão geral
@@ -85,6 +86,27 @@ testcases:
 
 Para um único pedido HTTP, o Hurl é o mais curto que dá para ser. A diferença aparece quando o teste precisa entrar uma vez, esperar um pagamento, olhar no banco e limpar: no Soyyo, isso são os [componentes](/pt-BR/learn/reuse), o [`eventually`](/pt-BR/learn/wait) e o [`after`](/pt-BR/learn/reuse).
 
+## No editor e com IA
+
+| Ferramenta | Ajuda no editor | Servidor MCP, para assistentes de IA |
+|---|---|---|
+| **Soyyo** | servidor de linguagem dentro do binário, para qualquer editor com LSP; extensões para VS Code e Zed | dentro do binário: `soyyo mcp` |
+| Venom | [extensão da comunidade](https://github.com/Thiht/vscode-venom) para VS Code, com um esquema que completa e valida o YAML | — |
+| Hurl | [servidor de linguagem da comunidade](https://docs.rs/hurl-lsp) | [da comunidade](https://glama.ai/mcp/servers/@Oungseik/openapi-hurl-mcp) |
+| Karate | plugins oficiais para [VS Code](https://github.com/karatelabs/karate-vscode-extension) e [IntelliJ](https://github.com/karatelabs/intellij-plugin), com recursos pagos | [da comunidade](https://github.com/vspaswin/karate-mcp-server) |
+| Postman | aplicativo próprio, e uma extensão para VS Code | [oficial](https://learning.postman.com/docs/developer/postman-mcp-server/), para gerenciar o que está na sua conta do Postman |
+| Bruno | aplicativo próprio, e uma extensão para VS Code | [oficial](https://github.com/usebruno/bruno-mcp), instalado com npm |
+| k6 | [tipos](https://grafana.com/docs/k6/latest/set-up/configure-your-code-editor/) que completam o código, e extensões para VS Code e IntelliJ | [oficial](https://grafana.com/docs/k6/latest/set-up/configure-ai-assistant): `k6 x mcp` |
+
+Ou seja, o Soyyo não é o único com esses recursos. O que muda é como eles se encaixam: **o editor, o CI e o assistente usam o mesmo programa**.
+
+- **Eles nunca discordam.** O erro sublinhado enquanto você digita é o mesmo que o `soyyo check` dá no CI, com o mesmo código e a mesma dica.
+- **Nada a mais para instalar ou atualizar.** O servidor de linguagem e o servidor MCP têm a versão do seu `soyyo`, porque são o seu `soyyo`.
+- **O editor conhece o seu teste, não só a sintaxe.** Ele completa os campos de cada ação, o resultado de um passo anterior e os componentes de outro arquivo, e leva até onde foram definidos.
+- **O assistente pode conferir antes de responder.** Ele lê o guia, escreve um teste, valida sem rodar, corrige pelas dicas e só então executa. Com `--read-only`, ele nunca executa nada.
+
+O que ainda falta: as extensões não estão nas lojas. Por enquanto, a do VS Code é um arquivo na [release](https://github.com/soyyo-lang/soyyo/releases), e a do Zed é instalada a partir do código. Veja [Editores e assistentes de IA](/pt-BR/editors).
+
 ## Uma por uma
 
 ### Venom
@@ -92,7 +114,7 @@ Para um único pedido HTTP, o Hurl é o mais curto que dá para ser. A diferenç
 É a mais próxima do Soyyo no propósito, e a inspiração dele: suites com passos de vários tipos, em um binário.
 
 - **Melhor no Venom:** mais tipos de passo, como gRPC, MQTT, SMTP, IMAP, SSH e web; YAML puro, que todo editor conhece; anos de uso.
-- **Melhor no Soyyo:** os erros aparecem [antes de rodar](/pt-BR/guide/messages), os cenários rodam em paralelo por padrão, uma forma descreve a resposta inteira em vez de uma asserção por linha, e há ajuda no editor.
+- **Melhor no Soyyo:** os erros aparecem [antes de rodar](/pt-BR/guide/messages), os cenários rodam em paralelo por padrão, uma forma descreve a resposta inteira em vez de uma asserção por linha, e a ajuda no editor e para assistentes de IA [vem no binário](#no-editor-e-com-ia).
 
 ### Hurl
 

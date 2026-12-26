@@ -18,7 +18,7 @@ features:
   - title: Resultados para pessoas e máquinas
     details: Relatórios HTML, JUnit e JSON, limites de tempo, comparação com a execução anterior e OpenTelemetry.
   - title: Ajuda enquanto você escreve
-    details: Sugestões, erros e formatação no VS Code e no Zed, e um servidor MCP para assistentes de IA.
+    details: Servidor de linguagem e servidor MCP no mesmo binário. O editor, o CI e seu assistente de IA dão a mesma resposta.
   - title: Simples de adotar
     details: Um arquivo para baixar, para macOS, Linux e Windows. Mensagens em inglês e em português.
 ---

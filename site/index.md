@@ -18,7 +18,7 @@ features:
   - title: Results for people and machines
     details: HTML, JUnit and JSON reports, time limits, comparison with the previous run, and OpenTelemetry.
   - title: Help while you write
-    details: Completion, errors and formatting in VS Code and Zed, and an MCP server for AI assistants.
+    details: Language server and MCP server inside the same binary. The editor, the CI and your AI assistant give the same answer.
   - title: Simple to adopt
     details: One file to download, for macOS, Linux and Windows. Messages in English and Portuguese.
 ---
