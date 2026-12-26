@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 )
 
 // FieldSpec e ActionSpec descrevem uma ação. Servem ao verificador, à documentação e ao motor.

@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
-	"soyyo/internal/report"
-	"soyyo/internal/rpc"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/report"
+	"github.com/soyyo-lang/soyyo/internal/rpc"
 )
 
 // O servidor fala as duas gerações do MCP. A partir de 2026-07-28 cada requisição traz a versão em

@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/event"

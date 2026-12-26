@@ -6,6 +6,14 @@
 
 Testes de integração legíveis, em um binário só, sem dependências.
 
+## Instalar
+
+```
+go install github.com/soyyo-lang/soyyo@latest
+```
+
+Sem Go, baixe o binário para macOS, Linux ou Windows em [Releases](https://github.com/soyyo-lang/soyyo/releases). Depois:
+
 ```
 soyyo init            # cria example.soyyo
 soyyo run             # executa tudo a partir da pasta atual
@@ -49,9 +57,9 @@ mise run build        # gera ./soyyo
 mise tasks            # todas as tarefas
 ```
 
-Sem o mise, basta Go 1.26 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os clientes de bancos, Redis, Kafka e RabbitMQ, todos em Go puro; o binário não precisa de nada instalado.
+Sem o mise, basta Go 1.26 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os clientes de bancos (inclusive MongoDB), Redis, Kafka e RabbitMQ, todos em Go puro; o binário não precisa de nada instalado.
 
-Para publicar uma versão, envie uma tag `v0.2.0`: o GitHub Actions compila para todas as plataformas e cria a release.
+Para publicar uma versão, envie uma tag `v0.5.0`: o GitHub Actions compila para todas as plataformas e cria a release.
 
 ## No pipeline
 

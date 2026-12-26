@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 // sym é um nome visível em um ponto do arquivo.

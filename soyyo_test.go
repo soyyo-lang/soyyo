@@ -16,10 +16,10 @@ import (
 	"testing"
 	"time"
 
-	"soyyo/internal/engine"
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
-	"soyyo/internal/report"
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/report"
 )
 
 func write1(t *testing.T, name, src string) string {

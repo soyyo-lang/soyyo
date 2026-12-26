@@ -12,7 +12,7 @@ import (
 	"strings"
 	"syscall"
 
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 )
 
 // explain transforma um erro do sistema em algo que diz o que fazer.

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 
 	"github.com/redis/go-redis/v9"
 )

@@ -3,7 +3,7 @@ package lang
 import (
 	"strings"
 
-	"soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
 )
 
 // Format devolve o código no estilo canônico: 2 espaços, `campo: valor`, no máximo uma linha em branco.

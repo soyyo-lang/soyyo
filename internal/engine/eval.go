@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 )
 
 type Module struct {

@@ -12,6 +12,7 @@ import (
 	"net/http/cookiejar"
 	"net/url"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -19,14 +20,21 @@ import (
 	"sync/atomic"
 	"time"
 
-	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
 
 	"github.com/redis/go-redis/v9"
 )
 
 // Version vem da tag do git, injetada na compilação (veja a tarefa dist em mise.toml).
+// Com `go install`, que não injeta nada, vale a versão do módulo.
 var Version = "dev"
+
+func init() {
+	if b, ok := debug.ReadBuildInfo(); ok && Version == "dev" && strings.HasPrefix(b.Main.Version, "v") {
+		Version = b.Main.Version[1:]
+	}
+}
 
 type Options struct {
 	Parallel int

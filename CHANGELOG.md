@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- O módulo Go agora é `github.com/soyyo-lang/soyyo`: dá para instalar com `go install`
 - Ação `mongo`: `find`, `insert`, `update`, `delete`, `aggregate` e `command`
 - O `soyyo check` confere a quantidade e o tipo dos argumentos de uma função quando estão escritos ali mesmo
 - Toda ação que se conecta a um serviço usa `url`: em `sql`, era `dsn`; em `kafka`, era `brokers`. `soyyo check` aponta cada troca

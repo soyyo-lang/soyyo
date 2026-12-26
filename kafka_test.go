@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/engine"
 
 	"github.com/twmb/franz-go/pkg/kbin"
 	"github.com/twmb/franz-go/pkg/kerr"

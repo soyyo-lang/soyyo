@@ -17,6 +17,14 @@ scenario "creates an order" {
 }
 ```
 
+## Install
+
+```
+go install github.com/soyyo-lang/soyyo@latest
+```
+
+Without Go, download the binary for macOS, Linux or Windows from [Releases](https://github.com/soyyo-lang/soyyo/releases). Then:
+
 ```
 soyyo init            # creates example.soyyo
 soyyo run             # runs everything from the current folder
@@ -79,7 +87,7 @@ mise run build        # creates ./soyyo
 mise tasks            # every task
 ```
 
-Without mise, Go 1.26 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the clients for databases, Redis, Kafka and RabbitMQ, all in pure Go, so the binary needs nothing installed.
+Without mise, Go 1.26 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the clients for databases (MongoDB included), Redis, Kafka and RabbitMQ, all in pure Go, so the binary needs nothing installed.
 
 To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for every platform and creates the release.
 
