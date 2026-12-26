@@ -92,7 +92,7 @@ func init() {
 
 // Registry descreve ações, funções e tipos no idioma atual, para o verificador, os editores e `soyyo docs`.
 func Registry() *lang.Registry {
-	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: map[string]string{}, Types: map[string]string{}}
+	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: map[string]string{}, Sigs: funcSigs, Types: map[string]string{}}
 	for n, a := range actions {
 		s := &lang.ActionSpec{Name: n, Doc: i18n.T("action." + n + ".doc"), OneOf: a.oneOf, Example: a.example}
 		for _, f := range a.in {

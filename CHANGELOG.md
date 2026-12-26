@@ -3,6 +3,7 @@
 ## Não lançado
 
 - Ação `mongo`: `find`, `insert`, `update`, `delete`, `aggregate` e `command`
+- O `soyyo check` confere a quantidade e o tipo dos argumentos de uma função quando estão escritos ali mesmo
 - Toda ação que se conecta a um serviço usa `url`: em `sql`, era `dsn`; em `kafka`, era `brokers`. `soyyo check` aponta cada troca
 - **Segurança:** plugins não recebem mais as variáveis de ambiente, só as básicas, como `PATH` e `HOME`. Passe o resto em campos: `token: secret(env("TOKEN"))`
 - Ação `rabbitmq`: escuta uma exchange com `listen`, espera mensagens com `consume`, publica com `publish` e `send`

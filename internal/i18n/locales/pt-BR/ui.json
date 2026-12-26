@@ -227,7 +227,7 @@
   "function.random_string": "random_string(n) letras minúsculas e dígitos",
   "function.len": "len(x) tamanho; em uma forma, len(>2) restringe o tamanho",
   "function.contains": "contains(x, item) true/false; em uma forma, contains(item)",
-  "function.exact": "exact({ ... }) forma que recusa campos extras",
+  "function.exact": "exact({ ... }) recusa campos extras; em uma lista, um por item: [exact({ ... })]",
   "function.upper": "upper(texto)",
   "function.lower": "lower(texto)",
   "function.trim": "trim(texto)",

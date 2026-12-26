@@ -33,7 +33,7 @@ scenario "writes, reads, changes and deletes" {
     find: orders
     filter: { "address.city": "Recife" }
     fields: ["number"]
-    expect { docs: exact([{ _id: string, number: 1 }]) }
+    expect { docs: [exact({ _id: string, number: 1 })] }
   }
 
   mongo "pay" { url: db, update: orders, filter: { number: 1 }, set: { status: "paid" }, expect { affected: 1 } }
@@ -56,7 +56,8 @@ scenario "writes, reads, changes and deletes" {
   mongo "only one is left" { url: db, find: orders, expect { count: 1 } }
 }
 
-scenario "refuses a repeated value" {
+# command runs anything the other fields do not cover. If the server refuses it, the step fails.
+scenario "creates only what is missing" {
   when: db != ""
 
   let users = "users_${random_string(8)}"
@@ -67,10 +68,12 @@ scenario "refuses a repeated value" {
     command: { createIndexes: users, indexes: [{ key: { email: 1 }, name: "email", unique: true }] }
     expect { result.ok: 1 }
   }
-  mongo { url: db, insert: users, docs: { email: "ana@example.com" } }
-  mongo "same email, by upsert" {
-    url: db
-    command: { update: users, updates: [{ q: { name: "bia" }, u: { "$set": { email: "ana@example.com" } }, upsert: true }] }
-    expect { result.writeErrors: [{ code: 11000 }] }
+
+  let upsert = {
+    update: users
+    updates: [{ q: { email: "ana@example.com" }, u: { "$set": { name: "Ana" } }, upsert: true }]
   }
+  mongo "the first time creates" { url: db, command: upsert, expect { result.upserted: [{ _id: string }] } }
+  mongo "the second time finds it" { url: db, command: upsert, expect { result: { n: 1, nModified: 0 } } }
+  mongo "still only one" { url: db, find: users, expect { docs: [{ name: "Ana", email: "ana@example.com" }] } }
 }

@@ -440,6 +440,12 @@ func binop(op string, l, r any, _ any) (any, error) {
 var funcNames = []string{"env", "secret", "file", "json", "to_json", "uuid", "now", "unix", "random_int", "random_string", "len", "contains", "exact", "upper", "lower", "trim",
 	"split", "join", "replace", "find", "keys", "pluck", "sum", "sort", "range", "int", "number", "string", "base64", "base64_decode", "url_encode", "sha256", "hmac_sha256"}
 
+// funcSigs são os argumentos de cada função: s texto, i inteiro, l lista, o objeto, a qualquer um. As que faltam aceitam várias formas.
+var funcSigs = map[string]string{"file": "s", "json": "s", "to_json": "a", "secret": "a", "uuid": "", "now": "", "unix": "",
+	"random_int": "ii", "random_string": "i", "upper": "s", "lower": "s", "trim": "s", "split": "ss", "join": "ls", "replace": "sss",
+	"find": "ss", "keys": "o", "pluck": "ls", "sum": "l", "sort": "l", "range": "i", "int": "a", "number": "a", "string": "a",
+	"base64": "s", "base64_decode": "s", "url_encode": "s", "sha256": "s", "hmac_sha256": "ss", "exact": "o", "len": "a"}
+
 func randomString(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
@@ -460,11 +466,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		}
 		return ""
 	}
-	want := map[string]string{"file": "s", "json": "s", "to_json": "a", "secret": "a", "uuid": "", "now": "", "unix": "",
-		"random_int": "ii", "random_string": "i", "upper": "s", "lower": "s", "trim": "s", "split": "ss", "join": "ls", "replace": "sss",
-		"find": "ss", "keys": "o", "pluck": "ls", "sum": "l", "sort": "l", "range": "i", "int": "a", "number": "a", "string": "a",
-		"base64": "s", "base64_decode": "s", "url_encode": "s", "sha256": "s", "hmac_sha256": "ss", "exact": "o", "len": "a"}
-	if sig, ok := want[fn]; ok {
+	if sig, ok := funcSigs[fn]; ok {
 		if len(a) != len(sig) {
 			return nil, usage()
 		}
