@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/go-sql-driver/mysql v1.8.1
 	github.com/jackc/pgx/v5 v5.7.5
+	github.com/rabbitmq/amqp091-go v1.17.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3

@@ -144,6 +144,38 @@ scenario "avisa que o pedido foi pago" {
 - `brokers` é `host:9092,outro:9092`, uma lista, ou `kafka://usuario:senha@host:9092?tls=true&sasl=scram-sha-256`. `sasl` é `plain` (padrão), `scram-sha-256` ou `scram-sha-512`; `tls` é `true` ou `skip-verify`.
 - `value` é o JSON interpretado, ou texto. Mensagens Avro e Protobuf vêm como `\x00ff`.
 
+## Mensagens no RabbitMQ
+
+Uma mensagem publicada antes de existir uma fila se perde, então o teste precisa escutar antes de provocar a mensagem:
+
+```soyyo
+scenario "avisa que o pedido foi pago" {
+  let url = "amqp://guest:guest@localhost:5672"
+  let id = uuid()
+
+  let events = rabbitmq "escuta" { url: url, listen: "orders", key: "order.*" }
+  http { post: "http://localhost:8080/orders", body: { id: id } }
+
+  rabbitmq "o evento chegou" {
+    url: url
+    consume: events.queue
+    where: { value.id: id }
+    timeout: 10s
+    expect { messages: [{ key: "order.paid", value: { status: "paid" } }] }
+  }
+  rabbitmq "publica" { url: url, publish: "orders", key: "order.shipped", value: { id: id } }
+  rabbitmq "pede um trabalho" { url: url, send: "jobs", value: { id: id } }
+}
+```
+
+- `listen` cria uma fila temporária ligada à exchange, só para este cenário, e dá o nome dela em `queue`. `key` aceita uma chave ou uma lista, com `*` e `#` em exchanges topic; o padrão é `#`. No `before`, a fila serve à suite inteira.
+- `consume` espera `count` mensagens (padrão 1) que casem com `where`, até `timeout`. `count: 0` exige que nenhuma chegue, e espera o `timeout` inteiro.
+- Em uma fila da aplicação, `consume` **tira** as mensagens que casam; as outras voltam para ela. Para só observar, use `listen`.
+- `publish` envia a uma exchange, e `send` direto a uma fila. Se nenhuma fila recebe a mensagem, o passo falha: o RabbitMQ a descartaria em silêncio.
+- Fora a fila de `listen`, nada é criado: exchange ou fila que não existe é erro.
+- `properties` tem `content_type`, `correlation_id`, `reply_to`, `message_id`, `type`, `app_id`, `expiration` e `priority`.
+- `url` é `amqp://usuario:senha@host:5672/vhost`, ou `amqps://` para TLS.
+
 ## Assertions
 
 Escreva a forma do resultado. Um valor exato é só a forma mais restrita.

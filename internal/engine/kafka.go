@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"crypto/tls"
-	"encoding/hex"
 	"errors"
 	"io"
 	"net"
@@ -14,10 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"soyyo/internal/i18n"
-	"soyyo/internal/lang"
 
 	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -279,7 +276,7 @@ func doKafka(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		if _, ok := f.M[k]; ok {
 			e := i18n.E("kafka.wrong_field", "field", k, "verb", verb)
 			if isConsume {
-				e = e.WithHint(i18n.T("kafka.hint.where", "field", k))
+				e = e.WithHint(i18n.T("messages.hint.where", "field", k))
 			}
 			return nil, e
 		}
@@ -299,22 +296,14 @@ func doKafka(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	return kafkaProduce(ctx, c, f, topic, key, opts)
 }
 
-func kafkaProduce(ctx context.Context, c *callCtx, f *Object, topic, key string, opts []kgo.Opt) (*Object, error) {
+func kafkaProduce(ctx context.Context, c *callCtx, f *Object, topic, key string, opts []kgo.Opt) (_ *Object, err error) {
 	v, ok := f.M["value"]
 	if !ok {
 		return nil, i18n.E("kafka.no_value")
 	}
 	rec := &kgo.Record{Topic: topic}
-	switch x := v.(type) {
-	case nil: // apaga a chave em um tópico compactado
-	case string:
-		rec.Value = []byte(x)
-	default:
-		b, err := marshal(x)
-		if err != nil {
-			return nil, err
-		}
-		rec.Value = b
+	if rec.Value, _, err = payload(v); err != nil { // null apaga a chave em um tópico compactado
+		return nil, err
 	}
 	if k := f.M["key"]; k != nil {
 		switch k.(type) {
@@ -371,13 +360,9 @@ func kafkaProduce(ctx context.Context, c *callCtx, f *Object, topic, key string,
 
 // Sem grupo de consumo: o teste só olha o tópico, não disputa mensagens com a aplicação nem move offsets.
 func kafkaConsume(ctx context.Context, c *callCtx, f *Object, topic string, opts []kgo.Opt) (*Object, error) {
-	count := int64(1)
-	if v, ok := f.M["count"]; ok {
-		n, isInt := v.(int64)
-		if !isInt || n < 0 {
-			return nil, badField("count", v, "int", "count: 2")
-		}
-		count = n
+	p, err := newPicker(f)
+	if err != nil {
+		return nil, err
 	}
 	from, err := strField(f, "from")
 	if err != nil {
@@ -392,11 +377,7 @@ func kafkaConsume(ctx context.Context, c *callCtx, f *Object, topic string, opts
 	default:
 		return nil, i18n.E("kafka.bad_from", "value", from)
 	}
-	where := f.M["where"]
-	c.step.Request = "consume " + topic
-	if where != nil {
-		c.step.Request += "\nwhere: " + clip(Repr(where), 1000)
-	}
+	c.step.Request = "consume " + topic + p.request()
 	t0 := time.Now()
 	k, err := kafkaDial(ctx, append(opts, kgo.ConsumeTopics(topic), kgo.ConsumeResetOffset(offset), kgo.FetchIsolationLevel(kgo.ReadCommitted()),
 		kgo.FetchMaxWait(500*time.Millisecond), kgo.MetadataMinAge(250*time.Millisecond), kgo.MetadataMaxAge(5*time.Second)))
@@ -410,8 +391,7 @@ func kafkaConsume(ctx context.Context, c *callCtx, f *Object, topic string, opts
 
 	found := []any{}
 	var recs []*kgo.Record
-	read, closest, closestMM := 0, "", []Mismatch(nil)
-	for (count == 0 || int64(len(recs)) < count) && pctx.Err() == nil {
+	for (p.count == 0 || int64(len(recs)) < p.count) && pctx.Err() == nil {
 		fs := k.PollFetches(pctx)
 		var fatal error
 		fs.EachError(func(_ string, _ int32, err error) {
@@ -425,21 +405,15 @@ func kafkaConsume(ctx context.Context, c *callCtx, f *Object, topic string, opts
 		}
 		for it := fs.RecordIter(); !it.Done(); {
 			r := it.Next()
-			read++
 			m := kafkaMessage(r)
-			if where != nil {
-				if mm, _ := Match(where, m, "", lang.Pos{}); len(mm) > 0 {
-					if closestMM == nil || len(mm) <= len(closestMM) {
-						closest, closestMM = clip(Repr(m), 400), mm
-					}
-					continue
-				}
+			if !p.match(m) {
+				continue
 			}
-			if count == 0 {
+			if p.count == 0 {
 				c.step.Response = clip(Repr(m), 4000)
 				return nil, finalErr{i18n.E("kafka.unexpected", "topic", topic, "message", clip(Repr(m), 400))}
 			}
-			if int64(len(recs)) < count {
+			if int64(len(recs)) < p.count {
 				recs = append(recs, r)
 			}
 		}
@@ -451,33 +425,26 @@ func kafkaConsume(ctx context.Context, c *callCtx, f *Object, topic string, opts
 	}
 	d := time.Since(t0)
 	c.step.Response = clip(Repr(found), 4000)
-	if int64(len(found)) < count {
+	if int64(len(found)) < p.count {
 		if cause := context.Cause(pctx); cause != nil && ctx.Err() == nil {
 			return nil, k.explain(cause, topic)
 		}
 		if c.x.ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, finalErr{k.missing(c, topic, from, count, len(found), read, d, closest, closestMM)}
+		return nil, finalErr{k.missing(c, topic, from, p, len(found), d)}
 	}
-	if count == 0 && k.topicMissing(c.x.ctx, topic) { // um nome errado faria o teste passar por engano
+	if p.count == 0 && k.topicMissing(c.x.ctx, topic) { // um nome errado faria o teste passar por engano
 		return nil, finalErr{i18n.E("kafka.no_topic", "topic", topic)}
 	}
 	return NewObj("messages", found, "count", int64(len(found)), "time", d), nil
 }
 
 // missing diz por que as mensagens não chegaram: o tópico não existe, nada foi publicado, ou nada casou com where.
-func (k *kafkaConn) missing(c *callCtx, topic, from string, count int64, found, read int, d time.Duration, closest string, mm []Mismatch) *i18n.Error {
-	e := i18n.E("kafka.missing", "found", found, "count", count, "topic", topic, "limit", fmtDur(d.Round(100*time.Millisecond)))
-	if read > found {
-		e.Text += "\n" + i18n.T("kafka.closest", "read", read-found, "message", closest)
-		for i, m := range mm {
-			if i == 3 {
-				break
-			}
-			e.Text += "\n" + i18n.T("kafka.differs", "path", m.Path, "want", m.Want, "got", m.Got)
-		}
-		return e.WithHint(i18n.T("kafka.hint.no_match"))
+func (k *kafkaConn) missing(c *callCtx, topic, from string, p *picker, found int, d time.Duration) *i18n.Error {
+	e, explained := p.explain(i18n.E("kafka.missing", "found", found, "count", p.count, "topic", topic, "limit", fmtDur(d.Round(100*time.Millisecond))))
+	if explained {
+		return e
 	}
 	if k.topicMissing(c.x.ctx, topic) {
 		return i18n.E("kafka.no_topic", "topic", topic)
@@ -502,24 +469,8 @@ func (k *kafkaConn) topicMissing(ctx context.Context, topic string) bool {
 func kafkaMessage(r *kgo.Record) *Object {
 	h := NewObj()
 	for _, x := range r.Headers {
-		h.Set(x.Key, kafkaText(x.Value))
+		h.Set(x.Key, messageText(x.Value))
 	}
-	var v any = kafkaText(r.Value)
-	if s, ok := v.(string); ok {
-		if j, err := parseJSON([]byte(s)); err == nil {
-			v = j
-		}
-	}
-	return NewObj("key", kafkaText(r.Key), "value", v, "headers", h, "topic", r.Topic, "partition", int64(r.Partition), "offset", r.Offset,
+	return NewObj("key", messageText(r.Key), "value", messageValue(r.Value), "headers", h, "topic", r.Topic, "partition", int64(r.Partition), "offset", r.Offset,
 		"time", r.Timestamp.UTC().Format(time.RFC3339Nano))
-}
-
-func kafkaText(b []byte) any {
-	if b == nil {
-		return nil
-	}
-	if !utf8.Valid(b) {
-		return `\x` + hex.EncodeToString(b)
-	}
-	return string(b)
 }

@@ -511,6 +511,94 @@
     "message": "Kafka: {err}",
     "hint": "check the address in `brokers` and whether the broker is healthy"
   },
+  "rabbitmq.no_url": {
+    "message": "`url` is missing or empty",
+    "hint": "for example: url: \"amqp://guest:guest@localhost:5672\""
+  },
+  "rabbitmq.bad_url": {
+    "message": "this RabbitMQ `url` is not valid",
+    "hint": "use amqp://user:password@host:5672/vhost, or amqps:// for TLS; special characters in the password go through url_encode(...)"
+  },
+  "rabbitmq.bad_option": {
+    "message": "an option after `?` in the RabbitMQ `url` is wrong: {err}",
+    "hint": "fix it or remove it; for example, ?heartbeat=10"
+  },
+  "rabbitmq.one_verb": {
+    "message": "use `{a}` or `{b}`, not both",
+    "hint": "make one step for each"
+  },
+  "rabbitmq.empty_name": {
+    "message": "the name in `{verb}` is empty",
+    "hint": "for example: {verb}: \"orders\""
+  },
+  "rabbitmq.wrong_field": {
+    "message": "`{field}` does not work with `{verb}`",
+    "hint": "with {verb} you can use: {fields}"
+  },
+  "rabbitmq.no_value": {
+    "message": "`value` is missing",
+    "hint": "write what to publish, as in value: { id: 1 }; value: null publishes an empty message"
+  },
+  "rabbitmq.unknown_property": {
+    "message": "there is no property `{name}`",
+    "hint": "available: {names}; your own fields go in headers"
+  },
+  "rabbitmq.no_exchange": {
+    "message": "the exchange `{name}` does not exist",
+    "hint": "check its name, or start the application that creates it before this step; to publish straight to a queue, use send"
+  },
+  "rabbitmq.no_queue": {
+    "message": "the queue `{name}` does not exist",
+    "hint": "check its name, or start the application that creates it before this step; to receive from an exchange, use listen"
+  },
+  "rabbitmq.unrouted": {
+    "message": "no queue received the message: the exchange `{name}` has none for the key `{key}`",
+    "hint": "RabbitMQ throws these messages away; check key, or whether the application that receives them is running"
+  },
+  "rabbitmq.missing": {
+    "message": "{found} of {count} messages arrived in `{name}` within {limit}",
+    "hint": "check that the application published to this queue and that no other consumer took the message, or raise timeout"
+  },
+  "rabbitmq.unexpected": {
+    "message": "a message arrived in `{name}`, and count: 0 expects none\n{message}",
+    "hint": "if it belongs to another test, narrow it with where: { value.id: id }"
+  },
+  "rabbitmq.locked": {
+    "message": "the queue `{name}` belongs only to another connection",
+    "hint": "it is exclusive to whoever created it; to receive the same messages, use listen on the exchange"
+  },
+  "rabbitmq.queue_gone": {
+    "message": "the queue `{name}` was deleted while the test was waiting",
+    "hint": "check whether the application deletes or creates it again when it starts"
+  },
+  "rabbitmq.blocked": {
+    "message": "RabbitMQ is not accepting messages: {reason}",
+    "hint": "the server is short of memory or disk; free some space, or raise its limits"
+  },
+  "rabbitmq.refused": {
+    "message": "RabbitMQ did not accept the message in `{name}`",
+    "hint": "the queue may be full; check its limits and the log of the server"
+  },
+  "rabbitmq.login": {
+    "message": "RabbitMQ refused the user or password",
+    "hint": "check them in `url`; the user guest only works from the same machine as the server"
+  },
+  "rabbitmq.vhost": {
+    "message": "there is no access to the vhost `{vhost}`",
+    "hint": "it comes after the address in `url`; check its name and the permissions of the user; the default is /"
+  },
+  "rabbitmq.forbidden": {
+    "message": "this user has no permission on `{name}`",
+    "hint": "give the user access in the permissions of the vhost"
+  },
+  "rabbitmq.handshake": {
+    "message": "the server does not answer like RabbitMQ",
+    "hint": "the port may belong to another service, such as the management page (15672), or it may require TLS: amqps://"
+  },
+  "rabbitmq.error": {
+    "message": "RabbitMQ: {message} ({code})",
+    "hint": "the message comes from the server; its log may say more"
+  },
   "mysql.error": {
     "message": "MySQL: {message} (error {number})",
     "hint": "the message comes from the database; try the same command in the mysql client"

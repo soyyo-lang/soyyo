@@ -1,0 +1,70 @@
+# Publishing to RabbitMQ and waiting for messages. To run it with a server in Docker: mise run examples:infra.
+suite "RabbitMQ" { tags: ["infra"] }
+
+let broker = secret(env("RABBITMQ_URL", ""))  # amqp://user:password@host:5672/vhost
+
+scenario "listens, publishes and receives" {
+  when: broker != ""
+
+  let id = uuid()
+
+  # Listen first: a message published before a queue exists is lost.
+  # amq.topic always exists; in a real test, use the exchange of your application.
+  let events = rabbitmq "listen" { url: broker, listen: "amq.topic", key: "order.*" }
+
+  rabbitmq "publish" {
+    url: broker
+    publish: "amq.topic"
+    key: "order.paid"
+    value: { id: id, status: "paid" }
+    headers: { source: "example" }
+    properties: { correlation_id: id }
+  }
+
+  rabbitmq "arrived" {
+    url: broker
+    consume: events.queue
+    where: { value.id: id }  # ignores what other tests publish
+    timeout: 10s
+    expect {
+      messages: [{
+        key: "order.paid"
+        value: { status: "paid" }
+        headers.source: "example"
+        properties: { correlation_id: id, content_type: "application/json" }
+      }]
+    }
+  }
+
+  # count: 0 waits the whole timeout, and fails if a message that matches arrives.
+  rabbitmq "was not canceled" {
+    url: broker
+    consume: events.queue
+    where: { key: "order.canceled", value.id: id }
+    count: 0
+    timeout: 1s
+  }
+}
+
+scenario "sends straight to a queue" {
+  when: broker != ""
+
+  let jobs = rabbitmq "listen" { url: broker, listen: "amq.direct", key: uuid() }
+  rabbitmq "send ${n}" for n in [1, 2, 3] {
+    url: broker
+    send: jobs.queue
+    value: { n: n }
+  }
+  let r = rabbitmq { url: broker, consume: jobs.queue, count: 3, timeout: 10s }
+  check pluck(pluck(r.messages, "value"), "n") == [1, 2, 3]
+}
+
+scenario "each queue gets only its keys" {
+  when: broker != ""
+
+  let events = rabbitmq { url: broker, listen: "amq.topic", key: "order.paid" }
+  let all = rabbitmq { url: broker, listen: "amq.topic", key: "order.#" }
+  rabbitmq { url: broker, publish: "amq.topic", key: "order.${random_string(8)}", value: 1 }
+  rabbitmq "only the other queue got it" { url: broker, consume: events.queue, where: { value: 1 }, count: 0, timeout: 500ms }
+  rabbitmq { url: broker, consume: all.queue, where: { value: 1 }, timeout: 10s }
+}

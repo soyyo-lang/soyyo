@@ -511,6 +511,94 @@
     "message": "Kafka: {err}",
     "hint": "confira o endereço em `brokers` e se o broker está saudável"
   },
+  "rabbitmq.no_url": {
+    "message": "falta `url`, ou ela está vazia",
+    "hint": "por exemplo: url: \"amqp://guest:guest@localhost:5672\""
+  },
+  "rabbitmq.bad_url": {
+    "message": "esta `url` do RabbitMQ não é válida",
+    "hint": "use amqp://usuario:senha@host:5672/vhost, ou amqps:// para TLS; caracteres especiais na senha passam por url_encode(...)"
+  },
+  "rabbitmq.bad_option": {
+    "message": "uma opção depois de `?` na `url` do RabbitMQ está errada: {err}",
+    "hint": "corrija ou remova; por exemplo, ?heartbeat=10"
+  },
+  "rabbitmq.one_verb": {
+    "message": "use `{a}` ou `{b}`, não os dois",
+    "hint": "faça um passo para cada um"
+  },
+  "rabbitmq.empty_name": {
+    "message": "o nome em `{verb}` está vazio",
+    "hint": "por exemplo: {verb}: \"pedidos\""
+  },
+  "rabbitmq.wrong_field": {
+    "message": "`{field}` não funciona com `{verb}`",
+    "hint": "com {verb} você pode usar: {fields}"
+  },
+  "rabbitmq.no_value": {
+    "message": "falta `value`",
+    "hint": "escreva o que publicar, como em value: { id: 1 }; value: null publica uma mensagem vazia"
+  },
+  "rabbitmq.unknown_property": {
+    "message": "não existe a propriedade `{name}`",
+    "hint": "disponíveis: {names}; campos seus vão em headers"
+  },
+  "rabbitmq.no_exchange": {
+    "message": "a exchange `{name}` não existe",
+    "hint": "confira o nome, ou suba antes deste passo a aplicação que a cria; para publicar direto em uma fila, use send"
+  },
+  "rabbitmq.no_queue": {
+    "message": "a fila `{name}` não existe",
+    "hint": "confira o nome, ou suba antes deste passo a aplicação que a cria; para receber de uma exchange, use listen"
+  },
+  "rabbitmq.unrouted": {
+    "message": "nenhuma fila recebeu a mensagem: a exchange `{name}` não tem uma para a chave `{key}`",
+    "hint": "o RabbitMQ descarta essas mensagens; confira key, ou se a aplicação que as recebe está no ar"
+  },
+  "rabbitmq.missing": {
+    "message": "chegaram {found} de {count} mensagens em `{name}` em {limit}",
+    "hint": "confira se a aplicação publicou nesta fila e se outro consumidor não levou a mensagem, ou aumente timeout"
+  },
+  "rabbitmq.unexpected": {
+    "message": "chegou uma mensagem em `{name}`, e count: 0 não espera nenhuma\n{message}",
+    "hint": "se ela é de outro teste, restrinja com where: { value.id: id }"
+  },
+  "rabbitmq.locked": {
+    "message": "a fila `{name}` é só de outra conexão",
+    "hint": "ela é exclusiva de quem a criou; para receber as mesmas mensagens, use listen na exchange"
+  },
+  "rabbitmq.queue_gone": {
+    "message": "a fila `{name}` foi apagada enquanto o teste esperava",
+    "hint": "confira se a aplicação a apaga ou recria ao iniciar"
+  },
+  "rabbitmq.blocked": {
+    "message": "o RabbitMQ não está aceitando mensagens: {reason}",
+    "hint": "falta memória ou disco no servidor; libere espaço, ou aumente os limites dele"
+  },
+  "rabbitmq.refused": {
+    "message": "o RabbitMQ não aceitou a mensagem em `{name}`",
+    "hint": "a fila pode estar cheia; confira os limites dela e o log do servidor"
+  },
+  "rabbitmq.login": {
+    "message": "o RabbitMQ recusou o usuário ou a senha",
+    "hint": "confira os dois em `url`; o usuário guest só entra da mesma máquina do servidor"
+  },
+  "rabbitmq.vhost": {
+    "message": "não há acesso ao vhost `{vhost}`",
+    "hint": "ele vem depois do endereço em `url`; confira o nome e as permissões do usuário; o padrão é /"
+  },
+  "rabbitmq.forbidden": {
+    "message": "este usuário não tem permissão em `{name}`",
+    "hint": "dê acesso ao usuário nas permissões do vhost"
+  },
+  "rabbitmq.handshake": {
+    "message": "o servidor não responde como RabbitMQ",
+    "hint": "a porta pode ser de outro serviço, como a página de administração (15672), ou exigir TLS: amqps://"
+  },
+  "rabbitmq.error": {
+    "message": "RabbitMQ: {message} ({code})",
+    "hint": "a mensagem vem do servidor; o log dele pode dizer mais"
+  },
   "mysql.error": {
     "message": "MySQL: {message} (erro {number})",
     "hint": "a mensagem vem do banco; tente o mesmo comando no cliente mysql"

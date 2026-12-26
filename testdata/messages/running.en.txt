@@ -170,3 +170,8 @@
       → echo refused
       ← refused
     <...>
+✗ Running › key in the wrong verb <...>
+    rabbitmq send jobs  testdata/messages/running.soyyo:60
+      `key` does not work with `send`
+        hint      with send you can use: value, headers, properties
+    <...>
