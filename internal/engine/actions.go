@@ -32,6 +32,8 @@ type callCtx struct {
 	env         *Env
 	traceparent string
 	step        *Step
+	expects     bool   // o passo tem expect
+	hint        string // o que a ação sabe sobre um resultado inesperado, para quando o expect falhar
 }
 
 type actionFn func(ctx context.Context, c *callCtx, f *Object) (*Object, error)
@@ -75,6 +77,10 @@ func init() {
 			in:      []string{"url", "publish", "send", "key", "value", "headers", "properties", "listen", "consume", "where", "count"},
 			out:     []string{"queue", "messages", "count", "time"},
 			example: "let events = rabbitmq { url: broker, listen: \"orders\", key: \"order.*\" }\nrabbitmq \"order was announced\" {\n  url: broker\n  consume: events.queue\n  where: { value.id: id }\n  expect { messages: [{ key: \"order.paid\" }] }\n}"},
+		"mongo": {run: doMongo, oneOf: mongoVerbs,
+			in:      []string{"url", "find", "insert", "update", "delete", "aggregate", "command", "filter", "sort", "limit", "fields", "docs", "set", "change", "pipeline"},
+			out:     []string{"docs", "count", "ids", "affected", "result", "time"},
+			example: "mongo \"order was saved\" {\n  url: \"mongodb://localhost:27017/shop\"\n  find: \"orders\"\n  filter: { number: 7 }\n  expect { docs: [{ status: \"paid\" }] }\n}"},
 		"tcp": {run: doTCP, oneOf: []string{"address"},
 			in: []string{"address"}, out: []string{"time"},
 			example: "tcp { address: \"localhost:5432\", eventually: 30s }"},

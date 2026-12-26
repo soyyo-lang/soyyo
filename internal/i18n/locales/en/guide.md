@@ -115,6 +115,38 @@ scenario "keeps the order" {
 
 Rows have the same types in every database: numbers, texts, `null`, JSON columns as objects, and dates as text that matches `datetime`, in UTC. Three differences remain: MySQL returns 0 and 1 for booleans, binary columns come as `\x00ff`, and PostgreSQL arrays come as text, such as `{a,b}`. `query` runs one command; `script` runs several and does not take `args`. A transaction or `set` in a step ends with it.
 
+## MongoDB
+
+```soyyo
+scenario "saves the order" {
+  let db = "mongodb://localhost:27017/shop"
+
+  let r = mongo { url: db, insert: "orders", docs: [{ number: 7, status: "new", at: { "$date": now() } }] }
+  after { mongo { url: db, delete: "orders", filter: { number: 7 } } }
+  mongo { url: db, update: "orders", filter: { _id: { "$oid": r.ids[0] } }, set: { status: "paid" } }
+  mongo "finds it" {
+    url: db
+    find: "orders"
+    filter: { number: 7 }
+    expect { docs: [{ status: "paid", at: datetime }] }
+  }
+}
+```
+
+| Field | What it does | Result |
+|---|---|---|
+| `find` | searches with `filter`, `sort`, `limit` and `fields` | `docs`, `count` |
+| `insert` | writes `docs` | `ids`, `affected` |
+| `update` | changes every document that matches `filter`, with `set` or, for operators, `change: { "$inc": { total: 1 } }` | `affected` |
+| `delete` | deletes every document that matches `filter` | `affected` |
+| `aggregate` | runs a `pipeline` | `docs`, `count` |
+| `command` | any other command, as in `{ dropDatabase: 1 }` | `result` |
+
+- The database is part of `url`, and is required.
+- In results, ids and dates become text. In what you send, say the type: `{ "$oid": id }`, `{ "$date": now() }`, `{ "$numberDecimal": "12.50" }`. A text never matches an id or a date.
+- For a field inside an object, use quotes: `filter: { "address.city": "Recife" }`. Without them, MongoDB compares the whole object.
+- `update` and `delete` require `filter`; `filter: {}` means the whole collection.
+
 ## Messages in Kafka
 
 `kafka` publishes with `produce`, or waits for messages with `consume`:

@@ -115,6 +115,38 @@ scenario "guarda o pedido" {
 
 As linhas têm os mesmos tipos em todos os bancos: números, textos, `null`, colunas JSON como objetos e datas como texto que casa com `datetime`, em UTC. Restam três diferenças: o MySQL devolve 0 e 1 para booleanos, colunas binárias vêm como `\x00ff`, e arrays do PostgreSQL vêm como texto, como `{a,b}`. `query` roda um comando; `script` roda vários e não recebe `args`. Uma transação ou um `set` em um passo termina com ele.
 
+## MongoDB
+
+```soyyo
+scenario "salva o pedido" {
+  let db = "mongodb://localhost:27017/shop"
+
+  let r = mongo { url: db, insert: "orders", docs: [{ number: 7, status: "new", at: { "$date": now() } }] }
+  after { mongo { url: db, delete: "orders", filter: { number: 7 } } }
+  mongo { url: db, update: "orders", filter: { _id: { "$oid": r.ids[0] } }, set: { status: "paid" } }
+  mongo "encontra" {
+    url: db
+    find: "orders"
+    filter: { number: 7 }
+    expect { docs: [{ status: "paid", at: datetime }] }
+  }
+}
+```
+
+| Campo | O que faz | Resultado |
+|---|---|---|
+| `find` | busca com `filter`, `sort`, `limit` e `fields` | `docs`, `count` |
+| `insert` | grava `docs` | `ids`, `affected` |
+| `update` | altera todos os documentos que casam com `filter`, com `set` ou, para operadores, `change: { "$inc": { total: 1 } }` | `affected` |
+| `delete` | apaga todos os documentos que casam com `filter` | `affected` |
+| `aggregate` | roda um `pipeline` | `docs`, `count` |
+| `command` | qualquer outro comando, como `{ dropDatabase: 1 }` | `result` |
+
+- O banco faz parte de `url`, e é obrigatório.
+- Nos resultados, ids e datas viram texto. No que você envia, diga o tipo: `{ "$oid": id }`, `{ "$date": now() }`, `{ "$numberDecimal": "12.50" }`. Um texto nunca casa com um id ou uma data.
+- Para um campo dentro de um objeto, use aspas: `filter: { "address.city": "Recife" }`. Sem elas, o MongoDB compara o objeto inteiro.
+- `update` e `delete` exigem `filter`; `filter: {}` quer dizer a coleção inteira.
+
 ## Mensagens no Kafka
 
 `kafka` publica com `produce`, ou espera mensagens com `consume`:

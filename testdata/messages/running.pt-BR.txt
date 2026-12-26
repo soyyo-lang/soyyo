@@ -175,3 +175,8 @@
       `key` não funciona com `send`
         dica      com send você pode usar: value, headers, properties
     <...>
+✗ Running › delete with no filter <...>
+    mongo delete orders  testdata/messages/running.soyyo:61
+      `delete` precisa de `filter`
+        dica      diga quais documentos: filter: { status: "antigo" }; para a coleção inteira, filter: {}
+    <...>

@@ -54,6 +54,7 @@ type Engine struct {
 	kafkas  map[string]*kafkaConn
 	redises map[string]*redis.Client
 	rabbits map[string]*rabbitConn
+	mongos  map[string]*mongoConn
 	listens map[string]rabbitListening // por fila temporária
 	cbMu    sync.Mutex
 	modMu   sync.Mutex
@@ -73,7 +74,7 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
@@ -202,6 +203,11 @@ func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
 	}
 	for _, c := range e.redises {
 		c.Close()
+	}
+	for _, k := range e.mongos {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		k.Disconnect(ctx)
+		cancel()
 	}
 	for _, k := range e.kafkas {
 		k.Close()
@@ -923,8 +929,8 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 				}
 			}
 		}
-	case "kafka", "rabbitmq":
-		for _, v := range []string{"produce", "publish", "send", "listen", "consume"} {
+	case "kafka", "rabbitmq", "mongo":
+		for _, v := range append([]string{"produce", "publish", "send", "listen", "consume"}, mongoVerbs...) {
 			if f := lang.FindField(st.Fields, v); f != nil {
 				key = act + " " + v + " " + strings.Trim(f.Src, `"'`)
 				name = strings.TrimPrefix(key, act+" ")
@@ -1057,6 +1063,7 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 	attempt := func(ctx context.Context) (any, []Failure) {
 		s.Checks = 0
 		var out any
+		hint := ""
 		if comp != nil {
 			child := &node{}
 			y := *x
@@ -1089,7 +1096,9 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 			}
 			out = v
 		} else {
-			o, err := a.run(ctx, &callCtx{x: x, env: env, step: s, traceparent: "00-" + x.traceID + "-" + s.SpanID + "-01"}, fields)
+			cc := &callCtx{x: x, env: env, step: s, traceparent: "00-" + x.traceID + "-" + s.SpanID + "-01", expects: expect != nil}
+			o, err := a.run(ctx, cc, fields)
+			hint = cc.hint
 			if err != nil {
 				if ctx.Err() != nil && x.ctx.Err() != nil {
 					err = x.cause()
@@ -1117,7 +1126,11 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		}
 		mm, c := Match(want, out, "", expect.Pos)
 		s.Checks += c
-		return out, mismatches(mm)
+		l := mismatches(mm)
+		if len(l) > 0 && hint != "" {
+			l[len(l)-1].Hint = hint // conhece a causa melhor que a dica genérica da comparação
+		}
+		return out, l
 	}
 
 	again, limited := m.M["while"]

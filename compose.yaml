@@ -1,4 +1,4 @@
-# Serviços para os exemplos 10 (bancos), 13 (Kafka) e 14 (RabbitMQ). Os valores combinam com .env.example.
+# Serviços para os exemplos 10 (bancos), 13 (Kafka), 14 (RabbitMQ) e 15 (MongoDB). Os valores combinam com .env.example.
 services:
   postgres:
     image: postgres:17-alpine
@@ -33,6 +33,14 @@ services:
     ports: ["127.0.0.1:5672:5672"]
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 3s
+      timeout: 15s
+      retries: 30
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:27017:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
       interval: 3s
       timeout: 15s
       retries: 30

@@ -58,3 +58,4 @@ scenario "no brokers" { kafka { url: "", consume: "orders" } }
 scenario "filter in the wrong field" { kafka { url: "localhost:9092", consume: "orders", key: "42" } }
 scenario "will not change anymore" { exec { cmd: "echo refused", eventually: 10s, while: { out: "pending" }, expect { out: "paid" } } }
 scenario "key in the wrong verb" { rabbitmq { url: "amqp://localhost", send: "jobs", key: "a", value: 1 } }
+scenario "delete with no filter" { mongo { url: "mongodb://localhost/shop", delete: "orders" } }

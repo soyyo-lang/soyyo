@@ -1,0 +1,76 @@
+# Reading and writing in MongoDB. To run it with a server in Docker: mise run examples:infra.
+suite "MongoDB" { tags: ["infra"] }
+
+let db = secret(env("MONGO_URL", ""))  # mongodb://user:password@host:27017/database; the database is required
+
+scenario "writes, reads, changes and deletes" {
+  when: db != ""
+
+  let orders = "orders_${random_string(8)}"  # its own collection, so tests in parallel do not mix
+  after { mongo "drop" { url: db, command: { drop: orders } } }
+
+  let r = mongo "insert" {
+    url: db
+    insert: orders
+    docs: [
+      { number: 1, status: "new", total: 10, address: { city: "Recife", zip: "50000" }, at: { "$date": now() } },
+      { number: 2, status: "new", total: 25.5 },
+    ]
+    expect { affected: 2 }
+  }
+
+  # In results, ids and dates are text. To search by them, say the type.
+  mongo "by id" {
+    url: db
+    find: orders
+    filter: { _id: { "$oid": r.ids[0] } }
+    expect { count: 1, docs: [{ number: 1, at: datetime }] }
+  }
+
+  # Quotes for a field inside an object. Without them, MongoDB compares the whole object.
+  mongo "by an inner field" {
+    url: db
+    find: orders
+    filter: { "address.city": "Recife" }
+    fields: ["number"]
+    expect { docs: exact([{ _id: string, number: 1 }]) }
+  }
+
+  mongo "pay" { url: db, update: orders, filter: { number: 1 }, set: { status: "paid" }, expect { affected: 1 } }
+  mongo "add to every total" { url: db, update: orders, filter: {}, change: { "$inc": { total: 1 } }, expect { affected: 2 } }
+
+  mongo "the most expensive first" {
+    url: db
+    find: orders
+    sort: { total: -1 }
+    expect { docs: [{ number: 2, total: 26.5 }, { number: 1, total: 11, status: "paid" }] }
+  }
+  mongo "sum" {
+    url: db
+    aggregate: orders
+    pipeline: [{ "$group": { _id: null, total: { "$sum": "$total" } } }]
+    expect { docs: [{ total: 37.5 }] }
+  }
+
+  mongo "delete" { url: db, delete: orders, filter: { number: 2 }, expect { affected: 1 } }
+  mongo "only one is left" { url: db, find: orders, expect { count: 1 } }
+}
+
+scenario "refuses a repeated value" {
+  when: db != ""
+
+  let users = "users_${random_string(8)}"
+  after { mongo "drop" { url: db, command: { drop: users } } }
+
+  mongo "unique index" {
+    url: db
+    command: { createIndexes: users, indexes: [{ key: { email: 1 }, name: "email", unique: true }] }
+    expect { result.ok: 1 }
+  }
+  mongo { url: db, insert: users, docs: { email: "ana@example.com" } }
+  mongo "same email, by upsert" {
+    url: db
+    command: { update: users, updates: [{ q: { name: "bia" }, u: { "$set": { email: "ana@example.com" } }, upsert: true }] }
+    expect { result.writeErrors: [{ code: 11000 }] }
+  }
+}

@@ -603,6 +603,98 @@
     "message": "RabbitMQ: {message} ({code})",
     "hint": "a mensagem vem do servidor; o log dele pode dizer mais"
   },
+  "mongo.no_url": {
+    "message": "falta `url`, ou ela está vazia",
+    "hint": "por exemplo: url: \"mongodb://localhost:27017/loja\""
+  },
+  "mongo.bad_url": {
+    "message": "esta `url` do MongoDB não é válida",
+    "hint": "use mongodb://usuario:senha@host:27017/banco; caracteres especiais na senha passam por url_encode(...)"
+  },
+  "mongo.bad_option": {
+    "message": "uma opção na `url` do MongoDB está errada: {err}",
+    "hint": "corrija ou remova; por exemplo, ?replicaSet=rs0"
+  },
+  "mongo.no_database": {
+    "message": "a `url` do MongoDB não diz qual é o banco",
+    "hint": "escreva depois do endereço: mongodb://host:27017/banco; se o usuário é de outro, acrescente ?authSource=admin"
+  },
+  "mongo.one_verb": {
+    "message": "use `{a}` ou `{b}`, não os dois",
+    "hint": "faça um passo para cada um"
+  },
+  "mongo.empty_name": {
+    "message": "o nome da coleção em `{verb}` está vazio",
+    "hint": "por exemplo: {verb}: \"pedidos\""
+  },
+  "mongo.wrong_field": {
+    "message": "`{field}` não funciona com `{verb}`",
+    "hint": "com {verb} você pode usar: {fields}"
+  },
+  "mongo.command_field": {
+    "message": "`{field}` não funciona com `command`",
+    "hint": "coloque tudo dentro dele: command: { count: \"pedidos\", query: { status: \"pago\" } }"
+  },
+  "mongo.empty_command": {
+    "message": "`command` está vazio",
+    "hint": "por exemplo: command: { ping: 1 }"
+  },
+  "mongo.no_filter": {
+    "message": "`{verb}` precisa de `filter`",
+    "hint": "diga quais documentos: filter: { status: \"antigo\" }; para a coleção inteira, filter: {}"
+  },
+  "mongo.no_docs": {
+    "message": "falta `docs`, ou ele está vazio",
+    "hint": "por exemplo: docs: [{ numero: 7 }]"
+  },
+  "mongo.set_or_change": {
+    "message": "`update` precisa de `set` ou de `change`, e só de um",
+    "hint": "para dar novos valores, set: { status: \"pago\" }; para operadores, change: { \"$inc\": { total: 1 } }"
+  },
+  "mongo.change_operator": {
+    "message": "`{field}` em `change` não é um operador",
+    "hint": "operadores começam com $, como em { \"$inc\": { total: 1 } }; para dar um novo valor, use set"
+  },
+  "mongo.bad_type": {
+    "message": "{value} não serve para {type}",
+    "hint": "um id tem 24 dígitos, { \"$oid\": id }; uma data, { \"$date\": now() }"
+  },
+  "mongo.text_id": {
+    "message": "nada casou, e `{field}` compara um id com um texto",
+    "hint": "ids não são texto no MongoDB; escreva { \"$oid\": id } no filtro"
+  },
+  "mongo.text_date": {
+    "message": "nada casou, e `{field}` compara uma data com um texto",
+    "hint": "datas não são texto no MongoDB; escreva { \"$date\": data } no filtro"
+  },
+  "mongo.whole_object": {
+    "message": "nada casou com o objeto inteiro em `{field}`",
+    "hint": "no MongoDB, { {field}: { {inner}: ... } } exige que o objeto seja exatamente esse; para um campo, use aspas: \"{field}.{inner}\": ..."
+  },
+  "mongo.login": {
+    "message": "o MongoDB recusou o usuário ou a senha",
+    "hint": "confira os dois em `url`; se o usuário foi criado em outro banco, acrescente ?authSource=admin"
+  },
+  "mongo.needs_login": {
+    "message": "este MongoDB pede usuário e senha",
+    "hint": "escreva em `url`: mongodb://usuario:senha@host:27017/banco?authSource=admin"
+  },
+  "mongo.advertised": {
+    "message": "o replica set manda os clientes para {address}, que daqui não se alcança: {err}",
+    "hint": "acrescente ?directConnection=true a `url`, ou configure o replica set com endereços que esta máquina consiga abrir"
+  },
+  "mongo.handshake": {
+    "message": "o servidor não responde como MongoDB",
+    "hint": "a porta pode ser de outro serviço, ou exigir TLS: acrescente ?tls=true"
+  },
+  "mongo.error": {
+    "message": "MongoDB: {message} ({code})",
+    "hint": "a mensagem vem do banco; tente o mesmo no mongosh"
+  },
+  "mongo.other": {
+    "message": "MongoDB: {err}",
+    "hint": "confira os valores enviados e o endereço em `url`"
+  },
   "mysql.error": {
     "message": "MySQL: {message} (erro {number})",
     "hint": "a mensagem vem do banco; tente o mesmo comando no cliente mysql"

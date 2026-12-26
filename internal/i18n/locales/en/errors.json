@@ -603,6 +603,98 @@
     "message": "RabbitMQ: {message} ({code})",
     "hint": "the message comes from the server; its log may say more"
   },
+  "mongo.no_url": {
+    "message": "`url` is missing or empty",
+    "hint": "for example: url: \"mongodb://localhost:27017/shop\""
+  },
+  "mongo.bad_url": {
+    "message": "this MongoDB `url` is not valid",
+    "hint": "use mongodb://user:password@host:27017/database; special characters in the password go through url_encode(...)"
+  },
+  "mongo.bad_option": {
+    "message": "an option in the MongoDB `url` is wrong: {err}",
+    "hint": "fix it or remove it; for example, ?replicaSet=rs0"
+  },
+  "mongo.no_database": {
+    "message": "the MongoDB `url` does not say which database",
+    "hint": "write it after the address: mongodb://host:27017/database; if the user belongs to another one, add ?authSource=admin"
+  },
+  "mongo.one_verb": {
+    "message": "use `{a}` or `{b}`, not both",
+    "hint": "make one step for each"
+  },
+  "mongo.empty_name": {
+    "message": "the name of the collection in `{verb}` is empty",
+    "hint": "for example: {verb}: \"orders\""
+  },
+  "mongo.wrong_field": {
+    "message": "`{field}` does not work with `{verb}`",
+    "hint": "with {verb} you can use: {fields}"
+  },
+  "mongo.command_field": {
+    "message": "`{field}` does not work with `command`",
+    "hint": "put everything inside it: command: { count: \"orders\", query: { status: \"paid\" } }"
+  },
+  "mongo.empty_command": {
+    "message": "`command` is empty",
+    "hint": "for example: command: { ping: 1 }"
+  },
+  "mongo.no_filter": {
+    "message": "`{verb}` needs `filter`",
+    "hint": "say which documents: filter: { status: \"old\" }; for the whole collection, filter: {}"
+  },
+  "mongo.no_docs": {
+    "message": "`docs` is missing or empty",
+    "hint": "for example: docs: [{ number: 7 }]"
+  },
+  "mongo.set_or_change": {
+    "message": "`update` needs `set` or `change`, and only one of them",
+    "hint": "to give new values, set: { status: \"paid\" }; for operators, change: { \"$inc\": { total: 1 } }"
+  },
+  "mongo.change_operator": {
+    "message": "`{field}` in `change` is not an operator",
+    "hint": "operators start with $, as in { \"$inc\": { total: 1 } }; to give a new value, use set"
+  },
+  "mongo.bad_type": {
+    "message": "{value} does not work for {type}",
+    "hint": "an id has 24 digits, { \"$oid\": id }; a date, { \"$date\": now() }"
+  },
+  "mongo.text_id": {
+    "message": "nothing matched, and `{field}` compares an id with a text",
+    "hint": "ids are not text in MongoDB; write { \"$oid\": id } in the filter"
+  },
+  "mongo.text_date": {
+    "message": "nothing matched, and `{field}` compares a date with a text",
+    "hint": "dates are not text in MongoDB; write { \"$date\": date } in the filter"
+  },
+  "mongo.whole_object": {
+    "message": "nothing matched the whole object in `{field}`",
+    "hint": "in MongoDB, { {field}: { {inner}: ... } } needs the object to be exactly that; for one field, use quotes: \"{field}.{inner}\": ..."
+  },
+  "mongo.login": {
+    "message": "MongoDB refused the user or password",
+    "hint": "check them in `url`; if the user was created in another database, add ?authSource=admin"
+  },
+  "mongo.needs_login": {
+    "message": "this MongoDB asks for a user and password",
+    "hint": "write them in `url`: mongodb://user:password@host:27017/database?authSource=admin"
+  },
+  "mongo.advertised": {
+    "message": "the replica set sends clients to {address}, which can't be reached from here: {err}",
+    "hint": "add ?directConnection=true to `url`, or configure the replica set with addresses that this machine can open"
+  },
+  "mongo.handshake": {
+    "message": "the server does not answer like MongoDB",
+    "hint": "the port may belong to another service, or it may require TLS: add ?tls=true"
+  },
+  "mongo.error": {
+    "message": "MongoDB: {message} ({code})",
+    "hint": "the message comes from the database; try the same in mongosh"
+  },
+  "mongo.other": {
+    "message": "MongoDB: {err}",
+    "hint": "check the values sent and the address in `url`"
+  },
   "mysql.error": {
     "message": "MySQL: {message} (error {number})",
     "hint": "the message comes from the database; try the same command in the mysql client"
