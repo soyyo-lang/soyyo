@@ -7,7 +7,7 @@ hero:
   image: { src: /mark.svg, alt: "Uma vagem de soja dourada com três grãos verdes, cada um com um visto" }
   actions:
     - { theme: brand, text: Começar, link: /pt-BR/start }
-    - { theme: alt, text: Ler o guia, link: /pt-BR/guide/language }
+    - { theme: alt, text: Ver as receitas, link: /pt-BR/recipes }
 features:
   - title: Serviços de verdade
     details: HTTP, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP e qualquer comando.

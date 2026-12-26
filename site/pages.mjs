@@ -1,5 +1,6 @@
-// Gera as páginas que já existem no projeto: o guia (o mesmo de `soyyo docs`), os editores e os exemplos.
+// Gera as páginas que já existem no projeto: o guia e a referência (os mesmos de `soyyo docs`), os editores e os exemplos.
 // O que sai daqui fica fora do git. Para mudar um texto, mude a origem.
+import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
@@ -13,15 +14,34 @@ const slugs = ['language', 'structure', 'steps', 'databases', 'mongodb', 'kafka'
 const langs = {
   en: {
     dir: '', editors: 'docs/editors-and-ai.md', examples: 'Examples',
+    ref: {
+      actions: 'Actions', functions: 'Functions and types', cli: 'Command line', field: 'Field', result: 'Result', what: 'What it is', fn: 'Function', type: 'Type', types: 'Types', fns: 'Functions',
+      actionsIntro: 'Every action, with the fields it accepts and what it returns. Besides these, every action accepts `expect`, `eventually`, `while`, `every`, `timeout` and `when`: see [Steps](/guide/steps).',
+      functionsIntro: 'Use them in any value. The types go where you describe a result: see [Assertions](/guide/assertions).',
+      cliIntro: 'This is what `soyyo help` shows.',
+    },
     intro: `These files are in the [examples folder](${repo}/tree/main/examples), and all of them run on every change to the project.\n\n\`\`\`\ngit clone ${repo}\ncd soyyo\nsoyyo run examples\n\`\`\`\n\nThey start a demo API by themselves, so you need Go. The ones that use a server are skipped if you don't set its address.`,
   },
   'pt-BR': {
     dir: 'pt-BR/', editors: 'docs/pt-BR/editores-e-ia.md', examples: 'Exemplos',
+    ref: {
+      actions: 'Ações', functions: 'Funções e tipos', cli: 'Linha de comando', field: 'Campo', result: 'Resultado', what: 'O que é', fn: 'Função', type: 'Tipo', types: 'Tipos', fns: 'Funções',
+      actionsIntro: 'Todas as ações, com os campos que aceitam e o que devolvem. Além deles, toda ação aceita `expect`, `eventually`, `while`, `every`, `timeout` e `when`: veja [Passos](/pt-BR/guide/steps).',
+      functionsIntro: 'Use em qualquer valor. Os tipos entram onde você descreve um resultado: veja [Assertions](/pt-BR/guide/assertions).',
+      cliIntro: 'É o que o `soyyo help` mostra.',
+    },
     intro: `Estes arquivos estão na [pasta de exemplos](${repo}/tree/main/examples), e todos rodam a cada mudança no projeto. Os comentários estão em inglês.\n\n\`\`\`\ngit clone ${repo}\ncd soyyo\nsoyyo run examples\n\`\`\`\n\nEles sobem sozinhos uma API de demonstração, então é preciso ter Go. Os que usam um servidor são pulados se você não disser o endereço dele.`,
   },
 };
 
 const write = (path, source, body) => writeFileSync(new URL('site/' + path, root), `---\nsource: ${source}\n---\n\n${body.trim()}\n`);
+
+// Texto que vem do binário, dentro de uma célula de tabela.
+const cell = (t) => t.replaceAll('|', '\\|').replaceAll('<', '&lt;').replaceAll('{{', '{&#123;');
+const table = (heads, rows) => `| ${heads.join(' | ')} |\n|${heads.map(() => '---|').join('')}\n${rows.map((r) => `| ${r.join(' | ')} |`).join('\n')}`;
+
+// O exemplo das funções é um cenário que roda no CI.
+const sample = read('examples/12-values.soyyo').match(/^scenario "what each function returns"[\s\S]+/m)[0].trim();
 
 const menu = {};
 for (const [lang, l] of Object.entries(langs)) {
@@ -38,6 +58,23 @@ for (const [lang, l] of Object.entries(langs)) {
     menu[lang][slugs[i]] = body.match(/^# (.+)$/m)[1].replaceAll('`', '');
     write(`${l.dir}guide/${slugs[i]}.md`, source, body);
   });
+
+  const docs = JSON.parse(execFileSync('go', ['run', '.', 'docs', '--json', '--lang', lang], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 24 }));
+  const t = l.ref;
+  mkdirSync(new URL(`site/${l.dir}reference`, root), { recursive: true });
+  const fields = (list, head) => table([head, t.what], list.map((f) => [`\`${f.name}\``, cell(f.doc)]));
+  const actions = Object.values(docs.actions).sort((a, b) => a.name.localeCompare(b.name));
+  write(`${l.dir}reference/actions.md`, 'internal/engine/actions.go', `# ${t.actions}\n\n${t.actionsIntro}\n\n` + actions.map((a) =>
+    `## ${a.name}\n\n${cell(a.doc)}\n\n\`\`\`soyyo\n${a.example}\n\`\`\`\n\n${fields(a.fields, t.field)}\n\n${fields(a.outputs, t.result)}`).join('\n\n'));
+  // "base64(text)" ou "env("NAME", default?) explicação": a chamada termina no parêntese que fecha o primeiro.
+  const split = (s) => {
+    let depth = 0;
+    const end = [...s].findIndex((c) => (c === '(' && ++depth, c === ')' && --depth === 0));
+    return ['`' + s.slice(0, end + 1).replaceAll('|', '\\|') + '`', cell(s.slice(end + 1).trim())];
+  };
+  write(`${l.dir}reference/functions.md`, 'internal/engine/actions.go', `# ${t.functions}\n\n${t.functionsIntro}\n\n\`\`\`soyyo\n${sample}\n\`\`\`\n\n## ${t.fns}\n\n${table([t.fn, t.what], Object.values(docs.functions).map(split))}\n\n## ${t.types}\n\n${table([t.type, t.what], Object.entries(docs.types).map(([k, v]) => [`\`${k}\``, cell(v)]))}`);
+  write(`${l.dir}reference/cli.md`, `internal/i18n/locales/${lang}/usage.txt`, `# ${t.cli}\n\n${t.cliIntro}\n\n\`\`\`\n${read(`internal/i18n/locales/${lang}/usage.txt`).trim()}\n\`\`\``);
+  for (const k of ['actions', 'functions', 'cli']) menu[lang][k] = t[k];
 
   // A linha com o link para o outro idioma não faz falta: o site tem o seletor.
   const editors = read(l.editors).replace(/^.*\*\*(English|Português)\*\*.*\n/m, '');

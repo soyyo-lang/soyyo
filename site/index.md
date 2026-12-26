@@ -7,7 +7,7 @@ hero:
   image: { src: /mark.svg, alt: A golden soybean pod with three green beans, each with a check mark }
   actions:
     - { theme: brand, text: Get started, link: /start }
-    - { theme: alt, text: Read the guide, link: /guide/language }
+    - { theme: alt, text: See the recipes, link: /recipes }
 features:
   - title: Real services
     details: HTTP, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP and any command.

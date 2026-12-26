@@ -24,7 +24,7 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 
 - `internal/engine/actions.go` é a fonte única das ações: verificador, LSP, MCP e `soyyo docs` leem dali. Não repita listas de campos em outro lugar.
 - Os blocos ```soyyo de `internal/i18n/locales/*/guide.md` são verificados por teste, e os dois idiomas precisam ter os mesmos. O guia vai embutido no binário e é o que as IAs leem por `soyyo docs`.
-- `site/` é o site (VitePress). O guia, os editores e os exemplos dele saem de `site/pages.mjs`: edite a origem, não as páginas geradas. Seção nova no guia pede um endereço em `slugs` e um lugar no menu de `site/.vitepress/config.mts`.
+- `site/` é o site (VitePress). O guia, os editores e os exemplos dele saem de `site/pages.mjs`: edite a origem, não as páginas geradas. Seção nova no guia pede um endereço em `slugs` e um lugar no menu de `site/.vitepress/config.mts`. As lições (`site/learn`) e as receitas são escritas à mão nos dois idiomas, e `TestSite` executa o código delas contra `examples/api`.
 - Mudou uma mensagem? `UPDATE=1 go test -run TestMessages .` regrava `testdata/_messages`; leia a diferença como quem acabou de errar. Os arquivos de lá têm erros de propósito: não os corrija.
 - Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-soyyo/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
 - Segredos são mascarados no fim de cada cenário (`cleanSteps`). Um campo novo com texto em `Step` ou `Failure` precisa passar por lá.

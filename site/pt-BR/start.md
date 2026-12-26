@@ -48,12 +48,8 @@ O `init` cria este arquivo. Ele chama um site público, então é preciso ter in
 
 O `soyyo help` mostra os outros, e o `soyyo docs` mostra o guia no terminal.
 
-## No seu CI
+## Para onde ir agora
 
-O `soyyo run` sai com erro se um cenário falhar. Para um relatório que o CI consiga mostrar:
-
-```
-soyyo run --report junit=report.xml --report html=report.html
-```
-
-A seguir: [a linguagem](/pt-BR/guide/language) ou [os exemplos](/pt-BR/examples).
+- **Está começando?** Siga as [sete lições](/pt-BR/learn/first-test). Elas vão do primeiro pedido até os testes rodando no CI.
+- **Tem uma tarefa para resolver?** Veja as [receitas](/pt-BR/recipes).
+- **Vem de outra ferramenta?** Leia [a linguagem](/pt-BR/guide/language) e veja os [exemplos](/pt-BR/examples).
