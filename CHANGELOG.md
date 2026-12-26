@@ -1,6 +1,8 @@
 # Mudanças
 
-## Não lançado
+## 0.5.0 (2026-12-26)
+
+Primeira versão pública.
 
 - Ao ler uma pasta, o `soyyo` ignora subpastas que começam com `_`
 - `soyyo list` mostra os cenários mesmo que outro arquivo tenha erro; os erros vêm depois

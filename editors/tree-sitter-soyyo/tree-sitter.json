@@ -1,4 +1,4 @@
 {
   "grammars": [{ "name": "soyyo", "camelcase": "Soyyo", "scope": "source.soyyo", "path": ".", "file-types": ["soyyo"], "highlights": "queries/highlights.scm" }],
-  "metadata": { "version": "0.2.0", "description": "Gramática tree-sitter da linguagem Soyyo" }
+  "metadata": { "version": "0.5.0", "description": "Gramática tree-sitter da linguagem Soyyo" }
 }
