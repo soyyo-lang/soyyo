@@ -28,6 +28,7 @@ type ActionSpec struct {
 type Registry struct {
 	Actions map[string]*ActionSpec
 	Funcs   map[string]string
+	Sigs    map[string]string // argumentos: s texto, i inteiro, l lista, o objeto, a qualquer um
 	Types   map[string]string
 }
 
@@ -40,6 +41,48 @@ var (
 
 // Nomes que já valeram: o erro diz a troca exata.
 var renamed = map[string]map[string]string{"sql": {"dsn": "url"}, "kafka": {"brokers": "url"}}
+
+// args confere o que já dá para saber sem rodar: a quantidade e o tipo do que está escrito ali mesmo.
+func (c *checker) args(x *Call) {
+	sig, ok := c.reg.Sigs[x.Fn]
+	if !ok {
+		return
+	}
+	if len(x.Args) != len(sig) {
+		c.err(x.Pos, "function.usage", "name", x.Fn, "usage", c.reg.Funcs[x.Fn])
+		return
+	}
+	for i, a := range x.Args {
+		want := map[byte]string{'s': "string", 'i': "int", 'l': "list", 'o': "object"}[sig[i]]
+		if got := literalKind(a); want != "" && got != "" && got != want {
+			c.err(a.At(), "function.argument", "n", i+1, "name", x.Fn, "want", i18n.T("kind."+want), "type", i18n.T("kind."+got), "usage", c.reg.Funcs[x.Fn])
+		}
+	}
+}
+
+// literalKind é "" quando só dá para saber o tipo rodando.
+func literalKind(e Expr) string {
+	switch e := e.(type) {
+	case *List:
+		return "list"
+	case *Object:
+		return "object"
+	case *Interp:
+		return "string"
+	case *Lit:
+		switch e.V.(type) {
+		case string:
+			return "string"
+		case int64:
+			return "int"
+		case float64:
+			return "number"
+		case bool:
+			return "bool"
+		}
+	}
+	return ""
+}
 
 type Problem struct {
 	*Diag
@@ -456,6 +499,7 @@ func (c *checker) expr(e Expr, s *scope) {
 			sort.Strings(opts)
 			c.err(x.Pos, "function.unknown", "name", x.Fn).Closest(x.Fn, opts)
 		}
+		c.args(x)
 		for _, a := range x.Args {
 			c.expr(a, s)
 		}

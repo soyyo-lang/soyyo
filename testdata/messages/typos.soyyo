@@ -16,3 +16,8 @@ scenario "old names" {
   sql { dsn: "sqlite::memory:", query: "select 1" }
   kafka { brokers: "localhost:9092", consume: "orders" }
 }
+scenario "wrong arguments" {
+  check [{ a: 1 }] is exact([{ a: 1 }])
+  log random_string("8")
+  log upper()
+}

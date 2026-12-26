@@ -46,7 +46,10 @@ scenario "sending a shape" { http { post: "http://127.0.0.1:1", body: { id: int 
 
 scenario "wrong type" { exec { cmd: "ls", env: "A=1" } }
 
-scenario "argument" { log upper(5) }
+scenario "argument" {
+  let n = 5
+  log upper(n)
+}
 
 scenario "message of your own" { check 1 == 2, "the total has to include shipping" }
 scenario "unknown database" { sql { url: "postgre://localhost/shop", query: "select 1" } }

@@ -107,63 +107,63 @@
         hint      for example: env: { "name": "value" }
     <...>
 ✗ Running › argument <...>
-    log upper(5)  testdata/messages/running.soyyo:49
+    log upper(n)  testdata/messages/running.soyyo:51
       argument 1 of upper has to be a text, not an integer
         hint      usage: upper(text)
     <...>
 ✗ Running › message of your own <...>
-    check 1 == 2  testdata/messages/running.soyyo:51
+    check 1 == 2  testdata/messages/running.soyyo:54
       the total has to include shipping
-      line 51
+      line 54
         expected  2
         got       1
     <...>
 ✗ Running › unknown database <...>
-    sql select 1  testdata/messages/running.soyyo:52
+    sql select 1  testdata/messages/running.soyyo:55
       there is no support for `postgre://` databases
         hint      did you mean `postgres://`?
       → select 1
     <...>
 ✗ Running › args of another database <...>
-    sql select * from orders where id = $1  testdata/messages/running.soyyo:53
+    sql select * from orders where id = $1  testdata/messages/running.soyyo:56
       this query marks its args in the style of another database
         hint      SQLite expects ?, as in where id = ?
       → select * from orders where id = $1
         args: [7]
     <...>
 ✗ Running › missing table <...>
-    sql select * from orders  testdata/messages/running.soyyo:54
+    sql select * from orders  testdata/messages/running.soyyo:57
       SQLite: no such table: orders (code 1)
         hint      each scenario has its own sqlite::memory: database, which starts empty; create the table in it, or use a file
       → select * from orders
     <...>
 ✗ Running › missing arg <...>
-    sql select ? as a  testdata/messages/running.soyyo:55
+    sql select ? as a  testdata/messages/running.soyyo:58
       the number of args does not match the query
         hint      pass one item in args for each $1 or ? of the query, in the same order
       → select ? as a
     <...>
 ✗ Running › folder that does not exist <...>
-    sql select 1 as a  testdata/messages/running.soyyo:56
+    sql select 1 as a  testdata/messages/running.soyyo:59
       SQLite: unable to open database file (code 14)
         hint      could not open testdata/messages/nowhere/shop.db; check that its folder exists
       → select 1 as a
     <...>
 ✗ Running › no brokers <...>
-    kafka consume orders  testdata/messages/running.soyyo:57
+    kafka consume orders  testdata/messages/running.soyyo:60
       `url` is missing or empty
         hint      for example: url: "kafka://localhost:9092"
     <...>
 ✗ Running › filter in the wrong field <...>
-    kafka consume orders  testdata/messages/running.soyyo:58
+    kafka consume orders  testdata/messages/running.soyyo:61
       `key` does not work with `consume`
         hint      to filter what arrives use where: { key: ... }
     <...>
 ✗ Running › will not change anymore <...>
-    exec echo refused  testdata/messages/running.soyyo:59
+    exec echo refused  testdata/messages/running.soyyo:62
       stopped after 1 attempt (<...>): the result does not match while
       out: while expects "pending", got "refused\n"
-      out  line 59
+      out  line 62
         expected  "paid"
         got       "refused\n"
         hint      if this result is also temporary, add it to while
@@ -171,12 +171,12 @@
       ← refused
     <...>
 ✗ Running › key in the wrong verb <...>
-    rabbitmq send jobs  testdata/messages/running.soyyo:60
+    rabbitmq send jobs  testdata/messages/running.soyyo:63
       `key` does not work with `send`
         hint      with send you can use: value, headers, properties
     <...>
 ✗ Running › delete with no filter <...>
-    mongo delete orders  testdata/messages/running.soyyo:61
+    mongo delete orders  testdata/messages/running.soyyo:64
       `delete` needs `filter`
         hint      say which documents: filter: { status: "old" }; for the whole collection, filter: {}
     <...>

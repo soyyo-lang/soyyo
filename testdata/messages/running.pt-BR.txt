@@ -107,63 +107,63 @@
         dica      por exemplo: env: { "name": "value" }
     <...>
 ✗ Running › argument <...>
-    log upper(5)  testdata/messages/running.soyyo:49
+    log upper(n)  testdata/messages/running.soyyo:51
       o argumento 1 de upper precisa ser um texto, não um inteiro
         dica      uso: upper(texto)
     <...>
 ✗ Running › message of your own <...>
-    check 1 == 2  testdata/messages/running.soyyo:51
+    check 1 == 2  testdata/messages/running.soyyo:54
       the total has to include shipping
-      linha 51
+      linha 54
         esperado  2
         obtido    1
     <...>
 ✗ Running › unknown database <...>
-    sql select 1  testdata/messages/running.soyyo:52
+    sql select 1  testdata/messages/running.soyyo:55
       não há suporte para bancos `postgre://`
         dica      você quis dizer `postgres://`?
       → select 1
     <...>
 ✗ Running › args of another database <...>
-    sql select * from orders where id = $1  testdata/messages/running.soyyo:53
+    sql select * from orders where id = $1  testdata/messages/running.soyyo:56
       esta consulta marca os args no estilo de outro banco
         dica      o SQLite espera ?, como em where id = ?
       → select * from orders where id = $1
         args: [7]
     <...>
 ✗ Running › missing table <...>
-    sql select * from orders  testdata/messages/running.soyyo:54
+    sql select * from orders  testdata/messages/running.soyyo:57
       SQLite: no such table: orders (código 1)
         dica      cada cenário tem o seu banco sqlite::memory:, que começa vazio; crie a tabela nele, ou use um arquivo
       → select * from orders
     <...>
 ✗ Running › missing arg <...>
-    sql select ? as a  testdata/messages/running.soyyo:55
+    sql select ? as a  testdata/messages/running.soyyo:58
       a quantidade de args não bate com a consulta
         dica      passe em args um item para cada $1 ou ? da consulta, na mesma ordem
       → select ? as a
     <...>
 ✗ Running › folder that does not exist <...>
-    sql select 1 as a  testdata/messages/running.soyyo:56
+    sql select 1 as a  testdata/messages/running.soyyo:59
       SQLite: unable to open database file (código 14)
         dica      não consegui abrir testdata/messages/nowhere/shop.db; confira se a pasta dele existe
       → select 1 as a
     <...>
 ✗ Running › no brokers <...>
-    kafka consume orders  testdata/messages/running.soyyo:57
+    kafka consume orders  testdata/messages/running.soyyo:60
       falta `url`, ou ela está vazia
         dica      por exemplo: url: "kafka://localhost:9092"
     <...>
 ✗ Running › filter in the wrong field <...>
-    kafka consume orders  testdata/messages/running.soyyo:58
+    kafka consume orders  testdata/messages/running.soyyo:61
       `key` não funciona com `consume`
         dica      para filtrar o que chega use where: { key: ... }
     <...>
 ✗ Running › will not change anymore <...>
-    exec echo refused  testdata/messages/running.soyyo:59
+    exec echo refused  testdata/messages/running.soyyo:62
       parou depois de 1 tentativa (<...>): o resultado não casa com while
       out: while espera "pending", obteve "refused\n"
-      out  linha 59
+      out  linha 62
         esperado  "paid"
         obtido    "refused\n"
         dica      se este resultado também é passageiro, acrescente-o a while
@@ -171,12 +171,12 @@
       ← refused
     <...>
 ✗ Running › key in the wrong verb <...>
-    rabbitmq send jobs  testdata/messages/running.soyyo:60
+    rabbitmq send jobs  testdata/messages/running.soyyo:63
       `key` não funciona com `send`
         dica      com send você pode usar: value, headers, properties
     <...>
 ✗ Running › delete with no filter <...>
-    mongo delete orders  testdata/messages/running.soyyo:61
+    mongo delete orders  testdata/messages/running.soyyo:64
       `delete` precisa de `filter`
         dica      diga quais documentos: filter: { status: "antigo" }; para a coleção inteira, filter: {}
     <...>

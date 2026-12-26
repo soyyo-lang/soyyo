@@ -63,4 +63,19 @@ testdata/messages/typos.soyyo:17:11: erro: `brokers` agora é `url` em kafka  [f
        |           ^^^^^^^
   dica: escreva url: ...; toda ação que se conecta a um serviço usa url
 
-13 erros
+testdata/messages/typos.soyyo:20:29: erro: o argumento 1 de exact precisa ser um objeto, não uma lista  [function.argument]
+    20 |   check [{ a: 1 }] is exact([{ a: 1 }])
+       |                             ^
+  dica: uso: exact({ ... }) recusa campos extras; em uma lista, um por item: [exact({ ... })]
+
+testdata/messages/typos.soyyo:21:21: erro: o argumento 1 de random_string precisa ser um inteiro, não um texto  [function.argument]
+    21 |   log random_string("8")
+       |                     ^
+  dica: uso: random_string(n) letras minúsculas e dígitos
+
+testdata/messages/typos.soyyo:22:7: erro: argumentos errados para upper  [function.usage]
+    22 |   log upper()
+       |       ^^^^^
+  dica: uso: upper(texto)
+
+16 erros
