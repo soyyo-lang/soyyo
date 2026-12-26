@@ -13,7 +13,7 @@ soyyo check           # confere sem executar
 soyyo docs            # a linguagem inteira, boa para ler ou dar a uma IA
 ```
 
-`sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `dsn` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`. `kafka` e `rabbitmq` publicam e esperam mensagens.
+`sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `url` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`. `kafka` e `rabbitmq` publicam e esperam mensagens.
 
 A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 14 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
 

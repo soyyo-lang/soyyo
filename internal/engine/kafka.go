@@ -35,19 +35,23 @@ func brokerOpts(v any) (key string, opts []kgo.Opt, err error) {
 	s, ok := v.(string)
 	if l, isList := v.([]any); isList {
 		var p []string
-		for _, x := range l {
-			p = append(p, Text(x))
+		for i, x := range l {
+			h := Text(x)
+			if i > 0 { // ["kafka://a", "kafka://b"] é o mesmo cluster; login e opções valem os do primeiro
+				h = strings.TrimPrefix(h, "kafka://")
+			}
+			p = append(p, h)
 		}
 		s, ok = strings.Join(p, ","), true
 	}
 	if !ok {
 		if v == nil {
-			return "", nil, i18n.E("kafka.no_brokers")
+			return "", nil, i18n.E("kafka.no_url")
 		}
-		return "", nil, badField("brokers", v, "string", `brokers: "localhost:9092"`)
+		return "", nil, badField("url", v, "string", `url: "kafka://localhost:9092"`)
 	}
 	if strings.TrimSpace(s) == "" {
-		return "", nil, i18n.E("kafka.no_brokers")
+		return "", nil, i18n.E("kafka.no_url")
 	}
 	key = s
 	if scheme, rest, has := strings.Cut(s, "://"); has {
@@ -59,7 +63,7 @@ func brokerOpts(v any) (key string, opts []kgo.Opt, err error) {
 	s, query, _ := strings.Cut(s, "?")
 	q, err := url.ParseQuery(query)
 	if err != nil {
-		return "", nil, i18n.E("kafka.bad_brokers")
+		return "", nil, i18n.E("kafka.bad_url")
 	}
 	user, pass, login := "", "", false
 	if i := strings.LastIndex(s, "@"); i >= 0 {
@@ -68,7 +72,7 @@ func brokerOpts(v any) (key string, opts []kgo.Opt, err error) {
 		user, e1 = url.PathUnescape(u)
 		pass, e2 = url.PathUnescape(p)
 		if e1 != nil || e2 != nil {
-			return "", nil, i18n.E("kafka.bad_brokers")
+			return "", nil, i18n.E("kafka.bad_url")
 		}
 		s, login = s[i+1:], true
 	}
@@ -82,12 +86,12 @@ func brokerOpts(v any) (key string, opts []kgo.Opt, err error) {
 		}
 		_, port, err := net.SplitHostPort(h)
 		if n, e := strconv.Atoi(port); err != nil || e != nil || n < 1 || n > 65535 {
-			return "", nil, i18n.E("kafka.bad_brokers")
+			return "", nil, i18n.E("kafka.bad_url")
 		}
 		seeds = append(seeds, h)
 	}
 	if len(seeds) == 0 {
-		return "", nil, i18n.E("kafka.no_brokers")
+		return "", nil, i18n.E("kafka.no_url")
 	}
 	opts = []kgo.Opt{kgo.SeedBrokers(seeds...), kgo.ClientID("soyyo")}
 	mech := "plain"
@@ -284,7 +288,7 @@ func doKafka(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	if topic == "" {
 		return nil, i18n.E("kafka.empty_topic", "verb", verb)
 	}
-	key, opts, err := brokerOpts(f.M["brokers"])
+	key, opts, err := brokerOpts(f.M["url"])
 	if err != nil {
 		return nil, err
 	}

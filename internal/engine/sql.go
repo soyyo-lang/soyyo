@@ -38,7 +38,7 @@ var (
 	sqlite3  = &dbKind{"sqlite", "SQLite", "sqlite", "?"}
 )
 
-// O começo da dsn escolhe o banco. Um banco novo entra aqui, em target e nas dicas do catálogo.
+// O começo da url escolhe o banco. Um banco novo entra aqui, em target e nas dicas do catálogo.
 var schemes = map[string]*dbKind{
 	"postgres": postgres, "postgresql": postgres,
 	"mysql": mySQL, "mariadb": mySQL,
@@ -58,16 +58,16 @@ type sqlTarget struct {
 
 var schemeRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*):`)
 
-// target traduz a dsn em URL para o driver do banco. dir resolve caminhos de SQLite.
-func target(dsn, dir string) (*sqlTarget, error) {
-	m := schemeRE.FindStringSubmatch(dsn)
+// target traduz a url do teste para o driver do banco. dir resolve caminhos de SQLite.
+func target(raw, dir string) (*sqlTarget, error) {
+	m := schemeRE.FindStringSubmatch(raw)
 	if m == nil {
 		return nil, i18n.E("sql.no_scheme")
 	}
 	scheme := strings.ToLower(m[1])
 	k := schemes[scheme]
 	if k == nil {
-		if !strings.HasPrefix(dsn[len(m[0]):], "//") { // usuario:senha@tcp(...)/banco
+		if !strings.HasPrefix(raw[len(m[0]):], "//") { // usuario:senha@tcp(...)/banco
 			return nil, i18n.E("sql.no_scheme")
 		}
 		e := i18n.E("sql.driver", "scheme", scheme)
@@ -78,11 +78,11 @@ func target(dsn, dir string) (*sqlTarget, error) {
 	}
 	t := &sqlTarget{dbKind: k}
 	if k == sqlite3 {
-		return t, t.sqlite(dsn[len(m[0]):], dir)
+		return t, t.sqlite(raw[len(m[0]):], dir)
 	}
-	u, err := url.Parse(dsn)
+	u, err := url.Parse(raw)
 	if err != nil || u.Opaque != "" {
-		return nil, i18n.E("sql.bad_dsn") // url.Error traria a senha
+		return nil, i18n.E("sql.bad_url") // url.Error traria a senha
 	}
 	q := u.Query()
 	if k == postgres {
@@ -437,7 +437,7 @@ func (t *sqlTarget) explain(ctx context.Context, err error, querying bool) *i18n
 	}
 	var cfg *pgconn.ParseConfigError
 	if errors.As(err, &cfg) {
-		return i18n.E("sql.bad_dsn")
+		return i18n.E("sql.bad_url")
 	}
 	if strings.Contains(err.Error(), "server refused TLS connection") {
 		return i18n.E("pg.no_tls")
@@ -461,12 +461,12 @@ func (t *sqlTarget) explain(ctx context.Context, err error, querying bool) *i18n
 var argCountRE = regexp.MustCompile(`expected \d+ arguments, got \d+|missing argument with index|not enough args`)
 
 func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
-	dsn, err := strField(f, "dsn")
+	raw, err := strField(f, "url")
 	if err != nil {
 		return nil, err
 	}
-	if dsn == "" {
-		return nil, i18n.E("sql.no_dsn")
+	if raw == "" {
+		return nil, i18n.E("sql.no_url")
 	}
 	q, err := strField(f, "query")
 	if err != nil {
@@ -490,7 +490,7 @@ func doSQL(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	if len(list) > 0 {
 		c.step.Request += "\nargs: " + clip(Repr(list), 1000)
 	}
-	t, err := target(dsn, c.env.dir())
+	t, err := target(raw, c.env.dir())
 	if err != nil {
 		return nil, err
 	}

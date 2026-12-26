@@ -2,12 +2,13 @@
 
 ## Não lançado
 
+- Toda ação que se conecta a um serviço usa `url`: em `sql`, era `dsn`; em `kafka`, era `brokers`. `soyyo check` aponta cada troca
 - **Segurança:** plugins não recebem mais as variáveis de ambiente, só as básicas, como `PATH` e `HOME`. Passe o resto em campos: `token: secret(env("TOKEN"))`
 - Ação `rabbitmq`: escuta uma exchange com `listen`, espera mensagens com `consume`, publica com `publish` e `send`
 - `while` em qualquer passo com `eventually`: só tenta de novo enquanto o resultado tiver a forma dada; outro resultado falha na hora
 - `redis` usa o go-redis: reaproveita conexões, aceita `unix://` e, com `?protocol=3`, devolve objetos em `HGETALL` e semelhantes
 - Ação `kafka`: publica com `produce` e espera mensagens com `consume`, filtradas por `where`
-- `sql` funciona com PostgreSQL, MySQL e SQLite; o começo de `dsn` escolhe o banco (`postgres://`, `mysql://`, `sqlite:`)
+- `sql` funciona com PostgreSQL, MySQL e SQLite; o começo de `url` escolhe o banco (`postgres://`, `mysql://`, `sqlite:`)
 - Os bancos usam `database/sql` com drivers em Go puro. No PostgreSQL mudam: `timestamptz` vem em UTC, e `affected` de `script` é o do último comando
 - Saíram os códigos `pg.auth_unsupported`, `pg.protocol` e `pg.server_proof`; entraram `mysql.error`, `sqlite.error` e novos `sql.*`
 - Mensagens em inglês por padrão e em português do Brasil com `--lang pt-BR` ou `SOYYO_LANG`; editores seguem o próprio idioma

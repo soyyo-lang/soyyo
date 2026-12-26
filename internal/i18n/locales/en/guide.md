@@ -88,9 +88,9 @@ The first step that fails ends the scenario. An `expect` shows every difference 
 
 ## Databases
 
-`sql` works with PostgreSQL, MySQL and SQLite. The start of `dsn` picks the database:
+`sql` works with PostgreSQL, MySQL and SQLite. The start of `url` picks the database:
 
-| dsn | Database | Args |
+| url | Database | Args |
 |---|---|---|
 | `postgres://user:password@host:5432/db` | PostgreSQL | `$1`, `$2` |
 | `mysql://user:password@host:3306/db` | MySQL and MariaDB | `?` |
@@ -102,14 +102,14 @@ What comes after `?` goes to the driver, as in `?sslmode=disable` or `?_pragma=f
 ```soyyo
 scenario "keeps the order" {
   let db = "sqlite::memory:"
-  sql { dsn: db, script: "create table orders (id integer primary key, data json); create table log (at datetime)" }
+  sql { url: db, script: "create table orders (id integer primary key, data json); create table log (at datetime)" }
   sql {
-    dsn: db
+    url: db
     query: "insert into orders (data) values (?) returning id"
     args: [{ item: "book" }]
     expect { affected: 1, rows: [{ id: 1 }] }
   }
-  sql { dsn: db, query: "select * from orders", expect { rows: [{ data.item: "book" }] } }
+  sql { url: db, query: "select * from orders", expect { rows: [{ data.item: "book" }] } }
 }
 ```
 
@@ -121,19 +121,19 @@ Rows have the same types in every database: numbers, texts, `null`, JSON columns
 
 ```soyyo
 scenario "announces the paid order" {
-  let brokers = "localhost:9092"
+  let broker = "kafka://localhost:9092"
   let id = uuid()
 
   http { post: "http://localhost:8080/orders", body: { id: id } }
 
   kafka "the event arrived" {
-    brokers: brokers
+    url: broker
     consume: "orders"
     where: { key: id }
     timeout: 10s
     expect { messages: [{ value: { status: "paid" } }] }
   }
-  kafka "publishes" { brokers: brokers, produce: "payments", key: id, value: { id: id, ok: true } }
+  kafka "publishes" { url: broker, produce: "payments", key: id, value: { id: id, ok: true } }
 }
 ```
 
@@ -141,7 +141,7 @@ scenario "announces the paid order" {
 - `where` is a shape: only the messages that match count. Use an id of the test, so scenarios in parallel do not mix.
 - It waits for `count` messages (default 1) until `timeout`. `count: 0` requires that none arrives, and always waits the whole `timeout`: use a short one.
 - It reads without a consumer group: it does not take messages from the application.
-- `brokers` is `host:9092,other:9092`, a list, or `kafka://user:password@host:9092?tls=true&sasl=scram-sha-256`. `sasl` is `plain` (default), `scram-sha-256` or `scram-sha-512`; `tls` is `true` or `skip-verify`.
+- `url` is `host:9092,other:9092`, a list, or `kafka://user:password@host:9092?tls=true&sasl=scram-sha-256`. `sasl` is `plain` (default), `scram-sha-256` or `scram-sha-512`; `tls` is `true` or `skip-verify`.
 - `value` is parsed JSON, or text. Avro and Protobuf messages come as `\x00ff`.
 
 ## Messages in RabbitMQ

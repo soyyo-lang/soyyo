@@ -24,7 +24,7 @@ soyyo check           # checks without running
 soyyo docs            # the whole language, good to read or to hand to an AI
 ```
 
-`sql` works with PostgreSQL, MySQL and SQLite: the start of `dsn` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `kafka` and `rabbitmq` publish and wait for messages.
+`sql` works with PostgreSQL, MySQL and SQLite: the start of `url` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `kafka` and `rabbitmq` publish and wait for messages.
 
 The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 14 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
 

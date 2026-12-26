@@ -227,14 +227,14 @@ func TestKafka(t *testing.T) {
 	k := newFakeKafka(t)
 	r := k.run(t, `
 before {
-  kafka { brokers: b, produce: "orders", key: "old", value: "before the scenarios" }
+  kafka { url: b, produce: "orders", key: "old", value: "before the scenarios" }
   sleep { for: 5ms }
 }
 
 scenario "publishes and reads back" {
   let id = uuid()
   let p = kafka "publish" {
-    brokers: [b]
+    url: [b]
     produce: "orders"
     key: id
     value: { id: id, total: 12.5 }
@@ -242,7 +242,7 @@ scenario "publishes and reads back" {
     expect { partition: 0, offset: >=1 }
   }
   let r = kafka "arrives" {
-    brokers: "kafka://${b}"
+    url: ["kafka://${b}", "kafka://127.0.0.1:1"]
     consume: "orders"
     where: { key: id }
     timeout: 5s
@@ -251,20 +251,20 @@ scenario "publishes and reads back" {
 }
 scenario "text, empty and binary values" {
   let t = "t_${random_string(8)}"
-  kafka { brokers: b, produce: t, key: 7, value: "plain" }
-  kafka { brokers: b, produce: t, value: null }
-  kafka { brokers: b, produce: t, value: [1, 2] }
-  kafka { brokers: b, consume: t, count: 3, timeout: 5s, expect { messages: [{ key: "7", value: "plain" }, { key: null, value: null }, { value: [1, 2] }] } }
+  kafka { url: b, produce: t, key: 7, value: "plain" }
+  kafka { url: b, produce: t, value: null }
+  kafka { url: b, produce: t, value: [1, 2] }
+  kafka { url: b, consume: t, count: 3, timeout: 5s, expect { messages: [{ key: "7", value: "plain" }, { key: null, value: null }, { value: [1, 2] }] } }
 }
 scenario "older messages need from" {
-  kafka { brokers: b, consume: "orders", from: "start", where: { key: "old" }, timeout: 5s, expect { count: 1 } }
-  kafka "not seen by default" { brokers: b, consume: "orders", where: { key: "old" }, count: 0, timeout: 300ms, expect { messages: [] } }
+  kafka { url: b, consume: "orders", from: "start", where: { key: "old" }, timeout: 5s, expect { count: 1 } }
+  kafka "not seen by default" { url: b, consume: "orders", where: { key: "old" }, count: 0, timeout: 300ms, expect { messages: [] } }
 }
 scenario "waits for a topic that does not exist yet" {
   let t = "late_${random_string(8)}"
   parallel {
-    kafka { brokers: b, consume: t, timeout: 8s, expect { messages: [{ value: 1 }] } }
-    kafka { brokers: b, produce: t, value: 1 }
+    kafka { url: b, consume: t, timeout: 8s, expect { messages: [{ value: 1 }] } }
+    kafka { url: b, produce: t, value: 1 }
   }
 }
 `)
@@ -278,41 +278,41 @@ func TestKafkaErrors(t *testing.T) {
 	lost := newFakeKafka(t, func(k *fakeKafka) { k.announced = "kafka.invalid:9092" })
 	strict := newFakeKafka(t, func(k *fakeKafka) { k.create = false })
 	for _, c := range []struct{ step, code, text string }{
-		{`produce: "x", value: 1, brokers: ""`, "kafka.no_brokers", ""},
-		{`produce: "x", value: 1`, "kafka.no_brokers", ""},
-		{`produce: "x", value: 1, brokers: "amqp://h"`, "kafka.bad_scheme", "amqp://"},
-		{`produce: "x", value: 1, brokers: "h:porta"`, "kafka.bad_brokers", ""},
-		{`produce: "x", value: 1, brokers: "kafka://h?ssl=true"`, "kafka.unknown_option", "ssl"},
-		{`produce: "x", value: 1, brokers: "kafka://u:p@h?sasl=gssapi"`, "kafka.bad_option", "gssapi"},
-		{`produce: "x", value: 1, brokers: "kafka://h?sasl=plain"`, "kafka.no_user", ""},
-		{`produce: "x", consume: "x", brokers: b`, "kafka.produce_or_consume", ""},
-		{`produce: "x", brokers: b`, "kafka.no_value", ""},
-		{`produce: "", value: 1, brokers: b`, "kafka.empty_topic", ""},
-		{`produce: "x", value: 1, count: 1, brokers: b`, "kafka.wrong_field", "`count`"},
-		{`consume: "x", key: "a", brokers: b`, "kafka.wrong_field", "where: { key: ... }"},
-		{`consume: "x", from: "begin", brokers: b`, "kafka.bad_from", "begin"},
-		{`consume: "x", count: -1, brokers: b`, "field.type", ""},
-		{`produce: "x", value: { a: int }, brokers: b`, "", "int"},
-		{`produce: "x", value: 1, brokers: "127.0.0.1:1"`, "net.refused", "127.0.0.1:1"},
-		{`consume: "x", brokers: "nowhere.invalid"`, "net.dns", "nowhere.invalid"},
-		{`produce: "x", value: 1, brokers: "` + locked.addr + `"`, "kafka.handshake", ""},
-		{`produce: "x", value: 1, brokers: "kafka://ana:errada@` + locked.addr + `"`, "kafka.login", ""},
-		{`produce: "x", value: 1, brokers: "kafka://ana:certa@` + locked.addr + `?sasl=scram-sha-256"`, "kafka.mechanism", ""},
-		{`produce: "x", value: 1, brokers: "kafka://ana:certa@` + locked.addr + `"`, "", ""},
-		{`produce: "x", value: 1, timeout: 9s, brokers: "` + lost.addr + `"`, "kafka.advertised", "kafka.invalid:9092"},
-		{`consume: "x", timeout: 9s, brokers: "` + lost.addr + `"`, "kafka.advertised", "kafka.invalid:9092"},
-		{`produce: "nope", value: 1, timeout: 9s, brokers: "` + strict.addr + `"`, "kafka.no_topic", "nope"},
-		{`consume: "nope", timeout: 300ms, brokers: "` + strict.addr + `"`, "kafka.no_topic", "nope"},
-		{`consume: "nope", timeout: 300ms, count: 0, brokers: "` + strict.addr + `"`, "kafka.no_topic", "nope"},
-		{`consume: "seen", timeout: 500ms, count: 2, brokers: b`, "kafka.missing", "1 of 2 messages arrived in `seen` within 500ms"},
-		{`consume: "seen", timeout: 500ms, where: { value.status: "paid", key: "k" }, brokers: b`, "kafka.missing", `value.status: expected "paid", got "new"`},
-		{`consume: "seen", timeout: 500ms, count: 0, brokers: b`, "kafka.unexpected", `status: "new"`},
+		{`produce: "x", value: 1, url: ""`, "kafka.no_url", ""},
+		{`produce: "x", value: 1`, "kafka.no_url", ""},
+		{`produce: "x", value: 1, url: "amqp://h"`, "kafka.bad_scheme", "amqp://"},
+		{`produce: "x", value: 1, url: "h:porta"`, "kafka.bad_url", ""},
+		{`produce: "x", value: 1, url: "kafka://h?ssl=true"`, "kafka.unknown_option", "ssl"},
+		{`produce: "x", value: 1, url: "kafka://u:p@h?sasl=gssapi"`, "kafka.bad_option", "gssapi"},
+		{`produce: "x", value: 1, url: "kafka://h?sasl=plain"`, "kafka.no_user", ""},
+		{`produce: "x", consume: "x", url: b`, "kafka.produce_or_consume", ""},
+		{`produce: "x", url: b`, "kafka.no_value", ""},
+		{`produce: "", value: 1, url: b`, "kafka.empty_topic", ""},
+		{`produce: "x", value: 1, count: 1, url: b`, "kafka.wrong_field", "`count`"},
+		{`consume: "x", key: "a", url: b`, "kafka.wrong_field", "where: { key: ... }"},
+		{`consume: "x", from: "begin", url: b`, "kafka.bad_from", "begin"},
+		{`consume: "x", count: -1, url: b`, "field.type", ""},
+		{`produce: "x", value: { a: int }, url: b`, "", "int"},
+		{`produce: "x", value: 1, url: "127.0.0.1:1"`, "net.refused", "127.0.0.1:1"},
+		{`consume: "x", url: "nowhere.invalid"`, "net.dns", "nowhere.invalid"},
+		{`produce: "x", value: 1, url: "` + locked.addr + `"`, "kafka.handshake", ""},
+		{`produce: "x", value: 1, url: "kafka://ana:errada@` + locked.addr + `"`, "kafka.login", ""},
+		{`produce: "x", value: 1, url: "kafka://ana:certa@` + locked.addr + `?sasl=scram-sha-256"`, "kafka.mechanism", ""},
+		{`produce: "x", value: 1, url: "kafka://ana:certa@` + locked.addr + `"`, "", ""},
+		{`produce: "x", value: 1, timeout: 9s, url: "` + lost.addr + `"`, "kafka.advertised", "kafka.invalid:9092"},
+		{`consume: "x", timeout: 9s, url: "` + lost.addr + `"`, "kafka.advertised", "kafka.invalid:9092"},
+		{`produce: "nope", value: 1, timeout: 9s, url: "` + strict.addr + `"`, "kafka.no_topic", "nope"},
+		{`consume: "nope", timeout: 300ms, url: "` + strict.addr + `"`, "kafka.no_topic", "nope"},
+		{`consume: "nope", timeout: 300ms, count: 0, url: "` + strict.addr + `"`, "kafka.no_topic", "nope"},
+		{`consume: "seen", timeout: 500ms, count: 2, url: b`, "kafka.missing", "1 of 2 messages arrived in `seen` within 500ms"},
+		{`consume: "seen", timeout: 500ms, where: { value.status: "paid", key: "k" }, url: b`, "kafka.missing", `value.status: expected "paid", got "new"`},
+		{`consume: "seen", timeout: 500ms, count: 0, url: b`, "kafka.unexpected", `status: "new"`},
 	} {
 		t.Run(c.step, func(t *testing.T) {
 			t.Parallel()
 			k := newFakeKafka(t) // um por caso: todos usam o mesmo tópico ao mesmo tempo
 			t0 := time.Now()
-			r := k.run(t, "scenario \"x\" {\n  kafka { brokers: b, produce: \"seen\", key: \"k\", value: { status: \"new\" } }\n  kafka { "+c.step+" }\n}")
+			r := k.run(t, "scenario \"x\" {\n  kafka { url: b, produce: \"seen\", key: \"k\", value: { status: \"new\" } }\n  kafka { "+c.step+" }\n}")
 			s := dump(r)
 			if c.code == "" && c.text == "" {
 				if r.Status != engine.Passed {

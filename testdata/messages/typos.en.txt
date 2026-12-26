@@ -53,4 +53,14 @@ testdata/messages/typos.soyyo:13:60: error: `stauts` does not exist in the resul
        |                                                            ^^^^^^
   hint: did you mean `status`?
 
-11 errors
+testdata/messages/typos.soyyo:16:9: error: `dsn` is now `url` in sql  [field.renamed]
+    16 |   sql { dsn: "sqlite::memory:", query: "select 1" }
+       |         ^^^
+  hint: write url: ...; every action that connects to a service uses url
+
+testdata/messages/typos.soyyo:17:11: error: `brokers` is now `url` in kafka  [field.renamed]
+    17 |   kafka { brokers: "localhost:9092", consume: "orders" }
+       |           ^^^^^^^
+  hint: write url: ...; every action that connects to a service uses url
+
+13 errors

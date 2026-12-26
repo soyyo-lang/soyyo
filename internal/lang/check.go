@@ -38,6 +38,9 @@ var (
 	PerfFields   = []string{"p50", "p90", "p95", "p99", "min", "max", "mean", "error_rate"}
 )
 
+// Nomes que já valeram: o erro diz a troca exata.
+var renamed = map[string]map[string]string{"sql": {"dsn": "url"}, "kafka": {"brokers": "url"}}
+
 type Problem struct {
 	*Diag
 	Severity string `json:"severity"` // error | warning
@@ -374,7 +377,15 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 		c.err(st.Pos, "action.unknown", "name", name, "actions", list(opts)).Closest(name, opts)
 		return nil
 	}
-	c.keys(&Object{Fields: st.Fields}, append(allowed, StepMeta...), name)
+	var fields []*Field
+	for _, f := range st.Fields {
+		if to := renamed[name][f.Path[0]]; to != "" {
+			c.err(f.Pos, "field.renamed", "field", f.Path[0], "new", to, "where", name).Fix = to
+			continue
+		}
+		fields = append(fields, f)
+	}
+	c.keys(&Object{Fields: fields}, append(allowed, StepMeta...), name)
 	return outputs
 }
 
