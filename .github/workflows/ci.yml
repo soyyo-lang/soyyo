@@ -91,6 +91,16 @@ jobs:
       - run: mise run ext:build
       - run: mise run grammar && git diff --exit-code -- editors
 
+  # Quebra se um link não existir ou se o guia ganhar uma seção que o site não conhece.
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: jdx/mise-action@v5.2.4
+      - run: mise run site:build
+
   # Compila como o Zed faz: gramática lida do git e código Rust em WebAssembly.
   zed:
     runs-on: ubuntu-latest

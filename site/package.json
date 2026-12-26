@@ -1,0 +1,17 @@
+{
+  "name": "soyyo-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "pages": "node pages.mjs",
+    "dev": "npm run -s pages && vitepress dev",
+    "build": "npm run -s pages && vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "1.6.4"
+  },
+  "overrides": {
+    "vite": "6.4.6"
+  }
+}

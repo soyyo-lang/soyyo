@@ -1,0 +1,21 @@
+/* As cores do logo: verde de teste que passa e dourado da vagem. */
+:root {
+  --vp-c-brand-1: #1c7343;
+  --vp-c-brand-2: #17613a;
+  --vp-c-brand-3: #1f7a48;
+  --vp-c-brand-soft: rgb(47 158 94 / 14%);
+  --vp-home-hero-name-color: #17332a;
+}
+.dark {
+  --vp-c-brand-1: #6fd79a;
+  --vp-c-brand-2: #8fe3b1;
+  --vp-c-brand-3: #6fd79a;
+  --vp-c-brand-soft: rgb(111 215 154 / 16%);
+  --vp-home-hero-name-color: #fff;
+  --vp-button-brand-text: #17332a;
+  --vp-button-brand-hover-text: #17332a;
+  --vp-button-brand-active-text: #17332a;
+}
+.VPNavBarTitle .logo {
+  border-radius: 5px;
+}
