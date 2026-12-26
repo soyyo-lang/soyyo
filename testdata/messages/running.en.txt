@@ -175,3 +175,8 @@
       `key` does not work with `send`
         hint      with send you can use: value, headers, properties
     <...>
+✗ Running › delete with no filter <...>
+    mongo delete orders  testdata/messages/running.soyyo:61
+      `delete` needs `filter`
+        hint      say which documents: filter: { status: "old" }; for the whole collection, filter: {}
+    <...>

@@ -155,7 +155,7 @@ func TestCodeAndCatalogAgree(t *testing.T) {
 		}
 	}
 	page, _ := os.ReadFile("../report/report.html")
-	dynamic := []string{"what.", "kind.", "action.", "type.", "function.", "keyword.", "field.", "pg.hint.", "mysql.hint.", "sqlite.hint.", "redis.hint."} // chaves montadas em tempo de execução
+	dynamic := []string{"what.", "kind.", "action.", "type.", "function.", "keyword.", "field.", "pg.hint.", "mysql.hint.", "sqlite.hint.", "redis.hint.", "mongo.hint."} // chaves montadas em tempo de execução
 	for k := range locales[Default].ui {
 		k = strings.TrimSuffix(strings.TrimSuffix(k, ".one"), ".other")
 		h, isHTML := strings.CutPrefix(k, "html.")

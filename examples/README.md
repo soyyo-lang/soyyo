@@ -26,6 +26,7 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [12-values](12-values.soyyo) | texts, numbers, functions, `var`, `secret` |
 | [13-kafka](13-kafka.soyyo) | `kafka`: publish, wait for messages, filter with `where`; skipped without `KAFKA_BROKERS` |
 | [14-rabbitmq](14-rabbitmq.soyyo) | `rabbitmq`: listen, publish, wait for messages, send to a queue; skipped without `RABBITMQ_URL` |
+| [15-mongodb](15-mongodb.soyyo) | `mongo`: insert, find, update, delete, aggregate and commands; skipped without `MONGO_URL` |
 | [lib/](lib) | the components the others import |
 
 To see what the messages look like when something is wrong, read [`testdata/messages`](../testdata/messages).
