@@ -52,4 +52,4 @@ O `soyyo help` mostra os outros, e o `soyyo docs` mostra o guia no terminal.
 
 - **Está começando?** Siga as [sete lições](/pt-BR/learn/first-test). Elas vão do primeiro pedido até os testes rodando no CI.
 - **Tem uma tarefa para resolver?** Veja as [receitas](/pt-BR/recipes).
-- **Vem de outra ferramenta?** Leia [a linguagem](/pt-BR/guide/language) e veja os [exemplos](/pt-BR/examples).
+- **Vem de outra ferramenta?** Veja o [comparativo](/pt-BR/compare), leia [a linguagem](/pt-BR/guide/language) e veja os [exemplos](/pt-BR/examples).

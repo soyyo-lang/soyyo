@@ -58,13 +58,16 @@ func TestSite(t *testing.T) {
 		os.Mkdir(dir, 0o755)
 		os.WriteFile(filepath.Join(dir, "catalog.json"), []byte("{}"), 0o644)
 		pages, _ := filepath.Glob(root + "/learn/*.md")
-		pages = append(pages, root+"/index.md", root+"/recipes.md")
+		pages = append(pages, root+"/index.md", root+"/recipes.md", root+"/compare.md")
 		type block struct{ page, mode, want, file string }
 		var blocks []block
 		for _, page := range pages {
 			src, err := os.ReadFile(page)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if regexp.MustCompile("`[^`\n]*\\{\\{").Match(src) {
+				t.Errorf("%s: o VitePress apaga {{ }} de `código`; use <code v-pre>", page)
 			}
 			for i, m := range siteBlock.FindAllStringSubmatch(string(src), -1) {
 				b := block{page, m[1], m[2], m[3]}

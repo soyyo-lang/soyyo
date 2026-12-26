@@ -20,7 +20,7 @@ function sidebar(lang: Lang, t: Record<'learn' | 'tasks' | 'language' | 'service
   const made = (folder: string, ...pages: string[]) => pages.map((p) => ({ text: menu[lang][p], link: dir + folder + p }));
   return [
     { text: t.learn, items: own('start', ...learn.map((p) => 'learn/' + p)) },
-    { text: t.tasks, items: [...own('recipes'), ...made('', 'examples', 'editors'), ...made('guide/', 'good-practices')] },
+    { text: t.tasks, items: [...own('recipes'), ...made('', 'examples', 'editors'), ...made('guide/', 'good-practices'), ...own('compare')] },
     { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
     { text: t.services, collapsed: false, items: made('guide/', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'plugins') },
     { text: t.reference, collapsed: false, items: made('reference/', 'actions', 'functions', 'cli') },

@@ -44,4 +44,4 @@ soyyo run example.soyyo
 
 - **New here?** Follow the [seven lessons](/learn/first-test). They go from the first request to tests running in your CI.
 - **Have a task to solve?** See the [recipes](/recipes).
-- **Coming from another tool?** Read [the language](/guide/language) and look at the [examples](/examples).
+- **Coming from another tool?** See the [comparison](/compare), read [the language](/guide/language) and look at the [examples](/examples).
