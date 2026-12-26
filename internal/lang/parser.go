@@ -260,7 +260,7 @@ var foreign = map[string][2]string{
 	"print": {"log", `log "..."`}, "echo": {"log", `log "..."`}, "println": {"log", `log "..."`},
 	"request": {"http", `http { get: "..." }`}, "fetch": {"http", `http { get: "..." }`}, "curl": {"http", `http { get: "..." }`},
 	"shell": {"exec", `exec { cmd: "..." }`}, "bash": {"exec", `exec { cmd: "..." }`}, "command": {"exec", `exec { cmd: "..." }`}, "run": {"exec", `exec { cmd: "..." }`},
-	"postgres": {"sql", `sql { dsn: "...", query: "..." }`}, "db": {"sql", `sql { dsn: "...", query: "..." }`},
+	"postgres": {"sql", `sql { url: "...", query: "..." }`}, "db": {"sql", `sql { url: "...", query: "..." }`},
 	"while": {"for", "http for x in list { ... }"}, "loop": {"for", "http for x in list { ... }"}, "foreach": {"for", "http for x in list { ... }"}, "wait": {"eventually", "eventually: 10s"},
 }
 

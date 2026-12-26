@@ -12,3 +12,7 @@ scenario "trying again" {
   http { get: "http://localhost", eventually: 5s, while: status == 503 }
   http { get: "http://localhost", eventually: 5s, while: { stauts: 503 } }
 }
+scenario "old names" {
+  sql { dsn: "sqlite::memory:", query: "select 1" }
+  kafka { brokers: "localhost:9092", consume: "orders" }
+}

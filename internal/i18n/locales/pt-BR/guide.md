@@ -88,9 +88,9 @@ O primeiro passo que falha encerra o cenário. Um `expect` mostra todas as difer
 
 ## Bancos de dados
 
-`sql` funciona com PostgreSQL, MySQL e SQLite. O começo de `dsn` escolhe o banco:
+`sql` funciona com PostgreSQL, MySQL e SQLite. O começo de `url` escolhe o banco:
 
-| dsn | Banco | Args |
+| url | Banco | Args |
 |---|---|---|
 | `postgres://usuario:senha@host:5432/banco` | PostgreSQL | `$1`, `$2` |
 | `mysql://usuario:senha@host:3306/banco` | MySQL e MariaDB | `?` |
@@ -102,14 +102,14 @@ O que vem depois de `?` vai para o driver, como em `?sslmode=disable` ou `?_prag
 ```soyyo
 scenario "guarda o pedido" {
   let db = "sqlite::memory:"
-  sql { dsn: db, script: "create table orders (id integer primary key, data json); create table log (at datetime)" }
+  sql { url: db, script: "create table orders (id integer primary key, data json); create table log (at datetime)" }
   sql {
-    dsn: db
+    url: db
     query: "insert into orders (data) values (?) returning id"
     args: [{ item: "book" }]
     expect { affected: 1, rows: [{ id: 1 }] }
   }
-  sql { dsn: db, query: "select * from orders", expect { rows: [{ data.item: "book" }] } }
+  sql { url: db, query: "select * from orders", expect { rows: [{ data.item: "book" }] } }
 }
 ```
 
@@ -121,19 +121,19 @@ As linhas têm os mesmos tipos em todos os bancos: números, textos, `null`, col
 
 ```soyyo
 scenario "avisa que o pedido foi pago" {
-  let brokers = "localhost:9092"
+  let broker = "kafka://localhost:9092"
   let id = uuid()
 
   http { post: "http://localhost:8080/orders", body: { id: id } }
 
   kafka "o evento chegou" {
-    brokers: brokers
+    url: broker
     consume: "orders"
     where: { key: id }
     timeout: 10s
     expect { messages: [{ value: { status: "paid" } }] }
   }
-  kafka "publica" { brokers: brokers, produce: "payments", key: id, value: { id: id, ok: true } }
+  kafka "publica" { url: broker, produce: "payments", key: id, value: { id: id, ok: true } }
 }
 ```
 
@@ -141,7 +141,7 @@ scenario "avisa que o pedido foi pago" {
 - `where` é uma forma: só contam as mensagens que casam. Use um id do teste, para cenários em paralelo não se misturarem.
 - Ele espera `count` mensagens (padrão 1) até `timeout`. `count: 0` exige que nenhuma chegue, e sempre espera o `timeout` inteiro: use um curto.
 - A leitura não usa grupo de consumo: não tira mensagens da aplicação.
-- `brokers` é `host:9092,outro:9092`, uma lista, ou `kafka://usuario:senha@host:9092?tls=true&sasl=scram-sha-256`. `sasl` é `plain` (padrão), `scram-sha-256` ou `scram-sha-512`; `tls` é `true` ou `skip-verify`.
+- `url` é `host:9092,outro:9092`, uma lista, ou `kafka://usuario:senha@host:9092?tls=true&sasl=scram-sha-256`. `sasl` é `plain` (padrão), `scram-sha-256` ou `scram-sha-512`; `tls` é `true` ou `skip-verify`.
 - `value` é o JSON interpretado, ou texto. Mensagens Avro e Protobuf vêm como `\x00ff`.
 
 ## Mensagens no RabbitMQ

@@ -49,12 +49,12 @@ scenario "wrong type" { exec { cmd: "ls", env: "A=1" } }
 scenario "argument" { log upper(5) }
 
 scenario "message of your own" { check 1 == 2, "the total has to include shipping" }
-scenario "unknown database" { sql { dsn: "postgre://localhost/shop", query: "select 1" } }
-scenario "args of another database" { sql { dsn: "sqlite::memory:", query: "select * from orders where id = $1", args: [7] } }
-scenario "missing table" { sql { dsn: "sqlite::memory:", query: "select * from orders" } }
-scenario "missing arg" { sql { dsn: "sqlite::memory:", query: "select ? as a" } }
-scenario "folder that does not exist" { sql { dsn: "sqlite:nowhere/shop.db", query: "select 1 as a" } }
-scenario "no brokers" { kafka { brokers: "", consume: "orders" } }
-scenario "filter in the wrong field" { kafka { brokers: "localhost:9092", consume: "orders", key: "42" } }
+scenario "unknown database" { sql { url: "postgre://localhost/shop", query: "select 1" } }
+scenario "args of another database" { sql { url: "sqlite::memory:", query: "select * from orders where id = $1", args: [7] } }
+scenario "missing table" { sql { url: "sqlite::memory:", query: "select * from orders" } }
+scenario "missing arg" { sql { url: "sqlite::memory:", query: "select ? as a" } }
+scenario "folder that does not exist" { sql { url: "sqlite:nowhere/shop.db", query: "select 1 as a" } }
+scenario "no brokers" { kafka { url: "", consume: "orders" } }
+scenario "filter in the wrong field" { kafka { url: "localhost:9092", consume: "orders", key: "42" } }
 scenario "will not change anymore" { exec { cmd: "echo refused", eventually: 10s, while: { out: "pending" }, expect { out: "paid" } } }
 scenario "key in the wrong verb" { rabbitmq { url: "amqp://localhost", send: "jobs", key: "a", value: 1 } }

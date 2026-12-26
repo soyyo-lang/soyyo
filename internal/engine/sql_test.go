@@ -29,9 +29,9 @@ func TestTargetPicksDatabaseByScheme(t *testing.T) {
 		"postgre://h/db":                 "sql.driver",
 		"u:p@tcp(h:3306)/db":             "sql.no_scheme",
 		"host=h user=u":                  "sql.no_scheme",
-		"mysql:u:p@h/db":                 "sql.bad_dsn",
+		"mysql:u:p@h/db":                 "sql.bad_url",
 		"mysql://u:p@h/db?parseTime=x":   "sql.bad_option",
-		"postgres://u:segredo%zz@h:1/db": "sql.bad_dsn",
+		"postgres://u:segredo%zz@h:1/db": "sql.bad_url",
 	} {
 		x, err := target(in, "tests")
 		got := ""

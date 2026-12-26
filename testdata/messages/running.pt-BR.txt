@@ -151,8 +151,8 @@
     <...>
 ✗ Running › no brokers <...>
     kafka consume orders  testdata/messages/running.soyyo:57
-      falta `brokers`, ou ele está vazio
-        dica      por exemplo: brokers: "localhost:9092"
+      falta `url`, ou ela está vazia
+        dica      por exemplo: url: "kafka://localhost:9092"
     <...>
 ✗ Running › filter in the wrong field <...>
     kafka consume orders  testdata/messages/running.soyyo:58

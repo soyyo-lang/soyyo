@@ -179,6 +179,10 @@
     "message": "`{action}` needs one of these fields: {fields}",
     "hint": "for example:\n{example}"
   },
+  "field.renamed": {
+    "message": "`{field}` is now `{new}` in {where}",
+    "hint": "write {new}: ...; every action that connects to a service uses url"
+  },
   "field.unknown": {
     "message": "`{field}` does not exist in {where}",
     "hint": "available: {fields}"
@@ -387,16 +391,16 @@
     "message": "the plugin {plugin} needs a path or a list",
     "hint": "for example: plugin {plugin} = [\"python3\", \"./{plugin}.py\"]"
   },
-  "sql.no_dsn": {
-    "message": "`dsn` is missing or empty",
-    "hint": "for example: dsn: \"postgres://user:password@localhost:5432/db\""
+  "sql.no_url": {
+    "message": "`url` is missing or empty",
+    "hint": "for example: url: \"postgres://user:password@localhost:5432/db\""
   },
   "sql.no_scheme": {
-    "message": "`dsn` does not say which database to use",
+    "message": "`url` does not say which database to use",
     "hint": "start it with postgres://, mysql:// or sqlite:, as in sqlite:app.db"
   },
-  "sql.bad_dsn": {
-    "message": "this `dsn` is not a valid URL",
+  "sql.bad_url": {
+    "message": "this `url` is not valid",
     "hint": "use postgres://user:password@host:5432/db or mysql://user:password@host:3306/db; special characters in the password go through url_encode(...)"
   },
   "sql.driver": {
@@ -416,39 +420,39 @@
     "hint": "check the query and the type of each item in args"
   },
   "sql.bad_option": {
-    "message": "an option after `?` in `dsn` is wrong: {err}",
+    "message": "an option after `?` in `url` is wrong: {err}",
     "hint": "fix it or remove it; for example, ?tls=skip-verify"
   },
   "mysql.not_mysql": {
     "message": "the server at this address does not answer like MySQL",
-    "hint": "check the host and port in dsn"
+    "hint": "check the host and port in url"
   },
   "sqlite.no_file": {
-    "message": "`dsn` does not say which SQLite file to open",
+    "message": "`url` does not say which SQLite file to open",
     "hint": "use sqlite:app.db (relative to this file), sqlite:///folder/app.db or sqlite::memory:"
   },
-  "kafka.no_brokers": {
-    "message": "`brokers` is missing or empty",
-    "hint": "for example: brokers: \"localhost:9092\""
+  "kafka.no_url": {
+    "message": "`url` is missing or empty",
+    "hint": "for example: url: \"kafka://localhost:9092\""
   },
-  "kafka.bad_brokers": {
-    "message": "`brokers` is not valid",
+  "kafka.bad_url": {
+    "message": "this Kafka `url` is not valid",
     "hint": "use host:9092,other:9092 or kafka://user:password@host:9092; special characters in the password go through url_encode(...)"
   },
   "kafka.bad_scheme": {
-    "message": "`brokers` can't start with `{scheme}://`",
+    "message": "`url` can't start with `{scheme}://`",
     "hint": "use kafka://, or only the addresses, as in localhost:9092"
   },
   "kafka.bad_option": {
-    "message": "`{value}` does not work for `{option}` in `brokers`",
+    "message": "`{value}` does not work for `{option}` in `url`",
     "hint": "use one of: {options}"
   },
   "kafka.unknown_option": {
-    "message": "there is no option `{option}` in `brokers`",
+    "message": "there is no option `{option}` in `url`",
     "hint": "available: tls and sasl, as in ?tls=true&sasl=scram-sha-256"
   },
   "kafka.no_user": {
-    "message": "`brokers` asks for sasl but has no user",
+    "message": "`url` asks for sasl but has no user",
     "hint": "write it before the address: kafka://user:password@host:9092?sasl=plain"
   },
   "kafka.produce_or_consume": {
@@ -493,11 +497,11 @@
   },
   "kafka.login": {
     "message": "the broker refused the user or password",
-    "hint": "check them in `brokers`, and whether sasl should be plain, scram-sha-256 or scram-sha-512"
+    "hint": "check them in `url`, and whether sasl should be plain, scram-sha-256 or scram-sha-512"
   },
   "kafka.mechanism": {
     "message": "the broker does not accept this kind of login",
-    "hint": "change sasl in `brokers`: plain, scram-sha-256 or scram-sha-512"
+    "hint": "change sasl in `url`: plain, scram-sha-256 or scram-sha-512"
   },
   "kafka.forbidden": {
     "message": "this user has no permission on the topic `{topic}`",
@@ -509,7 +513,7 @@
   },
   "kafka.other": {
     "message": "Kafka: {err}",
-    "hint": "check the address in `brokers` and whether the broker is healthy"
+    "hint": "check the address in `url` and whether the broker is healthy"
   },
   "rabbitmq.no_url": {
     "message": "`url` is missing or empty",

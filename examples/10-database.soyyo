@@ -1,5 +1,5 @@
 # SQLite needs no server. For PostgreSQL, MySQL and Redis: mise run examples:infra (needs Docker).
-# The start of dsn picks the database: postgres://, mysql:// or sqlite:.
+# The start of url picks the database: postgres://, mysql:// or sqlite:.
 suite "Database and cache" { tags: ["infra"] }
 
 let db = secret(env("DATABASE_URL", ""))
@@ -10,20 +10,20 @@ scenario "SQLite: writes and reads a table" {
   let db = "sqlite::memory:"  # only for this scenario; for a file: "sqlite:app.db"
 
   sql "create" {
-    dsn: db
+    url: db
     script: """
       create table products (id integer primary key, name text unique, price real, data json, active boolean, at datetime);
       insert into products (name) values ('seed');
     """
   }
   sql "insert" {
-    dsn: db
+    url: db
     query: "insert into products (name, price, data, active, at) values (?, ?, ?, ?, ?) returning id"
     args: ["O'Reilly", 12.5, { color: "blue" }, true, "2026-01-31 10:20:30"]
     expect { affected: 1, rows: [{ id: 2 }] }
   }
   sql "select" {
-    dsn: db
+    url: db
     query: "select * from products where price > ?"
     args: [10]
     expect { rows: [{ name: "O'Reilly", price: 12.5, data.color: "blue", active: true, at: datetime }] }
@@ -35,7 +35,7 @@ scenario "PostgreSQL: writes and reads a table" {
 
   let table = "t_${random_string(8)}"
   sql "create" {
-    dsn: db
+    url: db
     script: """
       create table ${table} (
         id serial primary key, name text, price numeric(10,2), tags text[], data jsonb,
@@ -44,17 +44,17 @@ scenario "PostgreSQL: writes and reads a table" {
       insert into ${table} (name) values ('seed');
     """
   }
-  after { sql "drop" { dsn: db, script: "drop table ${table}" } }
+  after { sql "drop" { url: db, script: "drop table ${table}" } }
 
   # Values always go in args: never build SQL with them.
   sql "insert" {
-    dsn: db
+    url: db
     query: "insert into ${table} (name, price, tags, data, active) values ($1, $2, $3, $4, $5) returning id"
     args: ["O'Reilly", 12.5, ["a", "b"], { color: "blue" }, true]
     expect { affected: 1, rows: [{ id: 2 }] }
   }
   sql "select" {
-    dsn: db
+    url: db
     query: "select * from ${table} order by id"
     expect {
       rows: [
@@ -70,7 +70,7 @@ scenario "MySQL: writes and reads a table" {
 
   let table = "t_${random_string(8)}"
   sql "create" {
-    dsn: my
+    url: my
     script: """
       create table ${table} (
         id int primary key auto_increment, name varchar(50), price decimal(10,2), data json, active boolean, at datetime
@@ -78,17 +78,17 @@ scenario "MySQL: writes and reads a table" {
       insert into ${table} (name) values ('seed');
     """
   }
-  after { sql "drop" { dsn: my, script: "drop table ${table}" } }
+  after { sql "drop" { url: my, script: "drop table ${table}" } }
 
   # MySQL has no "returning": read the row back.
   sql "insert" {
-    dsn: my
+    url: my
     query: "insert into ${table} (name, price, data, active, at) values (?, ?, ?, ?, ?)"
     args: ["O'Reilly", 12.5, { color: "blue" }, true, "2026-01-31 10:20:30"]
     expect { affected: 1 }
   }
   sql "select" {
-    dsn: my
+    url: my
     query: "select * from ${table} order by id"
     expect {
       rows: [
@@ -98,7 +98,7 @@ scenario "MySQL: writes and reads a table" {
     }
   }
   sql "same value, still found" {
-    dsn: my
+    url: my
     query: "update ${table} set price = ? where name = ?"
     args: [12.5, "O'Reilly"]
     expect { affected: 1 }
