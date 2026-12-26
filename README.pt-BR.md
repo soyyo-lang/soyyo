@@ -99,3 +99,7 @@ A comparação usa o p95 quando há 20 ou mais amostras dos dois lados, senão a
 Para criar uma ação nativa, acrescente uma entrada no mapa de `internal/engine/actions.go`: verificador e `soyyo docs` passam a conhecê-la.
 
 Para acrescentar um idioma, copie `internal/i18n/locales/en` para uma pasta com o código dele e traduza os arquivos. Os testes apontam o que faltar.
+
+## Licença
+
+[Apache 2.0](LICENSE). Ela cobre o código; o nome e o logo do Soyyo não estão incluídos.

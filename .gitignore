@@ -4,6 +4,7 @@
 /dist/
 /out/
 *.vsix
+/editors/vscode/THIRD_PARTY.txt
 /editors/vscode/dist/
 node_modules/
 # gerados por mise run ext:zed e pelo Zed

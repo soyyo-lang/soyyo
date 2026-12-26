@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- Licença Apache 2.0; cada versão publicada leva também as licenças das bibliotecas
 - Logo do projeto no README, nas extensões, na tela de ajuda e no ícone da aba do relatório HTML
 - O módulo Go agora é `github.com/soyyo-lang/soyyo`: dá para instalar com `go install`
 - Ação `mongo`: `find`, `insert`, `update`, `delete`, `aggregate` e `command`
