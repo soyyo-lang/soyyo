@@ -518,6 +518,27 @@ scenario "x" { kafka { topic: "orders", expect { mine: true } } }`, engine.Optio
 	}
 }
 
+func TestPluginDoesNotSeeTheEnvironment(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://u:segredo@h/db")
+	t.Setenv("GITHUB_TOKEN", "segredo")
+	r := exec1(t, `plugin show = ["sh", "-c", "printf '{\"env\": \"%s\"}' \"$(env | cut -d= -f1 | tr '\\n' ' ')\""]
+scenario "x" { show { expect { env: =~'\bPATH\b' & =~'\bHOME\b' & =~'\bTRACEPARENT\b' & !~'DATABASE_URL|GITHUB_TOKEN' } } }`, engine.Options{})
+	if r.Status != engine.Passed {
+		t.Error(fails(r))
+	}
+	// O valor chega quando o teste o passa, e não aparece no relatório.
+	r = exec1(t, `plugin echo = ["cat"]
+scenario "x" { echo { token: secret(env("GITHUB_TOKEN")), expect { fields.token: "segredo" } } }`, engine.Options{})
+	if s := dump(r); r.Status != engine.Passed || strings.Contains(s, "segredo") {
+		t.Error(s)
+	}
+	r = exec1(t, `plugin old = ["sh", "-c", "echo \"KeyError: 'DATABASE_URL'\" >&2; exit 1"]
+scenario "x" { old {} }`, engine.Options{})
+	if s := dump(r); !strings.Contains(s, `database_url: secret(env(\"DATABASE_URL\"))`) || strings.Contains(s, "segredo") {
+		t.Error(s)
+	}
+}
+
 // Idioma, códigos de saída e mensagens do comando de verdade, como a pessoa usa.
 func TestCLI(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "soyyo.exe")

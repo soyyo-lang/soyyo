@@ -12,6 +12,7 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 ## Decisões
 
 - **Dependências só para bancos, Redis, Kafka e RabbitMQ, e só em Go puro** (pgx/v5/stdlib, go-sql-driver/mysql, modernc.org/sqlite, go-redis, franz-go, amqp091-go): o binário tem de compilar com `CGO_ENABLED=0` para todas as plataformas. O envio de OTLP é próprio. Não acrescente um módulo sem perguntar.
+- Plugins recebem só as variáveis de `pluginEnvNames`. Não acrescente à lista nada que possa guardar segredo.
 - Os bancos passam por `database/sql` em `internal/engine/sql.go`. O schema da `dsn` escolhe o driver (`schemes`), `target` traduz a URL e `sqlValue` iguala os tipos.
 - **A linguagem fica pequena.** Sem `if`, sem funções do usuário; lógica de verdade vai em `exec` ou plugin. Sintaxe nova precisa ser combinada antes.
 - **Mensagens úteis são requisito, não acabamento.** Todo erro tem código estável, diz o que está errado nos termos do arquivo da pessoa e o que fazer a respeito, de preferência com o trecho pronto para copiar. Sem jargão de compilador. Um erro do sistema passa por `explain` antes de chegar à tela.

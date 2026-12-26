@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Segurança:** plugins não recebem mais as variáveis de ambiente, só as básicas, como `PATH` e `HOME`. Passe o resto em campos: `token: secret(env("TOKEN"))`
 - Ação `rabbitmq`: escuta uma exchange com `listen`, espera mensagens com `consume`, publica com `publish` e `send`
 - `while` em qualquer passo com `eventually`: só tenta de novo enquanto o resultado tiver a forma dada; outro resultado falha na hora
 - `redis` usa o go-redis: reaproveita conexões, aceita `unix://` e, com `?protocol=3`, devolve objetos em `HGETALL` e semelhantes

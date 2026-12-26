@@ -366,6 +366,7 @@
   "messages.hint.no_match": "compare the difference above with where; if the message is from another test, the right one was not published",
   "messages.hint.where": "to filter what arrives use where: { {field}: ... }",
   "kafka.hint.from": "it only sees messages published since the scenario began; for older ones use from: \"start\"",
+  "plugin.hint.env": "plugins do not receive {name} from your environment; pass it in a field: {field}: secret(env(\"{name}\"))",
   "rabbitmq.hint.listen": "listen only receives what is published after it; also check its key: a topic exchange takes patterns such as order.*, and a direct one needs the exact key",
   "redis.hint.NOAUTH": "this server asks for a password: redis://:password@host:6379",
   "redis.hint.WRONGPASS": "wrong user or password in url",
