@@ -2,6 +2,11 @@
 
 ## Não lançado
 
+- `soyyo fmt` arruma as vírgulas: nenhuma onde a quebra de linha já separa os campos, nem depois do último item em uma linha; em listas de várias linhas, uma em cada item. **`fmt --check` pode pedir para formatar arquivos que antes passavam**
+- Duas vírgulas seguidas em um objeto ou bloco agora são erro, como já eram em listas; o editor retira com um clique
+- Um `]` ou `)` sobrando travava o Soyyo e o editor; agora é um erro como os outros
+- `use` sem a extensão ou que aponta para uma pasta sugere o arquivo certo
+- O editor sugere caminhos em `file`, em `proto` e depois de `@` em `multipart`
 - Ação `grpc`: chama métodos sem gerar código, pela reflexão do servidor ou por arquivos `.proto`. Aceita fluxos do servidor, `grpcs://` e certificados. O binário cresce cerca de 3,5 MB
 - Quando falta `expect.status`, a dica mostra o que o servidor respondeu no `grpc`
 - `http` aceita `tls: { ca, cert, key }`: autoridade própria e certificado de cliente (mTLS), em texto PEM. A chave nunca aparece em mensagens e relatórios

@@ -6,7 +6,7 @@ Arquivos `.soyyo` descrevem testes de integração. Três regras cobrem quase tu
 2. `campo: valor` descreve qualquer coisa: requisição, corpo ou assertion.
 3. `acao "descrição" { campos }` é um passo. A descrição é opcional.
 
-Comentários começam com `#` ou `//`. Campos se separam por vírgula ou quebra de linha.
+Comentários começam com `#` ou `//`. Campos são separados por vírgula ou quebra de linha; os itens de uma lista, sempre por vírgula. Uma depois do último é aceita, e o `soyyo fmt` decide onde elas ficam.
 
 ```soyyo
 suite "Pedidos" { tags: ["api"] }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -313,7 +314,17 @@ func (s *server) complete(d *doc, at0 position) any {
 	f := p.top()
 	if p.inStr {
 		if f.kind == "top" && len(f.stmt) == 1 && isID(f.stmt[0], "use") {
-			s.completePath(d, p, off, add)
+			s.completePath(d, p, off, add, 0, ".soyyo")
+		} else if q := strings.LastIndexAny(d.text[:off], "\"'\n") + 1; q > 0 {
+			head, typed := d.text[max(0, q-400):q-1], d.text[q:off]
+			switch {
+			case fileArgRE.MatchString(head):
+				s.completePath(d, p, off, add, 0, "")
+			case protoRE.MatchString(head):
+				s.completePath(d, p, off, add, 0, ".proto")
+			case strings.HasPrefix(typed, "@") && multipartRE.MatchString(head):
+				s.completePath(d, p, off, add, 1, "")
+			}
 		}
 		return done()
 	}
@@ -466,8 +477,17 @@ func (s *server) complete(d *doc, at0 position) any {
 
 var httpVerbs = []string{"get", "post", "put", "patch", "delete", "head", "options"}
 
-func (s *server) completePath(d *doc, p *point, off int, add func(int, string, int, string, string, string)) {
+// Onde um texto é um caminho. Olham o que vem antes das aspas.
+var (
+	fileArgRE   = regexp.MustCompile(`\bfile\(\s*$`)
+	protoRE     = regexp.MustCompile(`\bproto\s*[:=]\s*(\[[^\]]*)?$`)
+	multipartRE = regexp.MustCompile(`\bmultipart\s*[:=]\s*\{[^}]*$`)
+)
+
+// completePath sugere pastas e arquivos com a extensão dada; sem extensão, todos. skip pula o começo do texto, como o @ do multipart.
+func (s *server) completePath(d *doc, p *point, off int, add func(int, string, int, string, string, string), skip int, ext string) {
 	q := strings.LastIndexAny(d.text[:off], "\"'\n") + 1
+	q += skip
 	typed := d.text[q:off]
 	dir := typed[:strings.LastIndexByte(typed, '/')+1]
 	p.start = q + len(dir)
@@ -479,7 +499,7 @@ func (s *server) completePath(d *doc, p *point, off int, add func(int, string, i
 		}
 		if e.IsDir() {
 			add(2, e.Name()+"/", kFile, i18n.T("lsp.folder"), "", "")
-		} else if strings.HasSuffix(e.Name(), ".soyyo") {
+		} else if strings.HasSuffix(e.Name(), ext) {
 			add(1, e.Name(), kFile, "", "", "")
 		}
 	}

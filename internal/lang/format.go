@@ -9,13 +9,15 @@ import (
 // Format devolve o código no estilo canônico: 2 espaços, `campo: valor`, no máximo uma linha em branco.
 func Format(path, src string) (string, error) {
 	src = strings.ReplaceAll(src, "\r\n", "\n")
-	if _, err := Parse(path, src); err != nil {
+	_, p, err := parse(path, src)
+	if err != nil {
 		return "", err
 	}
 	toks, err := Lex(src, Pos{File: path, Line: 1, Col: 1})
 	if err != nil {
 		return "", err
 	}
+	toks = p.commas(toks)
 	var out strings.Builder
 	var stack []int // linha em que cada bracket abriu
 	depth := func() int {
@@ -79,7 +81,7 @@ func Format(path, src string) (string, error) {
 				}
 			}
 			if t.Kind == COMMENT {
-				txt = strings.TrimRight(txt, " \t")
+				txt = strings.TrimRight(txt, " \t\r")
 			}
 			out.WriteString(txt)
 		}
@@ -97,7 +99,7 @@ func Format(path, src string) (string, error) {
 		line = append(line, t)
 	}
 	res := out.String()
-	if !sameTokens(src, res) {
+	if again, err := Lex(res, Pos{}); err != nil || !sameTokens(toks, again) {
 		return "", i18n.E("format.unsafe", "file", path)
 	}
 	return res, nil
@@ -125,18 +127,52 @@ func space(a, b Token, _ bool) string {
 	return ""
 }
 
-func sameTokens(a, b string) bool {
-	x, e1 := Lex(a, Pos{})
-	y, e2 := Lex(b, Pos{})
-	if e1 != nil || e2 != nil {
-		return false
+// commas aplica a regra das vírgulas, a única coisa que o formatador muda além dos espaços.
+// Entre chaves, a quebra de linha já separa. Em uma lista de uma linha, nada depois do último item;
+// em várias linhas, uma vírgula em cada, para um item novo mudar uma linha só no diff.
+func (p *parser) commas(toks []Token) []Token {
+	drop, add := map[int]bool{}, map[int]bool{} // onde a vírgula começa; onde o último item termina
+	for _, i := range p.seps {
+		next := p.toks[i+1]
+		if p.toks[i-1].Kind == NL || next.Kind == NL || next.Kind == EOF || next.Kind == OP && next.Text == "}" {
+			drop[p.toks[i].Start] = true
+		}
 	}
+	for _, l := range p.ends {
+		if l.last < 0 {
+			continue
+		}
+		wide := false
+		for _, t := range p.toks[l.last+1 : l.close] {
+			wide = wide || t.Kind == NL
+		}
+		wide = wide && !l.rest // depois de ... não vem mais nada
+		if l.comma >= 0 && !wide {
+			drop[p.toks[l.comma].Start] = true
+		} else if l.comma < 0 && wide {
+			add[p.toks[l.last].End] = true
+		}
+	}
+	var out []Token
+	for _, t := range toks {
+		if t.Kind == OP && t.Text == "," && drop[t.Start] {
+			continue
+		}
+		out = append(out, t)
+		if t.Kind != NL && t.Kind != COMMENT && t.Kind != EOF && add[t.End] {
+			out = append(out, Token{Kind: OP, Text: ",", Start: t.End, End: t.End})
+		}
+	}
+	return out
+}
+
+func sameTokens(x, y []Token) bool {
 	f := func(ts []Token) (o []string) {
 		for _, t := range ts {
 			if t.Kind == NL || t.Kind == EOF {
 				continue
 			}
-			s := strings.TrimRight(t.Text, " \t")
+			s := strings.TrimRight(t.Text, " \t\r")
 			if s == "=" {
 				s = ":"
 			}

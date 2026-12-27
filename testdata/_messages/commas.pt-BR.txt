@@ -1,0 +1,16 @@
+testdata/_messages/commas.soyyo:1:16: erro: há uma vírgula a mais aqui  [syntax.extra_comma]
+     1 | let a = { x: 1,, y: 2 }
+       |                ^
+  dica: retire a vírgula; se falta algo entre elas, escreva
+
+testdata/_messages/commas.soyyo:2:12: erro: há uma vírgula a mais aqui  [syntax.extra_comma]
+     2 | let b = [1,, 2]
+       |            ^
+  dica: retire a vírgula; se falta algo entre elas, escreva
+
+testdata/_messages/commas.soyyo:3:13: erro: há uma vírgula a mais aqui  [syntax.extra_comma]
+     3 | let c = len(, "a")
+       |             ^
+  dica: retire a vírgula; se falta algo entre elas, escreva
+
+3 erros

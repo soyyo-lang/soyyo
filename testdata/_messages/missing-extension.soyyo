@@ -1,0 +1,3 @@
+use "lib/ok" as ok
+
+scenario "x" { log 1 }

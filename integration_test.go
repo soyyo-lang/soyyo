@@ -103,6 +103,8 @@ func lspClient(t *testing.T) (*client, string) {
 	dir := t.TempDir()
 	os.Mkdir(filepath.Join(dir, "lib"), 0o755)
 	os.WriteFile(filepath.Join(dir, "lib", "auth.soyyo"), []byte(lspLib), 0o644)
+	os.WriteFile(filepath.Join(dir, "data.csv"), nil, 0o644)
+	os.WriteFile(filepath.Join(dir, "api.proto"), nil, 0o644)
 	c := start(t, true, func(r io.Reader, w io.Writer) { lsp.Serve(r, w, engine.Registry, "t", false) })
 	c.call("initialize", obj{"capabilities": obj{"textDocument": obj{"completion": obj{"completionItem": obj{"snippetSupport": true}}}}, "initializationOptions": obj{"codeLens": true}})
 	return c, "file://" + filepath.ToSlash(filepath.Join(dir, "t.soyyo"))
@@ -156,6 +158,13 @@ func TestLSPCompletion(t *testing.T) {
 		{"scenario \"a\" {\n  let some = 1\n}\nscenario \"x\" {\n  log |\n}", "", "some"},
 		{"use \"|", "lib/", "t.soyyo"},
 		{"use \"lib/|", "auth.soyyo", ""},
+		{"scenario \"x\" {\n  let a = file(\"|\")\n}", "lib/ data.csv", "t.soyyo http"},
+		{"scenario \"x\" {\n  let a = json(file(\"lib/|\"))\n}", "auth.soyyo", "data.csv"},
+		{"scenario \"x\" {\n  grpc { proto: \"|\" }\n}", "lib/ api.proto", "data.csv"},
+		{"scenario \"x\" {\n  grpc { proto: [\"lib\", \"|\"] }\n}", "api.proto", "data.csv"},
+		{"scenario \"x\" {\n  http { multipart: { note: \"a\", sheet: \"@|\" } }\n}", "data.csv lib/", ""},
+		{"scenario \"x\" {\n  http { multipart: { note: \"|\" } }\n}", "", "data.csv lib/"},
+		{"scenario \"x\" {\n  http { body: { a: \"|\" } }\n}", "", "data.csv lib/"},
 		{"# comentário |", "", "scenario"},
 		{"scenario \"x\" {\n  log 1 # nota |\n}", "", "http"},
 	} {
@@ -230,6 +239,16 @@ func TestLSPDiagnosticsFixFormat(t *testing.T) {
 	}
 	if _, d := c.open(uri, "scenario \"x\" {"); len(d) != 1 || !strings.Contains(fmt.Sprint(d), "never closed") {
 		t.Error(d)
+	}
+	for _, x := range [][2]string{
+		{"let a = { x: 1,, y: 2 }", `"newText":""`},
+		{"use \"lib/auth\" as auth", `"newText":"\"lib/auth.soyyo\""`},
+	} {
+		p, d := c.open(uri, x[0])
+		fix, _ := json.Marshal(c.call("textDocument/codeAction", obj{"textDocument": p["textDocument"], "context": obj{"diagnostics": d}})["result"])
+		if len(d) != 1 || !strings.Contains(string(fix), x[1]) {
+			t.Errorf("%s: %s %v", x[0], fix, d)
+		}
 	}
 	// O erro em um módulo aberto e não salvo aparece no use de quem importa.
 	lib := strings.Replace(uri, "t.soyyo", "lib/auth.soyyo", 1)

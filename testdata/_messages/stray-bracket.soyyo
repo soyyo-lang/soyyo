@@ -1,0 +1,7 @@
+let a = 1 ]
+
+scenario "x" {
+  log 1 )
+  htpp { get: "http://localhost" }
+}
+]

@@ -1,0 +1,3 @@
+use "lib" as lib
+
+scenario "x" { log 1 }

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -644,6 +645,29 @@ func TestFormat(t *testing.T) {
 	if err != nil || got != want {
 		t.Errorf("%v\n%s", err, got)
 	}
+	for src, want := range map[string]string{
+		"let a = [1, 2, ]":                         "let a = [1, 2]",
+		"let a = { x: 1, y: 2, }":                  "let a = { x: 1, y: 2 }",
+		"let a = len([1],)":                        "let a = len([1])",
+		"let a = {\n  x: 1,\n  y: 2, # c\n}":       "let a = {\n  x: 1\n  y: 2  # c\n}",
+		"let a = {\n  x: 1, y: 2,\n  z: 3\n}":      "let a = {\n  x: 1, y: 2\n  z: 3\n}",
+		"let a = {\n  x: 1\n  , y: 2\n}":           "let a = {\n  x: 1\n  y: 2\n}",
+		"let a = [\n  1,\n  2 # c\n]":              "let a = [\n  1,\n  2,  # c\n]",
+		"let a = [\n  \"${len([1, 2,])}\"\n]":      "let a = [\n  \"${len([1, 2,])}\",\n]", // dentro de um texto, nada muda
+		"let a = [{\n  x: 1,\n}]":                  "let a = [{\n  x: 1\n}]",
+		"let a = [\n  1,\n  ...,\n]":               "let a = [\n  1,\n  ...\n]",
+		"component c(a, b = 1,) { return a }":      "component c(a, b = 1) { return a }",
+		"scenario \"s\" {\n  log 1,\n  log 2\n}":   "scenario \"s\" {\n  log 1\n  log 2\n}",
+		"scenario \"s\" {\n  check a,\n  \"b\"\n}": "scenario \"s\" {\n  check a,\n  \"b\"\n}", // esta vírgula separa a mensagem
+	} {
+		got, err := lang.Format("x", src+"\n")
+		if err != nil || got != want+"\n" {
+			t.Errorf("%s\n%v\n%s", src, err, got)
+		}
+		if again, _ := lang.Format("x", got); again != got {
+			t.Errorf("instável: %s\n%s", got, again)
+		}
+	}
 	files, _ := filepath.Glob("examples/*.soyyo")
 	for _, f := range append(files, "internal/i18n/locales/en/starter.soyyo", "internal/i18n/locales/pt-BR/starter.soyyo", "examples/lib/shop.soyyo", "examples/lib/server.soyyo") {
 		b, _ := os.ReadFile(f)
@@ -688,11 +712,13 @@ func TestGuideExamples(t *testing.T) {
 }
 
 func FuzzParse(f *testing.F) {
-	for _, p := range []string{"examples/05-http.soyyo", "examples/10-database.soyyo"} {
+	for _, p := range []string{"examples/05-http.soyyo", "examples/10-database.soyyo", "examples/04-data-driven.soyyo"} {
 		b, _ := os.ReadFile(p)
 		f.Add(string(b))
 	}
+	f.Add("]")
 	f.Fuzz(func(t *testing.T, s string) {
+		defer time.AfterFunc(5*time.Second, func() { panic("travou: " + strconv.Quote(s)) }).Stop()
 		x, err := lang.Parse("f", s)
 		if err != nil {
 			return
@@ -701,6 +727,9 @@ func FuzzParse(f *testing.F) {
 		if out, err := lang.Format("f", s); err == nil {
 			if _, err := lang.Parse("f", out); err != nil {
 				t.Errorf("o formatador quebrou o arquivo: %v", err)
+			}
+			if again, err := lang.Format("f", out); err != nil || again != out {
+				t.Errorf("formatar de novo muda o arquivo: %v\n%q\n%q", err, out, again)
 			}
 		}
 	})

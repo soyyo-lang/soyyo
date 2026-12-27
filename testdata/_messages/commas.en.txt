@@ -1,0 +1,16 @@
+testdata/_messages/commas.soyyo:1:16: error: there is one comma too many here  [syntax.extra_comma]
+     1 | let a = { x: 1,, y: 2 }
+       |                ^
+  hint: remove it; if something is missing between the commas, write it
+
+testdata/_messages/commas.soyyo:2:12: error: there is one comma too many here  [syntax.extra_comma]
+     2 | let b = [1,, 2]
+       |            ^
+  hint: remove it; if something is missing between the commas, write it
+
+testdata/_messages/commas.soyyo:3:13: error: there is one comma too many here  [syntax.extra_comma]
+     3 | let c = len(, "a")
+       |             ^
+  hint: remove it; if something is missing between the commas, write it
+
+3 errors

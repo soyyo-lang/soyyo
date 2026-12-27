@@ -1,0 +1,6 @@
+testdata/_messages/use-folder.soyyo:1:5: error: `lib` is a folder, and use needs a file  [module.is_folder]
+     1 | use "lib" as lib
+       |     ^
+  hint: choose a file in it: ok.soyyo
+
+1 error

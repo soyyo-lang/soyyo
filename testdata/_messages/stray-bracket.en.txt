@@ -1,0 +1,16 @@
+testdata/_messages/stray-bracket.soyyo:1:11: error: `]` is not expected here  [syntax.one_per_line]
+     1 | let a = 1 ]
+       |           ^
+  hint: the statement was already complete: start a new line, or remove what is left over
+
+testdata/_messages/stray-bracket.soyyo:4:9: error: `)` is not expected here  [syntax.one_per_line]
+     4 |   log 1 )
+       |         ^
+  hint: the statement was already complete: start a new line, or remove what is left over
+
+testdata/_messages/stray-bracket.soyyo:7:1: error: `]` can't start a declaration  [syntax.unexpected_top]
+     7 | ]
+       | ^
+  hint: a file has suite, use, var, let, component, before, after and scenario
+
+3 errors

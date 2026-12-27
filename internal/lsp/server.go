@@ -148,7 +148,7 @@ func (s *server) handle(m *rpc.Msg) {
 		s.snippets, s.lens = p.Capabilities.TextDocument.Completion.Item.Snippet, p.Init.CodeLens
 		caps := map[string]any{
 			"textDocumentSync":           map[string]any{"openClose": true, "change": 1, "save": true},
-			"completionProvider":         map[string]any{"triggerCharacters": []string{".", "{", "\"", "/"}},
+			"completionProvider":         map[string]any{"triggerCharacters": []string{".", "{", "\"", "/", "@"}},
 			"hoverProvider":              true,
 			"definitionProvider":         true,
 			"documentSymbolProvider":     true,
@@ -416,10 +416,15 @@ func (s *server) fixes(d *doc, ds []diagnostic) any {
 				fix = k.fix
 			}
 		}
+		r := x.Range
+		if x.Code == "syntax.extra_comma" {
+			out = append(out, map[string]any{"title": i18n.T("lsp.remove_comma"), "kind": "quickfix", "isPreferred": true, "diagnostics": []diagnostic{x},
+				"edit": map[string]any{"changes": map[string][]textEdit{d.uri: {{r, ""}}}}})
+			continue
+		}
 		if fix == "" {
 			continue
 		}
-		r := x.Range
 		if o := d.offset(r.Start); strings.Contains(fix, ".") { // acao.componente
 			if c := regexp.MustCompile(`^[\p{L}\p{N}_.]+`).FindString(d.text[o:]); c != "" {
 				r.End = d.pos(o + len(c))

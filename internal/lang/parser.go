@@ -14,13 +14,25 @@ type parser struct {
 	toks []Token
 	i    int
 	errs Diags
+	seps []int     // vírgulas que separam itens entre chaves; onde há quebra de linha elas sobram
+	ends []listEnd // listas, argumentos e parâmetros
+}
+
+type listEnd struct {
+	last, comma, close int // posições em toks
+	rest               bool
 }
 
 // Parse lê um arquivo e junta todos os erros que encontrar. O erro é sempre do tipo Diags.
 func Parse(path, src string) (*File, error) {
+	f, _, err := parse(path, src)
+	return f, err
+}
+
+func parse(path, src string) (*File, *parser, error) {
 	all, _, errs := lexAll(src, Pos{File: path, Line: 1, Col: 1})
 	if len(errs) > 0 { // com texto ou número quebrado, os erros seguintes seriam só consequência
-		return nil, errs
+		return nil, nil, errs
 	}
 	p := newParser(src, all)
 	f := p.file(path)
@@ -29,9 +41,9 @@ func Parse(path, src string) (*File, error) {
 			a, b := p.errs[i].Pos, p.errs[j].Pos
 			return a.Line < b.Line || a.Line == b.Line && a.Col < b.Col
 		})
-		return nil, p.errs
+		return nil, nil, p.errs
 	}
-	return f, nil
+	return f, p, nil
 }
 
 // try roda uma instrução; se ela falhar, guarda o erro e pula para a próxima.
@@ -62,10 +74,12 @@ func (p *parser) try(fn func()) {
 			if t.Kind == OP && strings.Contains("{[(", t.Text) {
 				n++
 			} else if t.Kind == OP && strings.Contains("}])", t.Text) {
-				if n == 0 {
+				// Só um } fecha o bloco de quem chamou. Um ] ou ) sem par não é de ninguém: parar nele seria
+				// voltar ao mesmo ponto para sempre.
+				if n == 0 && t.Text == "}" {
 					return
 				}
-				n--
+				n = max(n-1, 0)
 			} else if t.Kind == NL && n == 0 && p.i >= at {
 				return
 			}
@@ -107,6 +121,9 @@ func load(path string, read func(string) ([]byte, error), cache map[string]*File
 	}
 	stack = append(stack, abs)
 	for _, u := range f.Uses {
+		if u.Path == "" {
+			return nil, NewDiag(u.Pos, "module.no_path")
+		}
 		up := u.Path
 		if !filepath.IsAbs(up) {
 			up = filepath.Join(filepath.Dir(path), filepath.FromSlash(up))
@@ -118,23 +135,49 @@ func load(path string, read func(string) ([]byte, error), cache map[string]*File
 			}
 		}
 		if u.Mod, err = load(up, read, cache, stack); err != nil {
-			if os.IsNotExist(err) {
-				d := NewDiag(u.Pos, "module.not_found", "path", u.Path, "full", filepath.ToSlash(up))
-				var near []string
-				l, _ := os.ReadDir(filepath.Dir(up))
-				for _, x := range l {
-					near = append(near, x.Name())
-				}
-				if n := Nearest(filepath.Base(up), near); n != "" {
-					d.Hint = i18n.T("did_you_mean", "name", strings.TrimSuffix(u.Path, filepath.Base(up))+n)
-				}
-				return nil, d
+			if st, e := os.Stat(up); os.IsNotExist(err) || e == nil && st.IsDir() {
+				return nil, u.missing(up, e == nil)
 			}
 			return nil, err
 		}
 	}
 	cache[abs] = f
 	return f, nil
+}
+
+// missing explica um use que não leva a um arquivo.
+func (u *Use) missing(up string, folder bool) *Diag {
+	suggest := func(d *Diag, path string) *Diag {
+		d.Fix, d.Hint = `"`+path+`"`, i18n.T("did_you_mean", "name", path)
+		return d
+	}
+	d := NewDiag(u.Pos, "module.not_found", "path", u.Path, "full", filepath.ToSlash(up))
+	// O engano mais comum: a extensão faz parte do caminho.
+	if st, err := os.Stat(up + ".soyyo"); err == nil && !st.IsDir() && !strings.HasSuffix(u.Path, "/") {
+		return suggest(d, u.Path+".soyyo")
+	}
+	dir := filepath.Dir(up)
+	if folder {
+		dir = up
+	}
+	var files []string
+	l, _ := os.ReadDir(dir)
+	for _, x := range l {
+		if !x.IsDir() && strings.HasSuffix(x.Name(), ".soyyo") {
+			files = append(files, x.Name())
+		}
+	}
+	if folder {
+		d := NewDiag(u.Pos, "module.is_folder", "path", u.Path)
+		if len(files) > 0 {
+			d.Hint = i18n.T("module.hint.files", "names", strings.Join(files[:min(len(files), 8)], ", "))
+		}
+		return d
+	}
+	if n := Nearest(filepath.Base(up), files); n != "" {
+		return suggest(d, strings.TrimSuffix(u.Path, filepath.Base(up))+n)
+	}
+	return d
 }
 
 func (p *parser) cur() Token { return p.toks[p.i] }
@@ -193,12 +236,55 @@ func (p *parser) skipNL() {
 		p.i++
 	}
 }
+
+// gap passa pelo que separa dois itens entre chaves: quebras de linha e, no máximo, uma vírgula.
+func (p *parser) gap(after bool) {
+	seen := !after || p.toks[p.i-1].Kind == OP && p.toks[p.i-1].Text == ","
+	for {
+		if p.cur().Kind == NL {
+			p.i++
+			continue
+		}
+		if !p.isOp(",") {
+			return
+		}
+		p.noExtraComma(seen)
+		seen = true
+		p.seps = append(p.seps, p.i)
+		p.i++
+	}
+}
+
+// sep passa pela vírgula depois de um item de lista e devolve onde o item acabou e onde ela está, ou -1.
+func (p *parser) sep(end, what string) (last, comma int) {
+	last, comma = p.i-1, -1
+	p.skipNL()
+	if p.accept(",") {
+		comma = p.i - 1
+	} else if !p.isOp(end) {
+		p.want(what)
+	}
+	p.skipNL()
+	return
+}
+
+func (p *parser) noExtraComma(extra bool) {
+	if extra && p.isOp(",") {
+		p.fail(p.cur(), "syntax.extra_comma")
+	}
+}
+
+// closed guarda, para o formatador, o fim de uma lista: o último item e a vírgula depois dele, ou -1.
+func (p *parser) closed(last, comma int, rest bool) {
+	p.ends = append(p.ends, listEnd{last, comma, p.i - 1, rest})
+}
 func (p *parser) endStmt() {
 	t := p.cur()
 	if t.Kind == NL || t.Kind == EOF || p.isOp("}") {
 		return
 	}
 	if p.accept(",") {
+		p.seps = append(p.seps, p.i-1)
 		return
 	}
 	if op := map[string]string{"and": "&&", "or": "||", "not": "!", "e": "&&", "ou": "||"}[t.Text]; op != "" && t.Kind == IDENT {
@@ -319,19 +405,18 @@ func (p *parser) declaration(f *File, t Token) {
 			c := &Component{Pos: t.Pos, Name: p.ident("component_name").Text}
 			p.expect("(", "params")
 			p.skipNL()
+			last, comma := -1, -1
 			for !p.accept(")") {
+				p.noExtraComma(true)
 				n := p.ident("param_name")
 				par := Param{Pos: n.Pos, Name: n.Text}
 				if p.accept("=") {
 					par.Default = p.expr()
 				}
 				c.Params = append(c.Params, par)
-				p.skipNL()
-				if !p.accept(",") && !p.isOp(")") {
-					p.want("params_sep")
-				}
-				p.skipNL()
+				last, comma = p.sep(")", "params_sep")
 			}
+			p.closed(last, comma, false)
 			var meta []*Field
 			c.Body, meta = p.body()
 			for _, m := range meta {
@@ -411,10 +496,14 @@ func (p *parser) body() ([]Stmt, []*Field) {
 	open := p.expect("{", "open_block")
 	var out []Stmt
 	var meta []*Field
+	n := 0
 	for {
-		for p.cur().Kind == NL || p.isOp(",") {
-			p.i++
+		before := len(p.errs)
+		p.try(func() { p.gap(n > 0) })
+		if len(p.errs) > before {
+			continue
 		}
+		n++
 		if p.accept("}") {
 			return out, meta
 		}
@@ -529,9 +618,7 @@ func (p *parser) fields() []*Field {
 	open := p.expect("{", "open_block")
 	var out []*Field
 	for {
-		for p.cur().Kind == NL || p.isOp(",") {
-			p.i++
-		}
+		p.gap(len(out) > 0)
 		if p.accept("}") {
 			return out
 		}
@@ -738,14 +825,13 @@ func (p *parser) primary() Expr {
 		if p.accept("(") {
 			c := &Call{Pos: t.Pos, Fn: t.Text}
 			p.skipNL()
+			last, comma := -1, -1
 			for !p.accept(")") {
+				p.noExtraComma(true)
 				c.Args = append(c.Args, p.expr())
-				p.skipNL()
-				if !p.accept(",") && !p.isOp(")") {
-					p.want("args_sep")
-				}
-				p.skipNL()
+				last, comma = p.sep(")", "args_sep")
 			}
+			p.closed(last, comma, false)
 			return c
 		}
 		return &Ident{t.Pos, t.Text}
@@ -764,14 +850,19 @@ func (p *parser) primary() Expr {
 			p.i++
 			l := &List{Pos: t.Pos}
 			p.skipNL()
+			last, comma := -1, -1
 			for !p.accept("]") {
+				p.noExtraComma(true)
 				if p.accept("...") {
 					l.Open = true
-					if !p.isOp("]") && p.cur().Kind != NL {
+					if !p.isOp("]") && !p.isOp(",") && p.cur().Kind != NL {
 						l.Rest = p.expr()
 					}
+					last, comma = p.i-1, -1
 					p.skipNL()
-					p.accept(",")
+					if p.accept(",") {
+						comma = p.i - 1
+					}
 					p.skipNL()
 					if !p.accept("]") {
 						p.fail(p.cur(), "syntax.rest_last")
@@ -779,12 +870,9 @@ func (p *parser) primary() Expr {
 					break
 				}
 				l.Elems = append(l.Elems, p.expr())
-				p.skipNL()
-				if !p.accept(",") && !p.isOp("]") {
-					p.want("list_sep")
-				}
-				p.skipNL()
+				last, comma = p.sep("]", "list_sep")
 			}
+			p.closed(last, comma, l.Open)
 			return l
 		}
 	}

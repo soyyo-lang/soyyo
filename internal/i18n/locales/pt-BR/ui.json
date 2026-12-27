@@ -461,5 +461,7 @@
   "grpc.hint.fields": "há: {names}",
   "grpc.hint.closed": "confira a porta, que pode ser a de HTTP ou REST; se o servidor usa TLS, escreva grpcs:// em url",
   "grpc.hint.plain": "o servidor não respondeu em TLS: use grpc:// em vez de grpcs://",
-  "grpc.hint.answer": "o servidor respondeu {status}: {message}"
+  "grpc.hint.answer": "o servidor respondeu {status}: {message}",
+  "lsp.remove_comma": "Retirar a vírgula",
+  "module.hint.files": "escolha um arquivo dela: {names}"
 }

@@ -35,6 +35,10 @@
     "message": "não esperava {found} aqui",
     "hint": "a instrução já estava completa: comece outra linha, ou remova o que sobra"
   },
+  "syntax.extra_comma": {
+    "message": "há uma vírgula a mais aqui",
+    "hint": "retire a vírgula; se falta algo entre elas, escreva"
+  },
   "syntax.word_operator": {
     "message": "`{word}` não é um operador",
     "hint": "use `{op}`"
@@ -134,6 +138,14 @@
   "module.not_found": {
     "message": "não encontrei `{path}`",
     "hint": "o caminho é relativo a este arquivo; procurei em {full}"
+  },
+  "module.is_folder": {
+    "message": "`{path}` é uma pasta, e use precisa de um arquivo",
+    "hint": "escreva o caminho até o arquivo: use \"lib/loja.soyyo\""
+  },
+  "module.no_path": {
+    "message": "use precisa do caminho de um arquivo",
+    "hint": "por exemplo: use \"lib/loja.soyyo\" as loja"
   },
   "module.has_error": {
     "message": "`{path}` tem um erro na linha {line}: {message}",

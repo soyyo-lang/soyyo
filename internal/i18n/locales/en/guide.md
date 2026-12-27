@@ -6,7 +6,7 @@
 2. `field: value` describes anything: a request, a body or an assertion.
 3. `action "description" { fields }` is a step. The description is optional.
 
-Comments start with `#` or `//`. Fields are separated by a comma or a line break.
+Comments start with `#` or `//`. Fields are separated by a comma or a line break; the items of a list, always by a comma. One after the last item is accepted, and `soyyo fmt` decides where they stay.
 
 ```soyyo
 suite "Orders" { tags: ["api"] }

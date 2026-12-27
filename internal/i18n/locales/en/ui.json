@@ -461,5 +461,7 @@
   "grpc.hint.fields": "there are: {names}",
   "grpc.hint.closed": "check the port, which may be the one for HTTP or REST; if the server uses TLS, write grpcs:// in url",
   "grpc.hint.plain": "the server did not answer in TLS: use grpc:// instead of grpcs://",
-  "grpc.hint.answer": "the server answered {status}: {message}"
+  "grpc.hint.answer": "the server answered {status}: {message}",
+  "lsp.remove_comma": "Remove the comma",
+  "module.hint.files": "choose a file in it: {names}"
 }
