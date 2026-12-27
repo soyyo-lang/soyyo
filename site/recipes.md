@@ -299,6 +299,19 @@ soyyo run tests/orders.soyyo --repeat 50 -q
 
 A test that passes sometimes usually shares data with another, or needs `eventually`.
 
+### See the run in Jaeger
+
+Jaeger shows each scenario as a timeline, with one bar per step. Start it and send the run to it:
+
+```
+docker run --rm -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:2.22.0
+soyyo run tests --otel http://localhost:4318
+```
+
+Open `http://localhost:16686`, choose the service `soyyo` and press *Find Traces*. To see only the failures, write `error=true` in *Attributes*. When a test fails, the terminal also prints its `trace`: paste it in the search box at the top.
+
+`http` sends `traceparent` with each request. If your application also sends its traces to the same Jaeger, they show up inside the step that called it.
+
 ### Do several things at the same time
 
 ```soyyo

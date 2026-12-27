@@ -1,4 +1,5 @@
-# Serviços para os exemplos 10 (bancos), 13 (Kafka), 14 (RabbitMQ) e 15 (MongoDB). Os valores combinam com .env.example.
+# Serviços para os exemplos 10 (bancos), 13 (Kafka), 14 (RabbitMQ) e 15 (MongoDB), e o Jaeger, que recebe os traces dos testes.
+# Os valores combinam com .env.example.
 services:
   postgres:
     image: postgres:17-alpine
@@ -51,3 +52,6 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 1s
       retries: 30
+  jaeger: # telas em http://localhost:16686; guarda em memória, então parar o contêiner apaga os traces
+    image: jaegertracing/jaeger:2.22.0
+    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4318:4318"]

@@ -103,9 +103,13 @@ func NewOTLP(endpoint string) *OTLP {
 	return &OTLP{Endpoint: strings.TrimRight(endpoint, "/")}
 }
 
+// noSignal: o destino atende OTLP, mas não esse sinal. O Jaeger, por exemplo, só recebe traces.
+type noSignal struct{ error }
+
 func (o *OTLP) post(signal string, body []byte) error {
 	u := os.Getenv("OTEL_EXPORTER_OTLP_" + strings.ToUpper(signal) + "_ENDPOINT")
-	if u == "" {
+	own := u != ""
+	if !own {
 		if o.Endpoint == "" {
 			return nil
 		}
@@ -134,6 +138,9 @@ func (o *OTLP) post(signal string, body []byte) error {
 				return nil
 			}
 			last = fmt.Errorf("%s: %s %q", u, resp.Status, msg)
+			if resp.StatusCode == http.StatusNotFound && !own {
+				return noSignal{last}
+			}
 			if resp.StatusCode < 500 && resp.StatusCode != 429 {
 				return last
 			}
@@ -293,7 +300,9 @@ func (o *OTLP) Export(r *engine.Result) error {
 			return fmt.Errorf("traces: %w", err)
 		}
 	}
-	if err := o.post("metrics", o.metrics(r)); err != nil {
+	// os traces já chegaram, então o endereço está certo: 404 aqui é um destino sem métricas
+	err := o.post("metrics", o.metrics(r))
+	if _, ok := err.(noSignal); err != nil && !ok {
 		return fmt.Errorf("metrics: %w", err)
 	}
 	return nil

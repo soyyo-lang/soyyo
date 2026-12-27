@@ -81,6 +81,7 @@ A comparação usa o p95 quando há 20 ou mais amostras dos dois lados, senão a
 
 - Um trace por cenário, um span por passo. `http` envia `traceparent`; `exec` e plugins recebem `TRACEPARENT`. Assim o trace do teste inclui os spans da sua aplicação.
 - Métricas: `soyyo.scenario.duration`, `soyyo.step.duration`, `soyyo.scenarios`, `soyyo.checks`, `soyyo.step.retries`.
+- Um destino que só recebe traces, como o Jaeger, também serve: as métricas ficam de fora. Neste repositório, `mise run jaeger:up` sobe um.
 - Se o pipeline define `TRACEPARENT`, cada cenário ganha um link para ele.
 
 ## Código

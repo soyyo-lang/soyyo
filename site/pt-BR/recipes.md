@@ -299,6 +299,19 @@ soyyo run testes/pedidos.soyyo --repeat 50 -q
 
 Um teste que só passa às vezes costuma dividir dados com outro, ou precisa de `eventually`.
 
+### Ver a execução no Jaeger
+
+O Jaeger mostra cada cenário como uma linha do tempo, com uma barra por passo. Suba o Jaeger e envie a execução para ele:
+
+```
+docker run --rm -d --name jaeger -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:2.22.0
+soyyo run testes --otel http://localhost:4318
+```
+
+Abra `http://localhost:16686`, escolha o serviço `soyyo` e clique em *Find Traces*. Para ver só as falhas, escreva `error=true` em *Attributes*. Quando um teste falha, o terminal também mostra o `trace` dele: cole na caixa de busca do topo.
+
+O `http` envia `traceparent` em cada requisição. Se a sua aplicação também manda os traces dela para o mesmo Jaeger, eles aparecem dentro do passo que a chamou.
+
 ### Fazer várias coisas ao mesmo tempo
 
 ```soyyo

@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- `--otel` funciona com o Jaeger sem aviso de erro: um destino que não recebe métricas fica só com os traces
+- `mise run examples:infra` sobe o Jaeger e envia os traces para ele; `mise run jaeger:up` sobe só o Jaeger
 - Site em inglês e português, com sete lições, receitas, o guia, a referência e um comparativo com outras ferramentas: https://soyyo-lang.github.io/soyyo/
 - O guia tem mais exemplos: opções de um cenário, paralelismo, valores e linha de comando
 - O exemplo em português do `soyyo init` dizia o nome errado do arquivo
