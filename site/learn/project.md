@@ -86,6 +86,6 @@ jobs:
 From here, go by what you need:
 
 - **Solve a specific task:** [recipes](/recipes), such as testing with a database, a queue or a program.
-- **Test something other than HTTP:** [databases](/guide/databases), [MongoDB](/guide/mongodb), [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq).
+- **Test something other than HTTP:** [gRPC](/guide/grpc), [databases](/guide/databases), [MongoDB](/guide/mongodb), [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq).
 - **Look something up:** [actions](/reference/actions), [functions and types](/reference/functions) and the [command line](/reference/cli).
 - **Write faster:** set up [your editor and your AI assistant](/editors).

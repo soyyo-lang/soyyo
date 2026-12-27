@@ -47,27 +47,28 @@ type Options struct {
 }
 
 type Engine struct {
-	opt     Options
-	lanes   chan int
-	locksMu sync.Mutex
-	locks   map[string]chan struct{}
-	secMu   sync.RWMutex
-	secrets map[string]bool
-	redact  *strings.Replacer
-	trMu    sync.Mutex
-	trs     map[tlsOpts]*http.Transport
-	dbMu    sync.Mutex
-	dbs     map[string]*sql.DB
-	kafkas  map[string]*kafkaConn
-	redises map[string]*redis.Client
-	rabbits map[string]*rabbitConn
-	mongos  map[string]*mongoConn
-	listens map[string]rabbitListening // por fila temporária
-	cbMu    sync.Mutex
-	modMu   sync.Mutex
-	mods    map[*lang.File]*Module
-	stopped atomic.Bool
-	used    map[string]bool // --var que casaram com alguma var
+	opt       Options
+	lanes     chan int
+	locksMu   sync.Mutex
+	locks     map[string]chan struct{}
+	secMu     sync.RWMutex
+	secrets   map[string]bool
+	redact    *strings.Replacer
+	trMu      sync.Mutex
+	trs       map[tlsOpts]*http.Transport
+	protoSets map[string]*protoSet // por endereço e serviço gRPC; usa trMu
+	dbMu      sync.Mutex
+	dbs       map[string]*sql.DB
+	kafkas    map[string]*kafkaConn
+	redises   map[string]*redis.Client
+	rabbits   map[string]*rabbitConn
+	mongos    map[string]*mongoConn
+	listens   map[string]rabbitListening // por fila temporária
+	cbMu      sync.Mutex
+	modMu     sync.Mutex
+	mods      map[*lang.File]*Module
+	stopped   atomic.Bool
+	used      map[string]bool // --var que casaram com alguma var
 }
 
 func New(o Options) *Engine {
@@ -81,7 +82,7 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[tlsOpts]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[tlsOpts]*http.Transport{}, protoSets: map[string]*protoSet{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
@@ -102,6 +103,14 @@ func (e *Engine) transport(o tlsOpts) (*http.Transport, error) {
 		t.MaxIdleConns = 512
 		if cfg != nil {
 			t.TLSClientConfig = cfg
+		}
+		if o.h2 || o.h2c {
+			t.Protocols = new(http.Protocols)
+			t.Protocols.SetHTTP2(o.h2)
+			t.Protocols.SetUnencryptedHTTP2(o.h2c)
+		}
+		if o.h2c {
+			t.Proxy = nil // proxies comuns não repassam HTTP/2 sem criptografia
 		}
 		e.trs[o] = t
 	}
@@ -948,7 +957,7 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 			}
 		}
 	default:
-		for _, k := range []string{"query", "script", "cmd", "address", "for"} {
+		for _, k := range []string{"query", "script", "cmd", "call", "address", "for"} {
 			if f := lang.FindField(st.Fields, k); f != nil {
 				key = act + " " + clip(strings.Join(strings.Fields(strings.Trim(f.Src, `"'`)), " "), 60)
 				break
@@ -1124,7 +1133,11 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 				s.Checks++
 				if len(mm) > 0 {
 					mm[0].Want = i18n.T("want.default", "want", mm[0].Want)
-					return out, mismatches(mm)
+					l := mismatches(mm)
+					if hint != "" {
+						l[0].Hint = hint
+					}
+					return out, l
 				}
 			}
 		}

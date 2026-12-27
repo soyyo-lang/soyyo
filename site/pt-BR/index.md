@@ -10,7 +10,7 @@ hero:
     - { theme: alt, text: Ver as receitas, link: /pt-BR/recipes }
 features:
   - title: Serviços de verdade
-    details: HTTP, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP e qualquer comando.
+    details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP e qualquer comando.
   - title: Erros vistos antes de rodar
     details: O soyyo check mostra de uma vez cada nome, campo e argumento errado, com uma dica para cada um.
   - title: Rápido, sem sleep

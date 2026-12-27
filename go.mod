@@ -3,6 +3,7 @@ module github.com/soyyo-lang/soyyo
 go 1.26.0
 
 require (
+	github.com/bufbuild/protocompile v0.14.1
 	github.com/go-sql-driver/mysql v1.8.1
 	github.com/jackc/pgx/v5 v5.7.5
 	github.com/rabbitmq/amqp091-go v1.17.0
@@ -10,6 +11,7 @@ require (
 	github.com/twmb/franz-go v1.22.5
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	go.mongodb.org/mongo-driver/v2 v2.11.0
+	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.39.0
 )
 

@@ -144,6 +144,41 @@ scenario "keeps the order" {
 
 Rows have the same types in every database: numbers, texts, `null`, JSON columns as objects, and dates as text that matches `datetime`, in UTC. Three differences remain: MySQL returns 0 and 1 for booleans, binary columns come as `\x00ff`, and PostgreSQL arrays come as text, such as `{a,b}`. `query` runs one command; `script` runs several and does not take `args`. A transaction or `set` in a step ends with it.
 
+## gRPC
+
+```soyyo
+scenario "creates an order" {
+  grpc "create" {
+    url: "grpc://localhost:9090"
+    call: "shop.v1.Orders/Create"
+    headers: { authorization: "Bearer ${secret(env("TOKEN", "tok"))}" }
+    body: { item: "book", quantity: 2 }
+    expect { body: { id: >0, status: "NEW", created_at: datetime } }
+  }
+  grpc "unknown order" {
+    url: "grpc://localhost:9090"
+    call: "shop.v1.Orders/Get"
+    body: { id: 999 }
+    expect { status: "NOT_FOUND" }
+  }
+}
+```
+
+There is no code to generate. The messages come from the server, if it has **reflection** on, or from the `.proto` files:
+
+| Field | What it is |
+|---|---|
+| `url` | `grpc://` without encryption, `grpcs://` with TLS; certificates go in `tls`, as in `http` |
+| `call` | package, service and method: `"shop.v1.Orders/Create"` |
+| `proto` | `"api/orders.proto"`, for a server without reflection. In a list, a folder is one more place to look for imports: `["api/orders.proto", "third_party"]` |
+| `count` | in a stream, how many messages to wait for; without it, waits for the server to end |
+
+- **Status:** the name of the code, such as `"NOT_FOUND"`. Without `expect.status`, the step requires `"OK"`. The text of the error is in `message`.
+- **Streams from the server:** the answers are in `messages`, not in `body`. A stream that never ends needs `count`.
+- **Values:** the names are the ones in the `.proto`. Enums are texts, `bytes` are base64, `Timestamp` matches `datetime`, and `Duration` compares with `5s`. A field that did not come and has presence (`optional`, messages, `oneof`) is `absent`; the others come with zero or empty.
+
+Methods that receive a stream are not supported yet.
+
 ## MongoDB
 
 ```soyyo

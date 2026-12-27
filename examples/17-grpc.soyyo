@@ -1,0 +1,57 @@
+# gRPC, with no code to generate: the server says which services it has (reflection).
+suite "gRPC" { tags: ["api"] }
+
+use "lib/server.soyyo" as server
+
+before {
+  let api = server.start {}
+  let shop = replace(api.base, "http://", "grpc://")  # the demo API answers both on the same port
+  let login = { authorization: "Bearer ${secret("tok-ana")}" }
+}
+
+scenario "creates an order and reads it back" {
+  let created = grpc "create" {
+    url: shop
+    call: "shop.v1.Orders/Create"
+    headers: login
+    body: { item: "book", quantity: 2 }
+    expect { body: { id: >0, item: "book", total: 20, status: "NEW", created_at: datetime } }
+  }
+  grpc "read" { url: shop, call: "shop.v1.Orders/Get", headers: login, body: { id: created.body.id }, expect { body.item: "book" } }
+}
+
+scenario "errors are results, like any other" {
+  # Without expect.status, the step requires "OK".
+  grpc { url: shop, call: "shop.v1.Orders/Get", headers: login, body: { id: 999999 }, expect { status: "NOT_FOUND", message: contains("999999") } }
+  grpc { url: shop, call: "shop.v1.Orders/Get", body: { id: 1 }, expect { status: "UNAUTHENTICATED" } }
+}
+
+scenario "a stream, until it ends" {
+  let order = grpc { url: shop, call: "shop.v1.Orders/Create", headers: login, body: { item: "pen", quantity: 1 } }
+
+  grpc "follows the order until it is paid" {
+    url: shop
+    call: "shop.v1.Orders/Watch"
+    headers: login
+    body: { id: order.body.id }
+    expect { messages: [{ status: "NEW" }, { status: "PAID" }] }
+  }
+}
+
+scenario "a stream, only the first message" {
+  let order = grpc { url: shop, call: "shop.v1.Orders/Create", headers: login, body: { item: "lamp", quantity: 1 } }
+
+  grpc { url: shop, call: "shop.v1.Orders/Watch", headers: login, body: { id: order.body.id }, count: 1, expect { messages: [{ item: "lamp" }] } }
+}
+
+scenario "a server without reflection" {
+  # The .proto says what the server would.
+  grpc {
+    url: shop
+    proto: "api/shop/v1/orders.proto"
+    call: "shop.v1.Orders/Create"
+    headers: login
+    body: { item: "chair", quantity: 1 }
+    expect { body.total: 10 }
+  }
+}

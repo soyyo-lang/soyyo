@@ -14,7 +14,7 @@ It was written by the Soyyo project, in December 2026, from the official documen
 | want to explore an API by clicking, and share it with the team | **Postman** or **Bruno** |
 | need to know how many users the system can take | **k6** |
 | already live in Java, or also need mocks | **Karate** |
-| need SMTP, IMAP, SSH or gRPC today, in YAML | **Venom** |
+| need SMTP, IMAP, SSH or MQTT today, in YAML | **Venom** |
 | write tests with an AI assistant, and want it to check its own work | **Soyyo**, **k6** or **Bruno** |
 | test a service **and** what it does to databases and queues, in one readable file | **Soyyo** |
 
@@ -22,7 +22,7 @@ It was written by the Soyyo project, in December 2026, from the official documen
 
 | Tool | You write | You install | Talks to, out of the box | In parallel |
 |---|---|---|---|---|
-| **Soyyo** | its own language | one binary | HTTP, SQL, MongoDB, Redis, Kafka, RabbitMQ, TCP, commands | scenarios, by default |
+| **Soyyo** | its own language | one binary | HTTP, gRPC, SQL, MongoDB, Redis, Kafka, RabbitMQ, TCP, commands | scenarios, by default |
 | [Venom](https://github.com/ovh/venom) | YAML | one binary | HTTP, gRPC, SQL, Redis, Kafka, RabbitMQ, AMQP, MQTT, SMTP, IMAP, SSH, web, commands | test cases of a suite run [in sequence](https://github.com/ovh/venom) |
 | [Hurl](https://hurl.dev) | its own text format | one binary | HTTP, including GraphQL and SOAP | files, [with `--test`](https://hurl.dev/docs/manual.html) |
 | [Karate](https://docs.karatelabs.io) | Gherkin | [Java 21](https://docs.karatelabs.io/getting-started/install-dependencies/) | HTTP, GraphQL; databases [through Java](https://github.com/karatelabs/karate-examples); Kafka [with a license](https://github.com/karatelabs/karate-addons/blob/main/karate-kafka/README.md) | yes, [by threads](https://docs.karatelabs.io/getting-started/standalone-execution/) |
@@ -113,7 +113,7 @@ Not there yet: the extensions are not in the stores. For now, the VS Code one is
 
 The closest to Soyyo in purpose, and the inspiration for it: suites with steps of several types, in one binary.
 
-- **Better in Venom:** more types of step, such as gRPC, MQTT, SMTP, IMAP, SSH and web; plain YAML, which every editor knows; years of use.
+- **Better in Venom:** more types of step, such as MQTT, SMTP, IMAP, SSH and web; plain YAML, which every editor knows; years of use.
 - **Better in Soyyo:** mistakes are found [before running](/guide/messages), scenarios run in parallel by default, one shape describes a whole answer instead of one assertion per line, and the help in the editor and for AI assistants [comes in the binary](#in-the-editor-and-with-ai).
 
 ### Hurl
@@ -144,7 +144,7 @@ They work well together: Soyyo in every push, k6 before a big launch.
 
 ## When not to choose Soyyo
 
-- **You need gRPC, WebSocket or a browser.** There is no action for them yet. A [plugin](/guide/plugins) or [`exec`](/reference/actions#exec) may do, but another tool will be easier.
+- **You need WebSocket, a browser, or gRPC methods that receive a stream.** There is no action for them yet. A [plugin](/guide/plugins) or [`exec`](/reference/actions#exec) may do, but another tool will be easier.
 - **You want a graphical interface.** There is none: Soyyo lives in the editor and in the terminal.
 - **You need something with years on the road.** Soyyo is new, in version 0.x: the language may still change, and the community is just starting.
 - **The team does not want to learn a language.** It is small, but it is one more. YAML and JavaScript are already known.

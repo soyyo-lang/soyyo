@@ -16,18 +16,31 @@ import (
 // tlsOpts identifica uma forma de conectar. É a chave do mapa de transportes:
 // passos com os mesmos certificados reaproveitam conexões, e os outros nunca as dividem.
 type tlsOpts struct {
-	insecure      bool
+	insecure bool
+	// Só HTTP/2, para gRPC. São dois transportes de propósito: o Go guarda as conexões HTTP/2 por host e porta,
+	// sem o esquema, e com um só uma chamada grpcs:// poderia sair por uma conexão grpc:// já aberta.
+	h2, h2c       bool
 	ca, cert, key string // PEM
 }
+
+var errNotHTTP2 = errors.New("no HTTP/2")
 
 var tlsFields = []string{"ca", "cert", "key"}
 
 // config monta a configuração. nil quer dizer o padrão do Go.
 func (o tlsOpts) config() (*tls.Config, error) {
-	if o == (tlsOpts{}) {
+	if o == (tlsOpts{h2: o.h2, h2c: o.h2c}) && !o.h2 {
 		return nil, nil
 	}
 	c := &tls.Config{InsecureSkipVerify: o.insecure}
+	if o.h2 {
+		c.VerifyConnection = func(s tls.ConnectionState) error {
+			if s.NegotiatedProtocol != "h2" {
+				return errNotHTTP2
+			}
+			return nil
+		}
+	}
 	if o.ca != "" {
 		// Soma às autoridades do sistema: um redirecionamento para um endereço público continua valendo.
 		pool, err := x509.SystemCertPool()
@@ -118,10 +131,13 @@ func explainHTTP(err error, o tlsOpts) error {
 		return x
 	}
 	var unknown x509.UnknownAuthorityError
+	var rec tls.RecordHeaderError
 	var host x509.HostnameError
 	var bad x509.CertificateInvalidError
 	var check *tls.CertificateVerificationError
 	switch {
+	case errors.As(err, &rec):
+		return x.WithHint(i18n.T("http.hint.tls_plain"))
 	case errors.As(err, &unknown) && o.ca != "":
 		return x.WithHint(i18n.T("http.hint.tls_other_ca"))
 	case errors.As(err, &host):

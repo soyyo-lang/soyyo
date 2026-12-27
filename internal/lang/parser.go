@@ -258,7 +258,7 @@ var foreign = map[string][2]string{
 	"beforeEach": {"before each", "before each { ... }"}, "afterEach": {"after each", "after each { ... }"},
 	"assert": {"check", "check a == b"}, "ensure": {"check", "check a == b"}, "should": {"check", "check a == b"}, "verify": {"check", "check a == b"},
 	"print": {"log", `log "..."`}, "echo": {"log", `log "..."`}, "println": {"log", `log "..."`},
-	"request": {"http", `http { get: "..." }`}, "fetch": {"http", `http { get: "..." }`}, "curl": {"http", `http { get: "..." }`},
+	"request": {"http", `http { get: "..." }`}, "fetch": {"http", `http { get: "..." }`}, "curl": {"http", `http { get: "..." }`}, "grpcurl": {"grpc", `grpc { url: "grpc://...", call: "package.Service/Method" }`},
 	"shell": {"exec", `exec { cmd: "..." }`}, "bash": {"exec", `exec { cmd: "..." }`}, "command": {"exec", `exec { cmd: "..." }`}, "run": {"exec", `exec { cmd: "..." }`},
 	"postgres": {"sql", `sql { url: "...", query: "..." }`}, "mongodb": {"mongo", `mongo { url: "mongodb://...", find: "..." }`}, "db": {"sql", `sql { url: "...", query: "..." }`},
 	"while": {"for", "http for x in list { ... }"}, "loop": {"for", "http for x in list { ... }"}, "foreach": {"for", "http for x in list { ... }"}, "wait": {"eventually", "eventually: 10s"},

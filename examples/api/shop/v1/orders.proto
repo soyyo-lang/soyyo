@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package shop.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service Orders {
+  rpc Create(CreateRequest) returns (Order);
+  rpc Get(GetRequest) returns (Order);
+  // Sends the order now and at each change, and ends when it is paid.
+  rpc Watch(GetRequest) returns (stream Order);
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  NEW = 1;
+  PAID = 2;
+}
+
+message CreateRequest {
+  string item = 1;
+  int32 quantity = 2;
+}
+
+message GetRequest {
+  int64 id = 1;
+}
+
+message Order {
+  int64 id = 1;
+  string item = 2;
+  int32 quantity = 3;
+  double total = 4;
+  Status status = 5;
+  google.protobuf.Timestamp created_at = 6;
+}

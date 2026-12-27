@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- Ação `grpc`: chama métodos sem gerar código, pela reflexão do servidor ou por arquivos `.proto`. Aceita fluxos do servidor, `grpcs://` e certificados. O binário cresce cerca de 3,5 MB
+- Quando falta `expect.status`, a dica mostra o que o servidor respondeu no `grpc`
 - `http` aceita `tls: { ca, cert, key }`: autoridade própria e certificado de cliente (mTLS), em texto PEM. A chave nunca aparece em mensagens e relatórios
 - Cada falha de certificado tem a dica do que fazer: autoridade desconhecida, nome errado, certificado expirado, servidor que pede certificado de cliente ou que não fala TLS
 - Exemplo `16-fixtures`: carrega tabelas e dados de arquivos `.sql` com `script` e `file`, com um banco só para cada cenário

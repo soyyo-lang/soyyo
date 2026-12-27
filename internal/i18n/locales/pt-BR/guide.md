@@ -144,6 +144,41 @@ scenario "guarda o pedido" {
 
 As linhas têm os mesmos tipos em todos os bancos: números, textos, `null`, colunas JSON como objetos e datas como texto que casa com `datetime`, em UTC. Restam três diferenças: o MySQL devolve 0 e 1 para booleanos, colunas binárias vêm como `\x00ff`, e arrays do PostgreSQL vêm como texto, como `{a,b}`. `query` roda um comando; `script` roda vários e não recebe `args`. Uma transação ou um `set` em um passo termina com ele.
 
+## gRPC
+
+```soyyo
+scenario "cria um pedido" {
+  grpc "cria" {
+    url: "grpc://localhost:9090"
+    call: "shop.v1.Orders/Create"
+    headers: { authorization: "Bearer ${secret(env("TOKEN", "tok"))}" }
+    body: { item: "book", quantity: 2 }
+    expect { body: { id: >0, status: "NEW", created_at: datetime } }
+  }
+  grpc "pedido desconhecido" {
+    url: "grpc://localhost:9090"
+    call: "shop.v1.Orders/Get"
+    body: { id: 999 }
+    expect { status: "NOT_FOUND" }
+  }
+}
+```
+
+Não há código para gerar. As mensagens vêm do servidor, se a **reflexão** estiver ligada, ou dos arquivos `.proto`:
+
+| Campo | O que é |
+|---|---|
+| `url` | `grpc://` sem criptografia, `grpcs://` com TLS; os certificados vão em `tls`, como no `http` |
+| `call` | pacote, serviço e método: `"shop.v1.Orders/Create"` |
+| `proto` | `"api/orders.proto"`, para um servidor sem reflexão. Em uma lista, uma pasta é mais um lugar para procurar imports: `["api/orders.proto", "third_party"]` |
+| `count` | em um fluxo, quantas mensagens esperar; sem ele, espera o servidor encerrar |
+
+- **Status:** o nome do código, como `"NOT_FOUND"`. Sem `expect.status`, o passo exige `"OK"`. O texto do erro fica em `message`.
+- **Fluxos do servidor:** as respostas ficam em `messages`, não em `body`. Um fluxo que nunca acaba precisa de `count`.
+- **Valores:** os nomes são os do `.proto`. Enums são textos, `bytes` vem em base64, `Timestamp` casa com `datetime`, e `Duration` se compara com `5s`. Um campo que não veio e tem presença (`optional`, mensagens, `oneof`) é `absent`; os outros vêm com zero ou vazios.
+
+Métodos que recebem um fluxo ainda não são aceitos.
+
 ## MongoDB
 
 ```soyyo

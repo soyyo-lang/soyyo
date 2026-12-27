@@ -11,7 +11,7 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 
 ## Decisões
 
-- **Dependências só para bancos, Redis, Kafka e RabbitMQ, e só em Go puro** (pgx/v5/stdlib, go-sql-driver/mysql, modernc.org/sqlite, go-redis, mongo-driver/v2, franz-go, amqp091-go): o binário tem de compilar com `CGO_ENABLED=0` para todas as plataformas. O envio de OTLP é próprio. Não acrescente um módulo sem perguntar.
+- **Dependências só para bancos, Redis, Kafka, RabbitMQ e protobuf, e só em Go puro** (pgx/v5/stdlib, go-sql-driver/mysql, modernc.org/sqlite, go-redis, mongo-driver/v2, franz-go, amqp091-go, google.golang.org/protobuf, protocompile): o binário tem de compilar com `CGO_ENABLED=0` para todas as plataformas. O envio de OTLP é próprio, e o gRPC vai pelo HTTP/2 do `net/http`, sem grpc-go. Não acrescente um módulo sem perguntar.
 - Plugins recebem só as variáveis de `pluginEnvNames`. Não acrescente à lista nada que possa guardar segredo.
 - Toda ação que se conecta a um serviço recebe o endereço em `url`.
 - Os bancos passam por `database/sql` em `internal/engine/sql.go`. O começo da `url` escolhe o driver (`schemes`), `target` traduz a URL e `sqlValue` iguala os tipos.

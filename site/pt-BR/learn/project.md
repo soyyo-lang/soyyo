@@ -87,6 +87,6 @@ O `soyyo run` sai com 1 se um teste falhar e com 2 se um arquivo tiver erro, ent
 Daqui em diante, siga pelo que você precisa:
 
 - **Resolver uma tarefa:** as [receitas](/pt-BR/recipes), como testar com um banco, uma fila ou um programa.
-- **Testar algo além de HTTP:** [bancos de dados](/pt-BR/guide/databases), [MongoDB](/pt-BR/guide/mongodb), [Kafka](/pt-BR/guide/kafka), [RabbitMQ](/pt-BR/guide/rabbitmq).
+- **Testar algo além de HTTP:** [gRPC](/pt-BR/guide/grpc), [bancos de dados](/pt-BR/guide/databases), [MongoDB](/pt-BR/guide/mongodb), [Kafka](/pt-BR/guide/kafka), [RabbitMQ](/pt-BR/guide/rabbitmq).
 - **Consultar:** as [ações](/pt-BR/reference/actions), as [funções e tipos](/pt-BR/reference/functions) e a [linha de comando](/pt-BR/reference/cli).
 - **Escrever mais rápido:** configure [seu editor e seu assistente de IA](/pt-BR/editors).

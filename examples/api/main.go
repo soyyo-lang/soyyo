@@ -64,18 +64,13 @@ func main() {
 		}
 		send(w, 200, map[string]string{"user": c.Value})
 	})
-	http.HandleFunc("POST /orders", private(func(w http.ResponseWriter, r *http.Request) {
-		var o order
-		if json.NewDecoder(r.Body).Decode(&o) != nil || o.Item == "" || o.Quantity < 1 {
-			send(w, 422, map[string]string{"error": "item and quantity are required"})
-			return
-		}
+	create := func(o order) order {
 		mu.Lock()
+		defer mu.Unlock()
 		next++
 		o.ID, o.Total, o.Status, o.CreatedAt = next, float64(o.Quantity)*10, "new", time.Now()
 		db[o.ID] = &o
 		n := o.ID
-		mu.Unlock()
 		time.AfterFunc(500*time.Millisecond, func() { // the payment is confirmed later
 			mu.Lock()
 			if x := db[n]; x != nil {
@@ -83,7 +78,23 @@ func main() {
 			}
 			mu.Unlock()
 		})
-		send(w, 201, o)
+		return o
+	}
+	find := func(id int) (order, bool) {
+		mu.Lock()
+		defer mu.Unlock()
+		if o := db[id]; o != nil {
+			return *o, true
+		}
+		return order{}, false
+	}
+	http.HandleFunc("POST /orders", private(func(w http.ResponseWriter, r *http.Request) {
+		var o order
+		if json.NewDecoder(r.Body).Decode(&o) != nil || o.Item == "" || o.Quantity < 1 {
+			send(w, 422, map[string]string{"error": "item and quantity are required"})
+			return
+		}
+		send(w, 201, create(o))
 	}))
 	http.HandleFunc("GET /orders", private(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
@@ -97,9 +108,7 @@ func main() {
 		send(w, 200, map[string]any{"orders": l, "count": len(l)})
 	}))
 	http.HandleFunc("GET /orders/{id}", private(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		defer mu.Unlock()
-		if o := db[id(r)]; o != nil {
+		if o, ok := find(id(r)); ok {
 			send(w, 200, o)
 			return
 		}
@@ -163,5 +172,10 @@ func main() {
 		send(w, 200, map[string]string{"client": r.TLS.PeerCertificates[0].Subject.CommonName})
 	}))
 	http.HandleFunc("GET /mtls", func(w http.ResponseWriter, r *http.Request) { send(w, 200, mutual) })
-	log.Fatal(http.ListenAndServe(*addr, nil))
+
+	// HTTP and gRPC on the same port.
+	srv := &http.Server{Addr: *addr, Handler: startGRPC(create, find).Wrap(http.DefaultServeMux), Protocols: new(http.Protocols)}
+	srv.Protocols.SetHTTP1(true)
+	srv.Protocols.SetUnencryptedHTTP2(true)
+	log.Fatal(srv.ListenAndServe())
 }

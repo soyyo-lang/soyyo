@@ -24,7 +24,7 @@ soyyo check           # confere sem executar
 soyyo docs            # a linguagem inteira, boa para ler ou dar a uma IA
 ```
 
-`sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `url` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`. `mongo` lê e grava documentos. `kafka` e `rabbitmq` publicam e esperam mensagens.
+`sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `url` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`. `mongo` lê e grava documentos. `kafka` e `rabbitmq` publicam e esperam mensagens. `grpc` chama um método sem gerar código.
 
 A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 15 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
 
@@ -60,7 +60,7 @@ mise run build        # gera ./soyyo
 mise tasks            # todas as tarefas
 ```
 
-Sem o mise, basta Go 1.26 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os clientes de bancos (inclusive MongoDB), Redis, Kafka e RabbitMQ, todos em Go puro; o binário não precisa de nada instalado.
+Sem o mise, basta Go 1.26 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os clientes de bancos (inclusive MongoDB), Redis, Kafka e RabbitMQ, e as bibliotecas de protobuf para o gRPC, todos em Go puro; o binário não precisa de nada instalado.
 
 Para publicar uma versão, envie uma tag `v0.5.0`: o GitHub Actions compila para todas as plataformas e cria a release.
 

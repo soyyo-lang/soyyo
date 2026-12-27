@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net"
 	"net/http"
@@ -58,6 +59,10 @@ func init() {
 			in:      append(slices.Clone(verbs), "query", "headers", "body", "form", "multipart", "auth", "follow", "tls", "insecure"),
 			out:     []string{"status", "headers", "body", "text", "time", "size"},
 			example: "http \"creates an order\" {\n  post: \"${base}/orders\"\n  body: { item: \"book\" }\n  expect { status: 201, body.id: int }\n}"},
+		"grpc": {run: doGRPC, implicitField: "status", implicit: "OK", oneOf: []string{"call"},
+			in:      []string{"url", "call", "body", "headers", "proto", "count", "tls", "insecure"},
+			out:     []string{"status", "message", "body", "messages", "count", "headers", "trailers", "time"},
+			example: "grpc \"creates an order\" {\n  url: \"grpc://localhost:9090\"\n  call: \"shop.v1.Orders/Create\"\n  body: { item: \"book\" }\n  expect { body: { id: int } }\n}"},
 		"exec": {run: doExec, implicitField: "code", implicit: int64(0), oneOf: []string{"cmd"},
 			in:      []string{"cmd", "env", "dir", "stdin", "background"},
 			out:     []string{"code", "out", "err", "json", "pid", "time"},
@@ -304,28 +309,8 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	}
 	c.step.Request = method + " " + u.String() + "\n" + headerText(req.Header) + bodyText(body, ctype)
 
-	// Os ganchos do httptrace podem rodar em outra goroutine, mesmo depois da resposta.
-	var mu sync.Mutex
-	phases := map[string]float64{}
-	var dns, conn, tlsT, wrote time.Time
-	mark := func(t *time.Time) { mu.Lock(); *t = time.Now(); mu.Unlock() }
-	end := func(n string, t *time.Time) {
-		mu.Lock()
-		if !t.IsZero() {
-			phases[n] += ms(time.Since(*t))
-		}
-		mu.Unlock()
-	}
-	req = req.WithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
-		DNSStart:             func(httptrace.DNSStartInfo) { mark(&dns) },
-		DNSDone:              func(httptrace.DNSDoneInfo) { end("dns", &dns) },
-		ConnectStart:         func(string, string) { mark(&conn) },
-		ConnectDone:          func(string, string, error) { end("connect", &conn) },
-		TLSHandshakeStart:    func() { mark(&tlsT) },
-		TLSHandshakeDone:     func(tls.ConnectionState, error) { end("tls", &tlsT) },
-		WroteRequest:         func(httptrace.WroteRequestInfo) { mark(&wrote) },
-		GotFirstResponseByte: func() { end("server", &wrote) },
-	}))
+	tctx, phases := tracePhases(ctx)
+	req = req.WithContext(tctx)
 	t0 := time.Now()
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -341,13 +326,8 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		return nil, i18n.E("response.too_large", "max", "64 MB")
 	}
 	total := time.Since(t0)
-	mu.Lock()
-	phases["download"] = ms(time.Since(tb))
-	c.step.Phases = map[string]float64{}
-	for k, v := range phases {
-		c.step.Phases[k] = v
-	}
-	mu.Unlock()
+	c.step.Phases = phases()
+	c.step.Phases["download"] = ms(time.Since(tb))
 	hs := NewObj()
 	for _, k := range sortedKeys(resp.Header) {
 		hs.Set(strings.ToLower(k), strings.Join(resp.Header[k], ", "))
@@ -363,6 +343,36 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	c.step.Response = resp.Status + "\n" + headerText(resp.Header) + bodyText(data, ct)
 	c.step.Attrs = map[string]any{"http.request.method": method, "url.full": u.Redacted(), "server.address": u.Hostname(), "http.response.status_code": int64(resp.StatusCode)}
 	return NewObj("status", int64(resp.StatusCode), "headers", hs, "body", parsed, "text", string(data), "time", total, "size", int64(len(data))), nil
+}
+
+// tracePhases mede cada etapa da conexão. A função devolvida copia o que foi medido até ali.
+func tracePhases(ctx context.Context) (context.Context, func() map[string]float64) {
+	// Os ganchos do httptrace podem rodar em outra goroutine, mesmo depois da resposta.
+	var mu sync.Mutex
+	phases := map[string]float64{}
+	var dns, conn, tlsT, wrote time.Time
+	mark := func(t *time.Time) { mu.Lock(); *t = time.Now(); mu.Unlock() }
+	end := func(n string, t *time.Time) {
+		mu.Lock()
+		if !t.IsZero() {
+			phases[n] += ms(time.Since(*t))
+		}
+		mu.Unlock()
+	}
+	return httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
+			DNSStart:             func(httptrace.DNSStartInfo) { mark(&dns) },
+			DNSDone:              func(httptrace.DNSDoneInfo) { end("dns", &dns) },
+			ConnectStart:         func(string, string) { mark(&conn) },
+			ConnectDone:          func(string, string, error) { end("connect", &conn) },
+			TLSHandshakeStart:    func() { mark(&tlsT) },
+			TLSHandshakeDone:     func(tls.ConnectionState, error) { end("tls", &tlsT) },
+			WroteRequest:         func(httptrace.WroteRequestInfo) { mark(&wrote) },
+			GotFirstResponseByte: func() { end("server", &wrote) },
+		}), func() map[string]float64 {
+			mu.Lock()
+			defer mu.Unlock()
+			return maps.Clone(phases)
+		}
 }
 
 var hiddenHeaders = []string{"Authorization", "Cookie", "Set-Cookie", "X-Api-Key", "Proxy-Authorization"}

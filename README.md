@@ -35,7 +35,7 @@ soyyo check           # checks without running
 soyyo docs            # the whole language, good to read or to hand to an AI
 ```
 
-`sql` works with PostgreSQL, MySQL and SQLite: the start of `url` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `mongo` reads and writes documents. `kafka` and `rabbitmq` publish and wait for messages.
+`sql` works with PostgreSQL, MySQL and SQLite: the start of `url` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `mongo` reads and writes documents. `kafka` and `rabbitmq` publish and wait for messages. `grpc` calls a method with no code to generate.
 
 The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 15 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
 
@@ -91,7 +91,7 @@ mise run build        # creates ./soyyo
 mise tasks            # every task
 ```
 
-Without mise, Go 1.26 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the clients for databases (MongoDB included), Redis, Kafka and RabbitMQ, all in pure Go, so the binary needs nothing installed.
+Without mise, Go 1.26 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the clients for databases (MongoDB included), Redis, Kafka and RabbitMQ, and the protobuf libraries for gRPC, all in pure Go, so the binary needs nothing installed.
 
 To publish a version, push a tag such as `v0.5.0`: GitHub Actions builds for every platform and creates the release.
 

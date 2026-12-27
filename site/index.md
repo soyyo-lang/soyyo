@@ -10,7 +10,7 @@ hero:
     - { theme: alt, text: See the recipes, link: /recipes }
 features:
   - title: Real services
-    details: HTTP, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP and any command.
+    details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP and any command.
   - title: Mistakes found before running
     details: soyyo check reports every wrong name, field and argument at once, with a hint for each.
   - title: Fast, without sleep

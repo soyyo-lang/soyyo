@@ -387,6 +387,94 @@
     "message": "the connection dropped while reading the response: {err}",
     "hint": "the service may have crashed mid-response; look at its logs"
   },
+  "grpc.bad_url": {
+    "message": "{url} is not a gRPC address",
+    "hint": "write grpc://localhost:9090, or grpcs:// if the server uses TLS"
+  },
+  "grpc.bad_call": {
+    "message": "\"{call}\" does not say which method to call",
+    "hint": "write the service with its package, a slash and the method: call: \"shop.v1.Orders/Create\""
+  },
+  "grpc.tls_plain": {
+    "message": "tls has no effect with grpc://, which does not encrypt",
+    "hint": "use url: \"grpcs://{host}\""
+  },
+  "grpc.not_http2": {
+    "message": "{address} answers, but does not speak gRPC",
+    "hint": "check the port: it may be the one for HTTP or REST"
+  },
+  "grpc.http_answer": {
+    "message": "{address} answered HTTP {status}, not gRPC",
+    "hint": "check the port; if there is a proxy in front, it must forward gRPC"
+  },
+  "grpc.no_status": {
+    "message": "the server ended the call without a gRPC status",
+    "hint": "if there is a proxy in front, check that it forwards the HTTP/2 trailers"
+  },
+  "grpc.compressed": {
+    "message": "the server sent a compressed message, which soyyo did not ask for",
+    "hint": "turn off forced compression on the server for the tests"
+  },
+  "grpc.no_reflection": {
+    "message": "{address} does not describe its services: reflection is off",
+    "hint": "turn reflection on in the server, or say where the service is defined: proto: \"api/orders.proto\""
+  },
+  "grpc.reflection_failed": {
+    "message": "the server did not describe its services: {status} {err}",
+    "hint": "if it asks for a login, pass it in headers; or use proto: \"api/orders.proto\""
+  },
+  "grpc.no_service": {
+    "message": "there is no service {service}",
+    "hint": "check the package and the name in call"
+  },
+  "grpc.no_method": {
+    "message": "{service} has no method {method}",
+    "hint": "check the name in call"
+  },
+  "grpc.client_stream": {
+    "message": "{method} receives a stream, which is not supported yet",
+    "hint": "use a method that receives one message; for this one, exec with grpcurl"
+  },
+  "grpc.count_unary": {
+    "message": "count is for methods that answer with a stream, and {method} answers once",
+    "hint": "remove count"
+  },
+  "grpc.missing": {
+    "message": "expected {count} messages, but the server sent {found} and ended the stream",
+    "hint": "check the data of the test, or lower count"
+  },
+  "grpc.no_field": {
+    "message": "{path}: {message} has no field {name}",
+    "hint": "check the names in the .proto"
+  },
+  "grpc.want_object": {
+    "message": "{path} must be an object with the fields of {message}, but it is {type}",
+    "hint": "write { field: value }"
+  },
+  "grpc.bad_body": {
+    "message": "body does not fit {message}: {err}",
+    "hint": "compare the types with the .proto"
+  },
+  "grpc.bad_answer": {
+    "message": "can't read the answer as {message}: {err}",
+    "hint": "the server may be running another version of the .proto"
+  },
+  "grpc.bad_descriptor": {
+    "message": "can't use the description that the server sent: {err}",
+    "hint": "use proto: \"api/orders.proto\" to skip reflection"
+  },
+  "grpc.proto_no_file": {
+    "message": "proto has only folders",
+    "hint": "include the file that defines the service: proto: [\"api/orders.proto\", \"third_party\"]"
+  },
+  "grpc.proto_import": {
+    "message": "can't find the import {name}",
+    "hint": "include in proto the folder where it starts: proto: [\"api/orders.proto\", \"third_party\"]"
+  },
+  "grpc.proto_error": {
+    "message": "the .proto has an error: {err}",
+    "hint": "fix it at the line shown"
+  },
   "response.too_large": {
     "message": "the response is larger than {max}",
     "hint": "ask for less data, with paging or a filter"

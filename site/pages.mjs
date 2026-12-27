@@ -8,7 +8,7 @@ const read = (p) => readFileSync(new URL(p, root), 'utf8').replaceAll('\r\n', '\
 const repo = 'https://github.com/soyyo-lang/soyyo';
 
 // Uma por seção do guia, na ordem; a primeira é a introdução. O endereço é igual nos dois idiomas.
-const slugs = ['language', 'structure', 'steps', 'https', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'assertions', 'reuse', 'data-driven',
+const slugs = ['language', 'structure', 'steps', 'https', 'grpc', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'assertions', 'reuse', 'data-driven',
   'parallelism', 'performance', 'options', 'values', 'plugins', 'running', 'messages', 'good-practices'];
 
 const langs = {
