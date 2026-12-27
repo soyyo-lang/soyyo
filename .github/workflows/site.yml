@@ -32,7 +32,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.workflow_run.head_sha }} # vazio quando é manual: fica a main
-      - uses: jdx/mise-action@v5.2.4
+      - uses: jdx/mise-action@v5.6.2
         with: { cache: false }
       - run: mise run site:build
       - uses: actions/upload-pages-artifact@v5

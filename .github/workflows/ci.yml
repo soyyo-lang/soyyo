@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@v5.2.4
+      - uses: jdx/mise-action@v5.6.2
       - run: mise run check
 
   # A suíte em Go usa comandos de Unix; no Windows confere só o binário.
@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@v5.2.4
+      - uses: jdx/mise-action@v5.6.2
       - run: mise exec -- go build -o soyyo.exe .
       - run: ./soyyo.exe check examples testdata/smoke internal/i18n/locales
       - run: mise exec -- ./soyyo.exe run testdata/smoke -v
@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@v5.2.4
+      - uses: jdx/mise-action@v5.6.2
       - run: mise run examples
 
   extension:
@@ -87,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@v5.2.4
+      - uses: jdx/mise-action@v5.6.2
       - run: mise run ext:build
       - run: mise run grammar && git diff --exit-code -- editors
 
@@ -98,7 +98,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: jdx/mise-action@v5.2.4
+      - uses: jdx/mise-action@v5.6.2
       - run: mise run site:build
 
   # Compila como o Zed faz: gramática lida do git e código Rust em WebAssembly.
