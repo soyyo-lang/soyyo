@@ -44,26 +44,31 @@ run = [
 ]
 
 [tasks."infra:up"]
-description = "Sobe Postgres, MySQL, MongoDB, Kafka, RabbitMQ, Redis e Jaeger para os exemplos (Docker)"
-run = ["docker compose up -d --wait", "echo 'Traces dos testes: http://localhost:16686/search?service=soyyo&limit=200&lookback=1h'"]
+description = "Sobe Postgres, MySQL, MongoDB, Kafka, RabbitMQ, Redis e OpenObserve para os exemplos (Docker)"
+run = ["docker compose up -d --wait", { task = "openobserve:up" }]
 
 [tasks."infra:down"]
 description = "Derruba os serviços de infra:up e apaga os dados deles"
 run = "docker compose down -v"
 
-[tasks."jaeger:up"]
-description = "Sobe só o Jaeger; depois rode soyyo run ... --otel http://localhost:4318"
-run = ["docker compose up -d --wait jaeger", "echo 'Traces dos testes: http://localhost:16686/search?service=soyyo&limit=200&lookback=1h'"]
+[tasks."openobserve:up"]
+description = "Sobe só o OpenObserve, que recebe os traces e as métricas dos testes"
+run = [
+  "docker compose up -d --wait openobserve",
+  "curl -fsS -o /dev/null --retry 60 --retry-delay 1 --retry-all-errors --silent http://localhost:5080/healthz",
+  "echo 'Traces dos testes: http://localhost:5080/web/traces?org_identifier=default'",
+  "echo 'Entre com root@example.com e a senha Soyyo-local-1'",
+]
 
 [tasks.examples]
 description = "Executa examples/; sem DATABASE_URL, MYSQL_URL, KAFKA_BROKERS, RABBITMQ_URL, MONGO_URL e REDIS_URL, pula esses serviços"
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
 [tasks."examples:infra"]
-description = "Sobe os serviços de infra:up, executa examples/ com eles e envia os traces ao Jaeger"
+description = "Sobe os serviços de infra:up, executa examples/ com eles e envia os traces e as métricas ao OpenObserve"
 depends = ["infra:up"]
 # Senhas só dos contêineres locais de compose.yaml.
-env = { DATABASE_URL = "postgres://postgres:soyyo@localhost:5432/postgres", MYSQL_URL = "mysql://root:soyyo@localhost:3306/soyyo", KAFKA_BROKERS = "localhost:9092", RABBITMQ_URL = "amqp://guest:guest@localhost:5672", MONGO_URL = "mongodb://localhost:27017/soyyo", REDIS_URL = "redis://localhost:6379/0", OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318" }
+env = { DATABASE_URL = "postgres://postgres:soyyo@localhost:5432/postgres", MYSQL_URL = "mysql://root:soyyo@localhost:3306/soyyo", KAFKA_BROKERS = "localhost:9092", RABBITMQ_URL = "amqp://guest:guest@localhost:5672", MONGO_URL = "mongodb://localhost:27017/soyyo", REDIS_URL = "redis://localhost:6379/0", OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:5080/api/default", OTEL_EXPORTER_OTLP_HEADERS = "Authorization=Basic%20cm9vdEBleGFtcGxlLmNvbTpTb3l5by1sb2NhbC0x" }
 run = "go run . run examples --report html=out/exemplos.html --report json=out/exemplos.json"
 
 [tasks."ext:build"]

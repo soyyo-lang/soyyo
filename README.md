@@ -77,7 +77,7 @@ The comparison uses p95 when both sides have 20 samples or more, and the median 
 
 - One trace per scenario, one span per step. `http` sends `traceparent`; `exec` and plugins receive `TRACEPARENT`. This way the trace of the test includes the spans of your application.
 - Metrics: `soyyo.scenario.duration`, `soyyo.step.duration`, `soyyo.scenarios`, `soyyo.checks`, `soyyo.step.retries`.
-- A destination that only takes traces, such as Jaeger, works too: the metrics are left out. In this repository, `mise run jaeger:up` starts one.
+- A destination that only takes traces, such as Jaeger, works too: the metrics are left out. In this repository, `mise run openobserve:up` starts OpenObserve, which takes both; the variables are in `.env.example`.
 - If the pipeline sets `TRACEPARENT`, each scenario gets a link to it.
 
 ## Developing

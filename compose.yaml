@@ -1,4 +1,4 @@
-# Serviços para os exemplos 10 (bancos), 13 (Kafka), 14 (RabbitMQ) e 15 (MongoDB), e o Jaeger, que recebe os traces dos testes.
+# Serviços para os exemplos 10 (bancos), 13 (Kafka), 14 (RabbitMQ) e 15 (MongoDB), e o OpenObserve, que recebe os traces e as métricas dos testes.
 # Os valores combinam com .env.example.
 services:
   postgres:
@@ -52,6 +52,13 @@ services:
       test: ["CMD", "redis-cli", "ping"]
       interval: 1s
       retries: 30
-  jaeger: # telas em http://localhost:16686; guarda em memória, então parar o contêiner apaga os traces
-    image: jaegertracing/jaeger:2.22.0
-    ports: ["127.0.0.1:16686:16686", "127.0.0.1:4318:4318"]
+  openobserve: # telas em http://localhost:5080; sem volume, então `docker compose down` apaga os dados
+    image: openobserve/openobserve:v1.3.0
+    environment:
+      ZO_ROOT_USER_EMAIL: root@example.com
+      # o OpenObserve exige maiúscula, minúscula, número e símbolo
+      ZO_ROOT_USER_PASSWORD: Soyyo-local-1
+      ZO_DATA_DIR: /data
+      ZO_TELEMETRY: "false" # não envia dados de uso ao fabricante
+    ports: ["127.0.0.1:5080:5080"]
+    # sem healthcheck: a imagem não tem shell nem curl; quem espera por ele é a tarefa do mise
