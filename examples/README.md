@@ -16,7 +16,7 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [02-shapes](02-shapes.soyyo) | everything an assertion can say; needs no server |
 | [03-reuse](03-reuse.soyyo) | components, modules and automatic cleanup |
 | [04-data-driven](04-data-driven.soyyo) | one scenario for many inputs, inline or from a JSON file |
-| [05-http](05-http.soyyo) | query, headers, authentication, forms, upload, cookies, redirects, tracing |
+| [05-http](05-http.soyyo) | query, headers, authentication, forms, upload, cookies, redirects, tracing, client certificates (mTLS) |
 | [06-waiting-and-parallel](06-waiting-and-parallel.soyyo) | `eventually`, `tcp`, `parallel`, `timeout` |
 | [07-order-and-locks](07-order-and-locks.soyyo) | `serial`, `lock`, `before each` |
 | [08-performance](08-performance.soyyo) | `repeat` and limits on p50, p95 and errors |

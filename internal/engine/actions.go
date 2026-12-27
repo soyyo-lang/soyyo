@@ -55,7 +55,7 @@ var actions map[string]*action
 func init() {
 	actions = map[string]*action{
 		"http": {run: doHTTP, implicitField: "status", implicit: cmpC{op: "<", v: int64(400)}, oneOf: verbs,
-			in:      append(slices.Clone(verbs), "query", "headers", "body", "form", "multipart", "auth", "follow", "insecure"),
+			in:      append(slices.Clone(verbs), "query", "headers", "body", "form", "multipart", "auth", "follow", "tls", "insecure"),
 			out:     []string{"status", "headers", "body", "text", "time", "size"},
 			example: "http \"creates an order\" {\n  post: \"${base}/orders\"\n  body: { item: \"book\" }\n  expect { status: 201, body.id: int }\n}"},
 		"exec": {run: doExec, implicitField: "code", implicit: int64(0), oneOf: []string{"cmd"},
@@ -286,7 +286,11 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 		}
 		req.Header.Set(k, Text(h.M[k]))
 	}
-	insecure, err := boolField(f, "insecure", false)
+	secure, err := c.x.eng.tlsField(f)
+	if err != nil {
+		return nil, err
+	}
+	tr, err := c.x.eng.transport(secure)
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +298,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	cl := &http.Client{Transport: c.x.eng.transport(insecure), Jar: c.x.jar}
+	cl := &http.Client{Transport: tr, Jar: c.x.jar}
 	if !follow {
 		cl.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	}
@@ -325,7 +329,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	t0 := time.Now()
 	resp, err := cl.Do(req)
 	if err != nil {
-		return nil, explain(err)
+		return nil, explainHTTP(err, secure)
 	}
 	defer resp.Body.Close()
 	tb := time.Now()

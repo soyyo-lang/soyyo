@@ -110,6 +110,7 @@
   "action.http.in.multipart": "objeto; valores como \"@caminho\" enviam arquivos",
   "action.http.in.auth": "{ bearer: token } ou { basic: [usuario, senha] }",
   "action.http.in.follow": "false para não seguir redirecionamentos",
+  "action.http.in.tls": "{ ca, cert, key } em PEM: ca confia em mais uma autoridade; cert e key identificam o cliente (mTLS)",
   "action.http.in.insecure": "true para aceitar certificado inválido",
   "action.http.out.status": "int",
   "action.http.out.headers": "objeto com nomes em minúsculas",
@@ -430,5 +431,12 @@
   "sqlite.hint.5": "outro programa ou passo está escrevendo neste arquivo; dê a estes cenários o mesmo lock, para rodarem um por vez",
   "sqlite.hint.14": "não consegui abrir {file}; confira se a pasta dele existe",
   "sqlite.hint.26": "{file} existe, mas não é um banco SQLite",
-  "sqlite.hint.8": "{file} só permite leitura; confira as permissões"
+  "sqlite.hint.8": "{file} só permite leitura; confira as permissões",
+  "http.hint.tls_ca": "para um certificado de autoridade própria, acrescente tls: { ca: file(\"ca.pem\") }; para não verificar, insecure: true",
+  "http.hint.tls_other_ca": "a autoridade em tls.ca não emitiu este certificado: confira o arquivo, e se o servidor envia os certificados intermediários",
+  "http.hint.tls_host": "chame o servidor por um nome que esteja no certificado dele, ou emita um que inclua este endereço",
+  "http.hint.tls_expired": "renove o certificado do servidor, e confira o relógio desta máquina",
+  "http.hint.tls_plain": "confira a porta, ou use http:// em vez de https://",
+  "http.hint.tls_cert": "o servidor não aceita o certificado em tls.cert: confira quem o emitiu, se ele expirou e se serve para cliente",
+  "http.tls_plain": "o servidor não respondeu em TLS"
 }

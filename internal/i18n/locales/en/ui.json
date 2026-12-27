@@ -110,6 +110,7 @@
   "action.http.in.multipart": "object; values like \"@path\" send files",
   "action.http.in.auth": "{ bearer: token } or { basic: [user, password] }",
   "action.http.in.follow": "false to not follow redirects",
+  "action.http.in.tls": "{ ca, cert, key } in PEM: ca trusts one more authority; cert and key identify the client (mTLS)",
   "action.http.in.insecure": "true to accept an invalid certificate",
   "action.http.out.status": "int",
   "action.http.out.headers": "object with lowercase names",
@@ -430,5 +431,12 @@
   "sqlite.hint.5": "another program or step is writing to this file; give these scenarios the same lock, so they run one at a time",
   "sqlite.hint.14": "could not open {file}; check that its folder exists",
   "sqlite.hint.26": "{file} exists, but is not a SQLite database",
-  "sqlite.hint.8": "{file} is read-only; check its permissions"
+  "sqlite.hint.8": "{file} is read-only; check its permissions",
+  "http.hint.tls_ca": "for a certificate from your own authority, add tls: { ca: file(\"ca.pem\") }; to skip the check, insecure: true",
+  "http.hint.tls_other_ca": "the authority in tls.ca did not issue this certificate: check the file, and whether the server sends the intermediate certificates",
+  "http.hint.tls_host": "call the server by a name that is in its certificate, or issue one that includes this address",
+  "http.hint.tls_expired": "renew the certificate of the server, and check the clock of this machine",
+  "http.hint.tls_plain": "check the port, or use http:// instead of https://",
+  "http.hint.tls_cert": "the server does not accept the certificate in tls.cert: check who issued it, whether it expired and whether it is for a client",
+  "http.tls_plain": "the server did not answer in TLS"
 }

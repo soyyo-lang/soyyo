@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"crypto/rand"
-	"crypto/tls"
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
@@ -56,7 +55,7 @@ type Engine struct {
 	secrets map[string]bool
 	redact  *strings.Replacer
 	trMu    sync.Mutex
-	trs     map[bool]*http.Transport
+	trs     map[tlsOpts]*http.Transport
 	dbMu    sync.Mutex
 	dbs     map[string]*sql.DB
 	kafkas  map[string]*kafkaConn
@@ -82,27 +81,31 @@ func New(o Options) *Engine {
 		o.Timeout = 30 * time.Second
 	}
 	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
-		trs: map[bool]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
+		trs: map[tlsOpts]*http.Transport{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
 	}
 	return e
 }
 
-func (e *Engine) transport(insecure bool) *http.Transport {
+func (e *Engine) transport(o tlsOpts) (*http.Transport, error) {
 	e.trMu.Lock()
 	defer e.trMu.Unlock()
-	t := e.trs[insecure]
+	t := e.trs[o]
 	if t == nil {
+		cfg, err := o.config()
+		if err != nil {
+			return nil, err
+		}
 		t = http.DefaultTransport.(*http.Transport).Clone()
 		t.MaxIdleConnsPerHost = max(16, e.opt.Parallel*2)
 		t.MaxIdleConns = 512
-		if insecure {
-			t.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		if cfg != nil {
+			t.TLSClientConfig = cfg
 		}
-		e.trs[insecure] = t
+		e.trs[o] = t
 	}
-	return t
+	return t, nil
 }
 
 // addSecret registra o valor e as formas em que ele costuma vazar.

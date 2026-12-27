@@ -359,6 +359,30 @@
     "message": "I don't understand this auth",
     "hint": "use { bearer: token } or { basic: [user, password] }"
   },
+  "http.tls_field": {
+    "message": "tls has no field {name}",
+    "hint": "tls takes ca, cert and key"
+  },
+  "http.tls_pem": {
+    "message": "tls.{field} is not a PEM text",
+    "hint": "pass the content of the file, not its path: {field}: file(\"{field}.pem\")"
+  },
+  "http.tls_no_key": {
+    "message": "tls has cert, but not the key that goes with it",
+    "hint": "add key: secret(file(\"client.key\"))"
+  },
+  "http.tls_no_cert": {
+    "message": "tls has key, but not the certificate that goes with it",
+    "hint": "add cert: file(\"client.pem\")"
+  },
+  "http.tls_encrypted": {
+    "message": "the key in tls.key is protected by a passphrase",
+    "hint": "make a copy without it, only for the tests: openssl pkey -in client.key -out test.key"
+  },
+  "http.tls_pair": {
+    "message": "can't use the client certificate: {err}",
+    "hint": "check that cert and key come from the same pair, both in PEM"
+  },
   "http.read_body": {
     "message": "the connection dropped while reading the response: {err}",
     "hint": "the service may have crashed mid-response; look at its logs"
@@ -749,7 +773,11 @@
   },
   "net.tls": {
     "message": "can't establish a secure connection: {err}",
-    "hint": "for a self-signed certificate in a test environment, add insecure: true"
+    "hint": "check that the certificate is valid for this address and comes from an authority that this machine trusts"
+  },
+  "net.tls_refused": {
+    "message": "the server refused the secure connection: {err}",
+    "hint": "if it asks for a client certificate, add tls: { cert: file(\"client.pem\"), key: secret(file(\"client.key\")) }"
   },
   "net.closed": {
     "message": "the server closed the connection without answering",

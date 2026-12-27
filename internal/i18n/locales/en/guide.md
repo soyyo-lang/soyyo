@@ -86,6 +86,35 @@ The first step that fails ends the scenario. An `expect` shows every difference 
 
 **Defaults that avoid tests passing by mistake:** without `expect.status`, `http` requires status < 400; without `expect.code`, `exec` requires code 0.
 
+## HTTPS and certificates
+
+With a public certificate there is nothing to do. For an internal service, tell which authority issued its certificate; if it asks who is calling (mTLS), add yours:
+
+```soyyo
+scenario "calls an internal service" {
+  http {
+    get: "https://orders.internal/health"
+    tls: {
+      ca: file("certs/ca.pem")
+      cert: file("certs/client.pem")
+      key: secret(file("certs/client.key"))
+    }
+  }
+}
+```
+
+| Field | What it is |
+|---|---|
+| `ca` | an authority to trust, besides the ones of the system |
+| `cert` | the certificate that identifies the client |
+| `key` | its key, without a passphrase; may be left out if it is in the same text as `cert` |
+
+All of them are PEM text, not paths: read a file with `file(...)`, or a variable of the CI with `env(...)`. The key never shows up in messages and reports.
+
+To use the same certificates in many steps, keep them in a `let`: `let internal = { ca: file("certs/ca.pem") }`, and then `tls: internal`.
+
+`insecure: true` turns the check of the server off. Prefer `ca`: with it, the test also notices an expired certificate or one with the wrong name.
+
 ## Databases
 
 `sql` works with PostgreSQL, MySQL and SQLite. The start of `url` picks the database:

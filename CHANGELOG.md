@@ -2,6 +2,8 @@
 
 ## Não lançado
 
+- `http` aceita `tls: { ca, cert, key }`: autoridade própria e certificado de cliente (mTLS), em texto PEM. A chave nunca aparece em mensagens e relatórios
+- Cada falha de certificado tem a dica do que fazer: autoridade desconhecida, nome errado, certificado expirado, servidor que pede certificado de cliente ou que não fala TLS
 - Exemplo `16-fixtures`: carrega tabelas e dados de arquivos `.sql` com `script` e `file`, com um banco só para cada cenário
 - `--otel` funciona com o Jaeger sem aviso de erro: um destino que não recebe métricas fica só com os traces
 - `mise run examples:infra` sobe o OpenObserve e envia para ele os traces e as métricas; `mise run openobserve:up` sobe só ele

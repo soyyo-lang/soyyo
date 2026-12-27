@@ -159,5 +159,9 @@ func main() {
 		send(w, 200, map[string]any{"method": r.Method, "query": r.URL.Query(), "form": form, "files": files, "basic_user": user,
 			"traceparent": r.Header.Get("Traceparent"), "language": r.Header.Get("Accept-Language")})
 	})
+	mutual := startMutualTLS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		send(w, 200, map[string]string{"client": r.TLS.PeerCertificates[0].Subject.CommonName})
+	}))
+	http.HandleFunc("GET /mtls", func(w http.ResponseWriter, r *http.Request) { send(w, 200, mutual) })
 	log.Fatal(http.ListenAndServe(*addr, nil))
 }

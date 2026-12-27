@@ -359,6 +359,30 @@
     "message": "não entendi este auth",
     "hint": "use { bearer: token } ou { basic: [usuario, senha] }"
   },
+  "http.tls_field": {
+    "message": "tls não tem o campo {name}",
+    "hint": "tls aceita ca, cert e key"
+  },
+  "http.tls_pem": {
+    "message": "tls.{field} não é um texto PEM",
+    "hint": "passe o conteúdo do arquivo, não o caminho: {field}: file(\"{field}.pem\")"
+  },
+  "http.tls_no_key": {
+    "message": "tls tem cert, mas não a chave dele",
+    "hint": "acrescente key: secret(file(\"cliente.key\"))"
+  },
+  "http.tls_no_cert": {
+    "message": "tls tem key, mas não o certificado dela",
+    "hint": "acrescente cert: file(\"cliente.pem\")"
+  },
+  "http.tls_encrypted": {
+    "message": "a chave em tls.key está protegida por senha",
+    "hint": "gere uma cópia sem senha, só para os testes: openssl pkey -in cliente.key -out teste.key"
+  },
+  "http.tls_pair": {
+    "message": "não consegui usar o certificado de cliente: {err}",
+    "hint": "confira se cert e key são do mesmo par, os dois em PEM"
+  },
   "http.read_body": {
     "message": "a conexão caiu durante a leitura da resposta: {err}",
     "hint": "o serviço pode ter caído no meio da resposta; veja os logs dele"
@@ -749,7 +773,11 @@
   },
   "net.tls": {
     "message": "não consegui estabelecer uma conexão segura: {err}",
-    "hint": "para um certificado próprio em ambiente de teste, acrescente insecure: true"
+    "hint": "confira se o certificado vale para este endereço e vem de uma autoridade em que esta máquina confia"
+  },
+  "net.tls_refused": {
+    "message": "o servidor recusou a conexão segura: {err}",
+    "hint": "se ele pede um certificado de cliente, acrescente tls: { cert: file(\"cliente.pem\"), key: secret(file(\"cliente.key\")) }"
   },
   "net.closed": {
     "message": "o servidor fechou a conexão sem responder",

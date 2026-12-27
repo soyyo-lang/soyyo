@@ -145,7 +145,6 @@ Os dois funcionam bem juntos: o Soyyo a cada push, o k6 antes de um grande lanç
 ## Quando não escolher o Soyyo
 
 - **Você precisa de gRPC, WebSocket ou um navegador.** Ainda não há ação para eles. Um [plugin](/pt-BR/guide/plugins) ou o [`exec`](/pt-BR/reference/actions#exec) podem resolver, mas outra ferramenta será mais fácil.
-- **Você precisa de um certificado de cliente (mTLS) no HTTP.** Ainda não é aceito.
 - **Você quer uma interface gráfica.** Não há: o Soyyo vive no editor e no terminal.
 - **Você precisa de algo com anos de estrada.** O Soyyo é novo, na versão 0.x: a linguagem ainda pode mudar, e a comunidade está começando.
 - **O time não quer aprender uma linguagem.** Ela é pequena, mas é mais uma. YAML e JavaScript já são conhecidos.
@@ -166,6 +165,7 @@ Os dois funcionam bem juntos: o Soyyo a cada push, o k6 antes de um grande lanç
 | `skip` | `when` |
 | executores próprios, em `lib/` | [`component`](/pt-BR/learn/reuse) e `use` |
 | `secrets` | `secret(...)` |
+| `tls_root_ca`, `tls_client_cert`, `tls_client_key` | [`tls: { ca, cert, key }`](/pt-BR/guide/https) |
 | `dbfixtures` | [`sql` com `script` e `file`](/pt-BR/recipes#carregar-tabelas-e-dados-de-arquivos) |
 
 No Venom, os casos de teste rodam em ordem, e um pode usar o que o anterior deixou. No Soyyo, eles rodam ao mesmo tempo. Na mudança, coloque os passos que dependem uns dos outros **no mesmo cenário**, ou use `serial: true` na suite enquanto adapta.
@@ -180,6 +180,7 @@ No Venom, os casos de teste rodam em ordem, e um pode usar o que o anterior deix
 | `[Captures]` | `let r = http { ... }`, e depois `r.body.id` |
 | <code v-pre>{{name}}</code>, `--variable` | `${name}`, `--var` |
 | `--secret` | `secret(env("NAME"))` |
+| `--cacert`, `--cert`, `--key` | [`tls: { ca, cert, key }`](/pt-BR/guide/https) |
 | `--retry` | [`eventually`](/pt-BR/learn/wait), só no passo que precisa |
 | `[Multipart]` | `multipart: { file: "@dados.csv" }` |
 

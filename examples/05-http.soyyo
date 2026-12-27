@@ -44,3 +44,15 @@ scenario "the trace reaches the service" {
   # Every request carries traceparent, so the test and your service share one trace.
   http { get: "${api.base}/echo", expect { body.traceparent: =~'^00-[0-9a-f]{32}-[0-9a-f]{16}-01$' } }
 }
+
+scenario "HTTPS with your own certificates" {
+  # The demo API creates certificates on every start and hands them over. In your project they come
+  # from files or from the CI: tls: { ca: file("ca.pem"), cert: file("client.pem"), key: secret(file("client.key")) }
+  let internal = http "get the certificates" { get: "${api.base}/mtls" }
+
+  http "the server knows who is calling" {
+    get: internal.body.url
+    tls: { ca: internal.body.ca, cert: internal.body.cert, key: secret(internal.body.key) }
+    expect { body.client: "ana" }
+  }
+}

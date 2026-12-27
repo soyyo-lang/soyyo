@@ -86,6 +86,35 @@ O primeiro passo que falha encerra o cenário. Um `expect` mostra todas as difer
 
 **Padrões que evitam testes que passam por engano:** sem `expect.status`, `http` exige status < 400; sem `expect.code`, `exec` exige código 0.
 
+## HTTPS e certificados
+
+Com um certificado público não é preciso fazer nada. Para um serviço interno, diga qual autoridade emitiu o certificado dele; se ele pergunta quem está chamando (mTLS), acrescente o seu:
+
+```soyyo
+scenario "chama um serviço interno" {
+  http {
+    get: "https://pedidos.interno/health"
+    tls: {
+      ca: file("certs/ca.pem")
+      cert: file("certs/cliente.pem")
+      key: secret(file("certs/cliente.key"))
+    }
+  }
+}
+```
+
+| Campo | O que é |
+|---|---|
+| `ca` | uma autoridade em que confiar, além das do sistema |
+| `cert` | o certificado que identifica o cliente |
+| `key` | a chave dele, sem senha; pode faltar se estiver no mesmo texto de `cert` |
+
+Todos são texto PEM, não caminhos: leia um arquivo com `file(...)`, ou uma variável do CI com `env(...)`. A chave nunca aparece em mensagens e relatórios.
+
+Para usar os mesmos certificados em vários passos, guarde em um `let`: `let interno = { ca: file("certs/ca.pem") }`, e depois `tls: interno`.
+
+`insecure: true` desliga a verificação do servidor. Prefira `ca`: com ele, o teste também percebe um certificado expirado ou com o nome errado.
+
 ## Bancos de dados
 
 `sql` funciona com PostgreSQL, MySQL e SQLite. O começo de `url` escolhe o banco:
