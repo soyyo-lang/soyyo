@@ -166,6 +166,7 @@ Os dois funcionam bem juntos: o Soyyo a cada push, o k6 antes de um grande lanç
 | `skip` | `when` |
 | executores próprios, em `lib/` | [`component`](/pt-BR/learn/reuse) e `use` |
 | `secrets` | `secret(...)` |
+| `dbfixtures` | [`sql` com `script` e `file`](/pt-BR/recipes#carregar-tabelas-e-dados-de-arquivos) |
 
 No Venom, os casos de teste rodam em ordem, e um pode usar o que o anterior deixou. No Soyyo, eles rodam ao mesmo tempo. Na mudança, coloque os passos que dependem uns dos outros **no mesmo cenário**, ou use `serial: true` na suite enquanto adapta.
 

@@ -146,7 +146,37 @@ scenario "soma por cliente" {
 }
 ```
 
-Para um script maior, use um arquivo: `script: file("schema.sql")`.
+### Carregar tabelas e dados de arquivos
+
+Guarde as tabelas e os dados em arquivos `.sql` e carregue com `script` e `file`. O caminho é relativo ao arquivo de teste. Aqui cada cenário ganha um schema só dele no PostgreSQL, então eles podem rodar ao mesmo tempo.
+
+<!-- check -->
+```soyyo
+let url = env("DATABASE_URL", "postgres://app:app@localhost:5432/app")
+
+scenario "conta os pedidos" {
+  let name = "fx_${lower(random_string(10))}"
+  after { sql "apaga o schema" { url: url, script: "drop schema if exists ${name} cascade" } }
+  sql "carrega os dados" {
+    url: url
+    script: """
+      create schema ${name};
+      set search_path to ${name};
+      ${file("fixtures/schema.sql")}
+      ${file("fixtures/orders.sql")}
+    """
+  }
+
+  sql { url: url, query: "select count(*) as total from ${name}.orders", expect { rows: [{ total: 3 }] } }
+}
+```
+
+O `after` vem antes do passo que cria: se um arquivo falha no meio, o que ele deixou também é apagado.
+
+- **SQLite:** basta `script: file("fixtures/schema.sql")`, porque `sqlite::memory:` nasce vazio em cada cenário.
+- **MySQL:** use `create database` e `use` no lugar do schema.
+
+Os três estão prontos no exemplo [Fixtures](/pt-BR/examples#fixtures), com um componente para reaproveitar em vários cenários.
 
 ### Dados que nunca se misturam
 

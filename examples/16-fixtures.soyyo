@@ -1,0 +1,114 @@
+# Tables and data loaded from .sql files, with `script` and `file`. The files are in data/fixtures.
+# Each scenario gets a database of its own, so they run at the same time and never see each other's data.
+suite "Fixtures" { tags: ["infra"] }
+
+let pg = secret(env("DATABASE_URL", ""))
+let my = secret(env("MYSQL_URL", ""))
+
+# file() reads the text, relative to this file. Order matters: tables first, then the rows others point to.
+let schema = file("data/fixtures/schema.sql")
+let customers = file("data/fixtures/customers.sql")
+let orders = file("data/fixtures/orders.sql")
+
+scenario "SQLite: loads the files one by one" {
+  let db = "sqlite::memory:"  # born empty in each scenario, so there is nothing to clean up
+
+  sql "tables" { url: db, script: schema }
+  sql "customers" { url: db, script: customers, expect { affected: 2 } }
+  sql "orders" { url: db, script: orders, expect { affected: 3 } }
+
+  sql "total by customer" {
+    url: db
+    query: """
+      select c.name, sum(o.total) as total
+      from orders o join customers c on c.id = o.customer_id
+      group by c.name order by c.name
+    """
+    expect { rows: [{ name: "Ana", total: 25 }, { name: "Bia O'Hara; Ltd", total: 90 }] }
+  }
+}
+
+scenario "SQLite: loads only what the test needs" {
+  let db = "sqlite::memory:"
+
+  # One step can join files and add the row that matters to this test.
+  sql "fixtures" {
+    url: db
+    script: """
+      ${schema}
+      ${customers}
+      insert into orders (id, customer_id, item, total, status) values (10, 2, 'chair', 150, 'new');
+    """
+  }
+  sql { url: db, query: "select id, item from orders", expect { rows: [{ id: 10, item: "chair" }] } }
+}
+
+component postgres_shop(url) {
+  doc: "Creates a PostgreSQL schema with the shop data, and drops it when the scenario ends"
+
+  let name = "fx_${lower(random_string(10))}"
+  # Before the step that creates: a file that fails halfway is cleaned up too.
+  after { sql "drop the schema" { url: url, script: "drop schema if exists ${name} cascade" } }
+  sql "load the fixtures" {
+    url: url
+    script: """
+      create schema ${name};
+      set search_path to ${name};
+      ${schema}
+      ${customers}
+      ${orders}
+    """
+  }
+  return name
+}
+
+scenario "PostgreSQL: pays an order" {
+  when: pg != ""
+  let shop = postgres_shop { url: pg }
+
+  sql "pay" { url: pg, query: "update ${shop}.orders set status = 'paid' where id = $1", args: [2], expect { affected: 1 } }
+  sql "nothing left to pay" {
+    url: pg
+    query: "select count(*) as open from ${shop}.orders where customer_id = $1 and status = 'new'"
+    args: [1]
+    expect { rows: [{ open: 0 }] }
+  }
+}
+
+scenario "PostgreSQL: starts from the same data" {
+  when: pg != ""
+  let shop = postgres_shop { url: pg }
+
+  # The scenario above paid order 2, but in another schema.
+  sql { url: pg, query: "select status from ${shop}.orders order by id", expect { rows: [{ status: "paid" }, { status: "new" }, { status: "new" }] } }
+}
+
+component mysql_shop(url) {
+  doc: "Creates a MySQL database with the shop data, and drops it when the scenario ends"
+
+  let name = "fx_${lower(random_string(10))}"
+  after { sql "drop the database" { url: url, script: "drop database if exists ${name}" } }
+  sql "load the fixtures" {
+    url: url
+    script: """
+      create database ${name};
+      use ${name};
+      ${schema}
+      ${customers}
+      ${orders}
+    """
+  }
+  return name
+}
+
+scenario "MySQL: finds who owes" {
+  when: my != ""
+  let shop = mysql_shop { url: my }
+
+  sql {
+    url: my
+    query: "select name, debt from ${shop}.customers where debt > ?"
+    args: [0]
+    expect { rows: [{ name: "Bia O'Hara; Ltd", debt: 500 }] }
+  }
+}

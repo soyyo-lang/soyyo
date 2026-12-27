@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- Exemplo `16-fixtures`: carrega tabelas e dados de arquivos `.sql` com `script` e `file`, com um banco só para cada cenário
 - `--otel` funciona com o Jaeger sem aviso de erro: um destino que não recebe métricas fica só com os traces
 - `mise run examples:infra` sobe o OpenObserve e envia para ele os traces e as métricas; `mise run openobserve:up` sobe só ele
 - Site em inglês e português, com sete lições, receitas, o guia, a referência e um comparativo com outras ferramentas: https://soyyo-lang.github.io/soyyo/
