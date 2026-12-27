@@ -88,6 +88,7 @@ Tool versions and tasks are in [`mise.toml`](mise.toml). With [mise](https://mis
 mise trust && mise install
 mise run check        # lint and tests, same as CI
 mise run build        # creates ./soyyo
+mise run install      # updates the soyyo in your PATH, the one editors use
 mise tasks            # every task
 ```
 

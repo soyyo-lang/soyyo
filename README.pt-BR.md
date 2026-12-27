@@ -57,6 +57,7 @@ As versões das ferramentas e as tarefas ficam no [`mise.toml`](mise.toml). Com 
 mise trust && mise install
 mise run check        # lint e testes, igual ao CI
 mise run build        # gera ./soyyo
+mise run install      # atualiza o soyyo do PATH, o que os editores usam
 mise tasks            # todas as tarefas
 ```
 

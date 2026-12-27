@@ -14,6 +14,24 @@ CGO_ENABLED = "0"
 description = "Compila ./soyyo"
 run = 'go build -trimpath -o soyyo .'
 
+[tasks.install]
+description = "Compila e atualiza o soyyo do PATH, o que o terminal e os editores usam"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+# Troca o que já está no PATH; na primeira vez, usa a pasta de binários do Go.
+target="$(command -v soyyo || true)"
+[ -n "$target" ] || target="$(go env GOPATH)/bin/soyyo"
+mkdir -p "$(dirname "$target")"
+# Compila ao lado e renomeia: o macOS encerra um programa cujo arquivo muda enquanto ele roda, como o do editor.
+trap 'rm -f "$target.new"' EXIT
+go build -trimpath -o "$target.new" .
+mv -f "$target.new" "$target"
+echo "atualizado: $target"
+command -v soyyo >/dev/null || echo "falta pôr $(dirname "$target") no PATH"
+echo "nos editores, reinicie o servidor de linguagem (no Zed: editor: restart language server)"
+'''
+
 [tasks.test]
 description = "Roda os testes com o detector de corrida"
 env = { CGO_ENABLED = "1" }
