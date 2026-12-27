@@ -120,15 +120,17 @@ func explainHTTP(err error, o tlsOpts) error {
 	var unknown x509.UnknownAuthorityError
 	var host x509.HostnameError
 	var bad x509.CertificateInvalidError
+	var check *tls.CertificateVerificationError
 	switch {
 	case errors.As(err, &unknown) && o.ca != "":
 		return x.WithHint(i18n.T("http.hint.tls_other_ca"))
-	case errors.As(err, &unknown):
-		return x.WithHint(i18n.T("http.hint.tls_ca"))
 	case errors.As(err, &host):
 		return x.WithHint(i18n.T("http.hint.tls_host"))
 	case errors.As(err, &bad) && bad.Reason == x509.Expired:
 		return x.WithHint(i18n.T("http.hint.tls_expired"))
+	case errors.As(err, &unknown), errors.As(err, &check) && o.ca == "":
+		// Sem ca, quem confere no macOS é o sistema, e o Go repassa só o texto dele, que pode vir em outro idioma.
+		return x.WithHint(i18n.T("http.hint.tls_ca"))
 	}
 	return x
 }
