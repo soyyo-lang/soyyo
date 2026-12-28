@@ -122,7 +122,7 @@ echo "pronto. No Zed: comando 'zed: install dev extension' e escolha $PWD/editor
 '''
 
 [tasks."site:dev"]
-description = "Abre o site em http://localhost:5173/soyyo/ e atualiza enquanto você edita site/"
+description = "Abre o site em http://localhost:5173/ e atualiza enquanto você edita site/"
 dir = "site"
 run = ["npm ci", "npm run dev"]
 

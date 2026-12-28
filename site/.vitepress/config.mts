@@ -6,7 +6,7 @@ const menu = json('./menu.json'); // gerado por pages.mjs, com os títulos das p
 const grammar = json('../../editors/vscode/syntaxes/soyyo.tmLanguage.json');
 
 const repo = 'https://github.com/soyyo-lang/soyyo';
-const base = process.env.SITE_BASE ?? '/soyyo/';
+const base = process.env.SITE_BASE ?? '/';
 
 type Lang = 'en' | 'pt-BR';
 const learn = ['first-test', 'describe', 'connect', 'wait', 'reuse', 'cases', 'project'];
@@ -33,7 +33,7 @@ export default defineConfig({
   cleanUrls: true,
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: base + 'icon.svg' }],
-    ['meta', { property: 'og:image', content: 'https://soyyo-lang.github.io/soyyo/icon.png' }],
+    ['meta', { property: 'og:image', content: 'https://soyyo.dev/icon.png' }],
     ['meta', { name: 'theme-color', content: '#17332A' }],
   ],
   markdown: {
@@ -47,7 +47,7 @@ export default defineConfig({
       };
     },
   },
-  sitemap: { hostname: 'https://soyyo-lang.github.io' + base },
+  sitemap: { hostname: 'https://soyyo.dev' + base },
   themeConfig: {
     logo: '/icon.svg',
     socialLinks: [{ icon: 'github', link: repo }],
