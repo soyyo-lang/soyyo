@@ -1,21 +1,26 @@
 # Mudanças
 
-## Não lançado
+## 0.6.0 (2026-12-28)
 
-- `soyyo fmt` arruma as vírgulas: nenhuma onde a quebra de linha já separa os campos, nem depois do último item em uma linha; em listas de várias linhas, uma em cada item. **`fmt --check` pode pedir para formatar arquivos que antes passavam**
+**Pode pedir uma mudança nos seus arquivos:**
+
+- `soyyo fmt` arruma as vírgulas: nenhuma onde a quebra de linha já separa os campos, nem depois do último item em uma linha; em listas de várias linhas, uma em cada item. `fmt --check` pode reprovar arquivos que antes passavam: rode `soyyo fmt` uma vez
 - Duas vírgulas seguidas em um objeto ou bloco agora são erro, como já eram em listas; o editor retira com um clique
-- Um `]` ou `)` sobrando travava o Soyyo e o editor; agora é um erro como os outros
-- `use` sem a extensão ou que aponta para uma pasta sugere o arquivo certo
-- O editor sugere caminhos em `file`, em `proto` e depois de `@` em `multipart`
+
+**Novidades:**
+
 - Ação `grpc`: chama métodos sem gerar código, pela reflexão do servidor ou por arquivos `.proto`. Aceita fluxos do servidor, `grpcs://` e certificados. O binário cresce cerca de 3,5 MB
-- Quando falta `expect.status`, a dica mostra o que o servidor respondeu no `grpc`
 - `http` aceita `tls: { ca, cert, key }`: autoridade própria e certificado de cliente (mTLS), em texto PEM. A chave nunca aparece em mensagens e relatórios
 - Cada falha de certificado tem a dica do que fazer: autoridade desconhecida, nome errado, certificado expirado, servidor que pede certificado de cliente ou que não fala TLS
+- O editor sugere caminhos em `file`, em `proto` e depois de `@` em `multipart`
+- `use` sem a extensão ou que aponta para uma pasta sugere o arquivo certo
 - Exemplo `16-fixtures`: carrega tabelas e dados de arquivos `.sql` com `script` e `file`, com um banco só para cada cenário
-- `--otel` funciona com o Jaeger sem aviso de erro: um destino que não recebe métricas fica só com os traces
-- `mise run examples:infra` sobe o OpenObserve e envia para ele os traces e as métricas; `mise run openobserve:up` sobe só ele
 - Site em inglês e português, com sete lições, receitas, o guia, a referência e um comparativo com outras ferramentas: https://soyyo-lang.github.io/soyyo/
-- O guia tem mais exemplos: opções de um cenário, paralelismo, valores e linha de comando
+
+**Correções:**
+
+- Um `]` ou `)` sobrando travava o Soyyo e o editor; agora é um erro como os outros
+- `--otel` funciona com destinos que só recebem traces, como o Jaeger, sem aviso de erro
 - O exemplo em português do `soyyo init` dizia o nome errado do arquivo
 
 ## 0.5.0 (2026-12-26)

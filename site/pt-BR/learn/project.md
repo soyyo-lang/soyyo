@@ -63,7 +63,7 @@ jobs:
 
       - name: Instala o Soyyo
         run: |
-          curl -fsSL -o soyyo https://github.com/soyyo-lang/soyyo/releases/download/v0.5.0/soyyo-linux-amd64
+          curl -fsSL -o soyyo https://github.com/soyyo-lang/soyyo/releases/download/v0.6.0/soyyo-linux-amd64
           sudo install soyyo /usr/local/bin/soyyo
 
       - name: Sobe a aplicação
