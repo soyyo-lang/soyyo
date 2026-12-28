@@ -7,9 +7,31 @@ const root = new URL('../', import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), 'utf8').replaceAll('\r\n', '\n');
 const repo = 'https://github.com/soyyo-lang/soyyo';
 
-// Uma por seção do guia, na ordem; a primeira é a introdução. O endereço é igual nos dois idiomas.
-const slugs = ['language', 'structure', 'steps', 'https', 'grpc', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'assertions', 'reuse', 'data-driven',
-  'parallelism', 'performance', 'options', 'values', 'plugins', 'running', 'messages', 'good-practices'];
+// O endereço de cada seção do guia, na ordem, com o título em inglês: a montagem confere se um corresponde ao outro.
+// O endereço é igual nos dois idiomas.
+const sections = {
+  language: 'The Soyyo language',
+  structure: 'Structure of a file',
+  steps: 'Steps',
+  https: 'HTTPS and certificates',
+  databases: 'Databases',
+  grpc: 'gRPC',
+  mongodb: 'MongoDB',
+  kafka: 'Messages in Kafka',
+  rabbitmq: 'Messages in RabbitMQ',
+  assertions: 'Assertions',
+  reuse: 'Reuse',
+  'data-driven': 'One scenario, many inputs',
+  parallelism: 'Parallelism',
+  performance: 'Performance',
+  options: 'Options of a scenario',
+  values: 'Values',
+  plugins: 'Plugins',
+  running: 'Running',
+  messages: 'Messages',
+  'good-practices': 'Good practices',
+};
+const slugs = Object.keys(sections);
 
 const langs = {
   en: {
@@ -56,6 +78,9 @@ for (const [lang, l] of Object.entries(langs)) {
   parts.forEach((text, i) => {
     const body = text.replace(/^## /, '# ');
     menu[lang][slugs[i]] = body.match(/^# (.+)$/m)[1].replaceAll('`', '');
+    if (lang === 'en' && menu.en[slugs[i]] !== sections[slugs[i]]) {
+      throw new Error(`site/pages.mjs espera "${sections[slugs[i]]}" em guide/${slugs[i]}, mas a seção nessa posição é "${menu.en[slugs[i]]}"`);
+    }
     write(`${l.dir}guide/${slugs[i]}.md`, source, body);
   });
 
