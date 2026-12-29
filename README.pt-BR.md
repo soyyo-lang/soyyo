@@ -9,6 +9,16 @@
 
 Testes de integração legíveis, em um binário só, sem dependências.
 
+A mesma forma cria os dados de teste e confere a resposta:
+
+```soyyo
+let Cliente = { nome: string & len(>2 & <40), email: email, idade: int & >=18 & <=90 }
+
+scenario "recusa um menor de idade" {
+  http { post: "${base}/customers", body: fake(Cliente, { idade: 17 }), expect { status: 422 } }
+}
+```
+
 ## Instalar
 
 ```
@@ -26,7 +36,7 @@ soyyo docs            # a linguagem inteira, boa para ler ou dar a uma IA
 
 `sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `url` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`. `mongo` lê e grava documentos. `kafka` e `rabbitmq` publicam e esperam mensagens. `grpc` chama um método sem gerar código.
 
-A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 15 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
+A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 18 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
 
 ## Mensagens que ajudam
 

@@ -41,6 +41,35 @@ For long lists, or lists that someone else writes, use a JSON file:
 scenario "refuses an order with ${c.name}" for c in json(file("cases.json")) {
 ```
 
+## Cases from a shape
+
+In the list above, each case repeats the rest of the order. With [`fake`](/learn/describe#create-data-from-the-shape), a case has only what makes it different:
+
+```soyyo [required-fields.soyyo]
+use "shop.soyyo" as shop
+
+let Order = { item: string & len(>2 & <20), quantity: int & >0 & <=10 }
+
+before {
+  let session = shop.login { user: "ana" }
+}
+
+scenario "refuses an order with ${c.name}" for c in [
+  { name: "no item", change: { item: absent } },
+  { name: "no quantity", change: { quantity: absent } },
+  { name: "negative quantity", change: { quantity: -1 } },
+] {
+  http {
+    post: "${shop.base}/orders"
+    auth: { bearer: session.token }
+    body: fake(Order, c.change)
+    expect { status: 422, body.error: contains("required") }
+  }
+}
+```
+
+If the order gets a new field, you change the shape, and every case follows.
+
 ## Repeat a step
 
 `for` also works in a step. The result is a list, in the same order:

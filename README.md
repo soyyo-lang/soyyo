@@ -20,6 +20,16 @@ scenario "creates an order" {
 }
 ```
 
+The same shape creates the test data and checks the answer:
+
+```soyyo
+let Customer = { name: string & len(>2 & <40), email: email, age: int & >=18 & <=90 }
+
+scenario "refuses a minor" {
+  http { post: "${base}/customers", body: fake(Customer, { age: 17 }), expect { status: 422 } }
+}
+```
+
 ## Install
 
 ```
@@ -37,7 +47,7 @@ soyyo docs            # the whole language, good to read or to hand to an AI
 
 `sql` works with PostgreSQL, MySQL and SQLite: the start of `url` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `mongo` reads and writes documents. `kafka` and `rabbitmq` publish and wait for messages. `grpc` calls a method with no code to generate.
 
-The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 15 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
+The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 18 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
 
 ## Messages that help
 

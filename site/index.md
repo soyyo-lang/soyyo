@@ -3,7 +3,7 @@ layout: home
 hero:
   name: Soyyo
   text: Integration tests you can read
-  tagline: A small language and a single binary. Tests run in parallel, and when one fails you see exactly what went wrong.
+  tagline: A small language and a single binary, for macOS, Linux and Windows. Tests run in parallel, and when one fails you see exactly what went wrong.
   image: { src: /mark.svg, alt: A golden soybean pod with three green beans, each with a check mark }
   actions:
     - { theme: brand, text: Get started, link: /start }
@@ -11,6 +11,10 @@ hero:
 features:
   - title: Real services
     details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP and any command.
+  - title: Test data from the same shape
+    details: You describe a customer once. The shape creates the data that you send and checks the answer that comes back.
+    link: /guide/fake-data
+    linkText: Fake data
   - title: Mistakes found before running
     details: soyyo check reports every wrong name, field and argument at once, with a hint for each.
   - title: Fast, without sleep
@@ -19,8 +23,6 @@ features:
     details: HTML, JUnit and JSON reports, time limits, comparison with the previous run, and OpenTelemetry.
   - title: Help while you write
     details: Language server and MCP server inside the same binary. The editor, the CI and your AI assistant give the same answer.
-  - title: Simple to adopt
-    details: One file to download, for macOS, Linux and Windows. Messages in English and Portuguese.
 ---
 
 ## Say what you expect
@@ -40,6 +42,30 @@ scenario "creates an order" {
   }
 }
 ```
+
+## Describe once, use twice
+
+The shape that checks the answer also creates the test data. Say only what matters to each test; the rest is generated.
+
+```soyyo
+let base = "http://localhost:8080"
+let Customer = { name: string & len(>2 & <40), email: email, age: int & >=18 & <=90 }
+
+scenario "creates a customer" {
+  let customer = fake(Customer)
+  http { post: "${base}/customers", body: customer, expect { status: 201, body: customer } }
+}
+
+scenario "refuses a minor" {
+  http { post: "${base}/customers", body: fake(Customer, { age: 17 }), expect { status: 422 } }
+}
+
+scenario "lists the customers" {
+  http { get: "${base}/customers", expect { body: [...Customer] } }
+}
+```
+
+Every run uses new data, so tests don't collide. If one fails, the output has the command that repeats it with the same data: `soyyo run customers.soyyo:4 --seed k3f9x2m7qa@2026-12-29`. More in [Fake data](/guide/fake-data).
 
 ## Know what went wrong
 

@@ -41,6 +41,35 @@ Para listas longas, ou que outra pessoa escreve, use um arquivo JSON:
 scenario "recusa um pedido com ${c.nome}" for c in json(file("casos.json")) {
 ```
 
+## Casos a partir de uma forma
+
+Na lista do começo, cada caso repete o resto do pedido. Com o [`fake`](/pt-BR/learn/describe#crie-dados-a-partir-da-forma), um caso traz só o que o torna diferente:
+
+```soyyo [campos-obrigatorios.soyyo]
+use "loja.soyyo" as loja
+
+let Pedido = { item: string & len(>2 & <20), quantity: int & >0 & <=10 }
+
+before {
+  let sessao = loja.login { user: "ana" }
+}
+
+scenario "recusa um pedido com ${c.nome}" for c in [
+  { nome: "item ausente", muda: { item: absent } },
+  { nome: "quantidade ausente", muda: { quantity: absent } },
+  { nome: "quantidade negativa", muda: { quantity: -1 } },
+] {
+  http {
+    post: "${loja.base}/orders"
+    auth: { bearer: sessao.token }
+    body: fake(Pedido, c.muda)
+    expect { status: 422, body.error: contains("required") }
+  }
+}
+```
+
+Se o pedido ganhar um campo novo, você muda a forma, e todos os casos acompanham.
+
 ## Repita um passo
 
 O `for` também funciona em um passo. O resultado é uma lista, na mesma ordem:

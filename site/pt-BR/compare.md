@@ -86,6 +86,35 @@ testcases:
 
 Para um único pedido HTTP, o Hurl é o mais curto que dá para ser. A diferença aparece quando o teste precisa entrar uma vez, esperar um pagamento, olhar no banco e limpar: no Soyyo, isso são os [componentes](/pt-BR/learn/reuse), o [`eventually`](/pt-BR/learn/wait) e o [`after`](/pt-BR/learn/reuse).
 
+## Dados de teste
+
+Quase todas estas ferramentas sabem inventar um valor. O que muda é de onde ele vem, e o que acontece quando um teste falha por causa dele.
+
+| Ferramenta | Cria | Repete os mesmos dados |
+|---|---|---|
+| **Soyyo** | objetos inteiros, a partir da forma que confere a resposta | `--seed`; a falha mostra o comando |
+| Venom | [letras e dígitos aleatórios](https://github.com/ovh/venom) | — |
+| Hurl | [um UUID e a data atual](https://hurl.dev/docs/templates.html) | — |
+| Karate | [nomes, e-mails e números](https://github.com/karatelabs/karate-v2/blob/main/docs/MIGRATION_GUIDE.md), com `karate.faker` | — |
+| Postman | [valores realistas de muitos tipos](https://learning.postman.com/docs/tests-and-scripts/write-scripts/variables-list/), da biblioteca Faker | — |
+| Bruno | [valores realistas de muitos tipos](https://docs.usebruno.com/testing/script/dynamic-variables), da biblioteca Faker | — |
+| k6 | [valores realistas de muitos tipos](https://faker.x.k6.io/classes/Faker.html), com uma extensão | uma semente, dada no script |
+
+Nas outras, você escolhe um gerador para cada campo e descreve os mesmos campos de novo para conferir a resposta. No Soyyo, a regra é escrita uma vez:
+
+```soyyo
+let Cliente = { nome: string & len(>2 & <40), email: email, idade: int & >=18 & <=90 }
+
+scenario "a mesma regra, nos dois sentidos" {
+  let cliente = fake(Cliente)  # cria
+  check cliente is Cliente  # confere
+  check fake(Cliente, { idade: 17 }).idade == 17  # errado de propósito, só onde você diz
+}
+```
+
+- **Melhor nas outras:** dados com cara de verdade. Postman, Bruno e k6 têm nomes, endereços e muito mais, e o Karate tem nomes e e-mails; no Soyyo, uma `string` é só uma sequência de letras, a não ser que você dê uma lista com [`one_of`](/pt-BR/guide/fake-data).
+- **Se a sua API tem um esquema OpenAPI ou GraphQL,** veja também o [Schemathesis](https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/). Ele não está nas tabelas porque faz outro trabalho: cria centenas de requisições a partir do esquema, atrás de falhas em que ninguém pensou. Funciona bem ao lado de testes escritos à mão.
+
 ## No editor e com IA
 
 | Ferramenta | Ajuda no editor | Servidor MCP, para assistentes de IA |
@@ -114,7 +143,7 @@ O que ainda falta: as extensões não estão nas lojas. Por enquanto, a do VS Co
 É a mais próxima do Soyyo no propósito, e a inspiração dele: suites com passos de vários tipos, em um binário.
 
 - **Melhor no Venom:** mais tipos de passo, como MQTT, SMTP, IMAP, SSH e web; YAML puro, que todo editor conhece; anos de uso.
-- **Melhor no Soyyo:** os erros aparecem [antes de rodar](/pt-BR/guide/messages), os cenários rodam em paralelo por padrão, uma forma descreve a resposta inteira em vez de uma asserção por linha, e a ajuda no editor e para assistentes de IA [vem no binário](#no-editor-e-com-ia).
+- **Melhor no Soyyo:** os erros aparecem [antes de rodar](/pt-BR/guide/messages), os cenários rodam em paralelo por padrão, uma forma descreve a resposta inteira em vez de uma asserção por linha, e também [cria os dados](#dados-de-teste), e a ajuda no editor e para assistentes de IA [vem no binário](#no-editor-e-com-ia).
 
 ### Hurl
 
@@ -130,8 +159,8 @@ O que ainda falta: as extensões não estão nas lojas. Por enquanto, a do VS Co
 
 São, antes de tudo, lugares para **explorar** uma API: você clica, olha a resposta e guarda a requisição. Os testes vêm depois, em JavaScript.
 
-- **Melhor neles:** a interface gráfica, a documentação e o trabalho com quem não escreve código. O Bruno guarda tudo como arquivos de texto no seu repositório.
-- **Melhor no Soyyo:** o arquivo é feito para ser lido e revisado como um teste, e cobre o que está por trás da API.
+- **Melhor neles:** a interface gráfica, os dados de teste realistas, a documentação e o trabalho com quem não escreve código. O Bruno guarda tudo como arquivos de texto no seu repositório.
+- **Melhor no Soyyo:** o arquivo é feito para ser lido e revisado como um teste, cobre o que está por trás da API, e [uma só forma](#dados-de-teste) cria os dados e confere a resposta.
 
 Se você usa o **Newman**, saiba que [ele não recebe mais atualizações](https://learning.postman.com/docs/collections/using-newman-cli/command-line-integration-with-newman/): a Postman recomenda a CLI dela.
 
@@ -164,6 +193,7 @@ Os dois funcionam bem juntos: o Soyyo a cada push, o k6 antes de um grande lanç
 | `range` | [`for`](/pt-BR/learn/cases) |
 | `skip` | `when` |
 | executores próprios, em `lib/` | [`component`](/pt-BR/learn/reuse) e `use` |
+| `randAlpha`, `randNumeric` | [`fake`](/pt-BR/guide/fake-data), `random_string` |
 | `secrets` | `secret(...)` |
 | `tls_root_ca`, `tls_client_cert`, `tls_client_key` | [`tls: { ca, cert, key }`](/pt-BR/guide/https) |
 | `dbfixtures` | [`sql` com `script` e `file`](/pt-BR/recipes#carregar-tabelas-e-dados-de-arquivos) |
@@ -179,6 +209,7 @@ No Venom, os casos de teste rodam em ordem, e um pode usar o que o anterior deix
 | `[Asserts]` com `jsonpath` | `expect { body: { ... } }` |
 | `[Captures]` | `let r = http { ... }`, e depois `r.body.id` |
 | <code v-pre>{{name}}</code>, `--variable` | `${name}`, `--var` |
+| <code v-pre>{{newUuid}}</code>, <code v-pre>{{newDate}}</code> | `uuid()`, `now()`; para um corpo inteiro, [`fake`](/pt-BR/guide/fake-data) |
 | `--secret` | `secret(env("NAME"))` |
 | `--cacert`, `--cert`, `--key` | [`tls: { ca, cert, key }`](/pt-BR/guide/https) |
 | `--retry` | [`eventually`](/pt-BR/learn/wait), só no passo que precisa |

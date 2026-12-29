@@ -52,6 +52,30 @@ scenario "um pedido tem a forma certa" {
 
 O `total` não está na forma, e o teste passa mesmo assim. **Campos extras são aceitos**, para que um campo novo na API não quebre seus testes. Quando isso importar, use `exact({ ... })`.
 
+## Crie dados a partir da forma
+
+Uma forma também funciona no sentido contrário: `fake` cria um valor que ela aceita.
+
+```soyyo [pedido-falso.soyyo]
+let Pedido = { item: string & len(>2 & <20), quantidade: int & >0 & <=10 }
+
+scenario "um pedido feito a partir da forma" {
+  let pedido = fake(Pedido)
+  log to_json(pedido)
+  check pedido is Pedido
+
+  check fake(Pedido, { quantidade: 3 }).quantidade == 3  # fixa o que importa
+  check fake(Pedido, { item: absent }) is { item: absent }  # deixa um campo de fora
+}
+```
+
+```
+✓ pedido-falso › um pedido feito a partir da forma 0.21ms
+    log {"item":"kqzvobtam","quantidade":7}
+```
+
+Os dados são novos em cada execução, então você não precisa inventar nomes nem se preocupar com repetidos. Quando um teste falha por causa deles, a saída mostra o comando que repete os mesmos dados.
+
 ## Todas as diferenças de uma vez
 
 <!-- fails: "new" | "paid" | "shipped" -->
@@ -94,4 +118,4 @@ scenario "um cliente" {
 `email` é um tipo pronto, como `uuid`, `date` e `datetime`. Todos estão na [lista de tipos](/pt-BR/reference/functions#tipos).
 :::
 
-A seguir: [use um resultado no próximo passo](/pt-BR/learn/connect). Todas as formas estão em [Assertions](/pt-BR/guide/assertions).
+A seguir: [use um resultado no próximo passo](/pt-BR/learn/connect). Todas as formas estão em [Assertions](/pt-BR/guide/assertions), e o resto do `fake` em [Dados falsos](/pt-BR/guide/fake-data).

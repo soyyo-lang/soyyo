@@ -52,6 +52,30 @@ scenario "an order has the right shape" {
 
 `total` is not in the shape, and the test passes anyway. **Extra fields are accepted**, so a new field in the API doesn't break your tests. When they matter, use `exact({ ... })`.
 
+## Create data from the shape
+
+A shape also works the other way around: `fake` creates a value that it accepts.
+
+```soyyo [fake-order.soyyo]
+let Order = { item: string & len(>2 & <20), quantity: int & >0 & <=10 }
+
+scenario "an order made from the shape" {
+  let order = fake(Order)
+  log to_json(order)
+  check order is Order
+
+  check fake(Order, { quantity: 3 }).quantity == 3  # sets what matters
+  check fake(Order, { item: absent }) is { item: absent }  # leaves a field out
+}
+```
+
+```
+✓ fake-order › an order made from the shape 0.21ms
+    log {"item":"kqzvobtam","quantity":7}
+```
+
+The data is new in every run, so you don't have to invent names or worry about repeated ones. When a test fails because of it, the output shows the command that repeats the same data.
+
 ## Every difference at once
 
 <!-- fails: "new" | "paid" | "shipped" -->
@@ -94,4 +118,4 @@ scenario "a customer" {
 `email` is a ready-made type, like `uuid`, `date` and `datetime`. The [list of types](/reference/functions#types) has all of them.
 :::
 
-Next: [use one result in the next step](/learn/connect). Every shape is in [Assertions](/guide/assertions).
+Next: [use one result in the next step](/learn/connect). Every shape is in [Assertions](/guide/assertions), and the rest of `fake` in [Fake data](/guide/fake-data).
