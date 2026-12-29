@@ -31,6 +31,22 @@ scenario "creates an order" {
 
 If the login is by cookie, you don't need any of this: `http` keeps the cookies during the scenario.
 
+### Hide a token that arrives
+
+Mark it in the `expect` of the step that receives it. It becomes `***` in the output, in the reports and in the traces, even if this step fails.
+
+```soyyo
+let Session = { token: secret(string & len(>5)) }
+
+scenario "logs in" {
+  http {
+    post: "http://127.0.0.1:8099/login"
+    body: { user: "ana", password: secret("secret123") }
+    expect { status: 200, body: Session }
+  }
+}
+```
+
 ### Expect an error
 
 ```soyyo
@@ -195,6 +211,45 @@ scenario "random data" {
 ```
 
 If the test fails, the output shows a `--seed` that repeats the same data. More in [Fake data](/guide/fake-data).
+
+### Use dates that don't expire
+
+A fixed date works today and fails next year. `now(offset)` is relative to the moment of the run.
+
+```soyyo
+let Coupon = {
+  code: string
+  starts_at: datetime & <=now()
+  expires_at: datetime & >now(24h) & <now(60 * 24h)
+}
+
+scenario "a coupon that is valid today" {
+  let coupon = fake(Coupon)
+  check coupon.starts_at < now() && coupon.expires_at > now()
+
+  let expired = fake(Coupon, { expires_at: now(-1h) })
+  check expired.expires_at < now()
+}
+```
+
+### Generate a CPF, a CNPJ or a barcode
+
+`check_digits` calculates the digits at the end, and `format` puts the punctuation. The same shape checks the numbers that arrive.
+
+```soyyo
+let CpfDigits = check_digits(=~'^\d{9}$', {
+  mod: 11, digits: 2, weights: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]
+})
+let Cpf = format("###.###.###-##", CpfDigits)
+
+scenario "a valid CPF" {
+  log fake(Cpf)
+  check "529.982.247-25" is Cpf
+  check !("529.982.247-26" is Cpf)
+}
+```
+
+Ready to copy: [Brazilian documents](https://github.com/soyyo-lang/soyyo/blob/main/examples/lib/br.soyyo) (CPF, CNPJ, PIS, Renavam, CEP, plate, mobile) and [codes](https://github.com/soyyo-lang/soyyo/blob/main/examples/lib/codes.soyyo) (EAN, ISBN, IMEI). The numbers are made up, but may belong to someone: don't send them to real services.
 
 ### Test required fields
 
@@ -377,6 +432,12 @@ soyyo run tests/orders.soyyo --repeat 50 -q
 ```
 
 A test that passes sometimes usually shares data with another, or needs `eventually`.
+
+If it uses `fake` or another random value, it may fail only with some of them. The failure shows the command that repeats the same data:
+
+```
+soyyo run tests/orders.soyyo:12 --seed k3f9x2m7qa@2026-12-29
+```
 
 ### See the run in Jaeger
 

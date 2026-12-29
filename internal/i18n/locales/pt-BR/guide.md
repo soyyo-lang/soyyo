@@ -294,8 +294,13 @@ Escreva a forma do resultado. Um valor exato é só a forma mais restrita.
 | `[1, ...]` | começa com 1 |
 | `contains({ id: 3 })` | algum item casa; em texto, contém o trecho |
 | `len(>2)` | tamanho |
+| `one_of(lista)` | qualquer item de uma lista, de um arquivo ou de uma resposta |
+| `format("###-##", string)` | um texto com esta pontuação |
+| `secret(string)` | o mesmo que a forma de dentro, e esconde o valor |
 
 Caminhos com ponto evitam aninhar: `body.itens.0.id: 7`. Chaves com hífen precisam de aspas: `"content-type": =~"json"`.
+
+Duas datas com hora são comparadas pelo momento, e não como texto, então fusos diferentes funcionam: `vence_em: >now()`.
 
 Formas são valores: dê nome com `let`, junte com `+`, use `is` dentro de um `check`.
 
@@ -477,10 +482,11 @@ scenario "paga de verdade" {
 ## Valores
 
 - Texto: `"com ${interpolação}"`, `'literal, bom para regex'`, `"""várias linhas"""`. Para escrever `${` literal use `\${`.
-- Números `10`, `1.5`; durações `500ms`, `2s`, `1m30s`; porcentagem `1%`; tamanho `10kb`.
+- Números `10`, `1.5`; durações `500ms`, `2s`, `1m30s`, `30 * 24h`; porcentagem `1%`; tamanho `10kb`.
 - Acesso: `r.body.itens.0.id`, `r.body.itens[-1]`, `r.headers."content-type"`.
 - `valor ?? padrão` cobre null e campo inexistente.
 - `secret(valor)` esconde o valor em toda saída, relatório e telemetria. Com uma forma, como `secret(string)`, confere um valor que chega e o esconde.
+- `now()` é o momento atual; `now(24h)` é daqui a um dia, e `now(-1h)`, uma hora atrás.
 - `+` soma números, junta listas e junta objetos (o da direita vence).
 
 ```soyyo
@@ -562,5 +568,7 @@ pedidos.soyyo:4:3: erro: não existe a ação `htpp`  [action.unknown]
 
 - Um comportamento por cenário, com nome que descreve o comportamento.
 - `eventually` no lugar de `sleep`.
+- `fake` no lugar de dados fixos: testes que rodam juntos não usam o mesmo registro, e um campo novo muda em um lugar só.
+- `secret(string)` no `expect` de todo passo que recebe um token ou uma senha.
 - Verifique só o que importa para o cenário: formas aceitam campos extras de propósito.
 - Rode `soyyo check` depois de editar: ele acha nomes, campos e parâmetros errados sem executar nada.

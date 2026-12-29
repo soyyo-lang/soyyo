@@ -31,6 +31,22 @@ scenario "cria um pedido" {
 
 Se o login é por cookie, nada disso é preciso: o `http` guarda os cookies durante o cenário.
 
+### Esconder um token que chega
+
+Marque no `expect` do passo que o recebe. Ele vira `***` na saída, nos relatórios e nos traces, mesmo se esse passo falhar.
+
+```soyyo
+let Sessao = { token: secret(string & len(>5)) }
+
+scenario "entra no sistema" {
+  http {
+    post: "http://127.0.0.1:8099/login"
+    body: { user: "ana", password: secret("secret123") }
+    expect { status: 200, body: Sessao }
+  }
+}
+```
+
 ### Esperar um erro
 
 ```soyyo
@@ -195,6 +211,45 @@ scenario "dados aleatórios" {
 ```
 
 Se o teste falhar, a saída mostra um `--seed` que repete os mesmos dados. Mais em [Dados falsos](/pt-BR/guide/fake-data).
+
+### Usar datas que não vencem
+
+Uma data fixa funciona hoje e falha no ano que vem. `now(deslocamento)` é relativo ao momento da execução.
+
+```soyyo
+let Cupom = {
+  codigo: string
+  comeca_em: datetime & <=now()
+  vence_em: datetime & >now(24h) & <now(60 * 24h)
+}
+
+scenario "um cupom que vale hoje" {
+  let cupom = fake(Cupom)
+  check cupom.comeca_em < now() && cupom.vence_em > now()
+
+  let vencido = fake(Cupom, { vence_em: now(-1h) })
+  check vencido.vence_em < now()
+}
+```
+
+### Gerar um CPF, um CNPJ ou um código de barras
+
+`check_digits` calcula os dígitos do fim, e `format` põe a pontuação. A mesma forma confere os números que chegam.
+
+```soyyo
+let CpfDigitos = check_digits(=~'^\d{9}$', {
+  mod: 11, digits: 2, weights: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]
+})
+let Cpf = format("###.###.###-##", CpfDigitos)
+
+scenario "um CPF válido" {
+  log fake(Cpf)
+  check "529.982.247-25" is Cpf
+  check !("529.982.247-26" is Cpf)
+}
+```
+
+Prontos para copiar: [documentos brasileiros](https://github.com/soyyo-lang/soyyo/blob/main/examples/lib/br.soyyo) (CPF, CNPJ, PIS, Renavam, CEP, placa, celular) e [códigos](https://github.com/soyyo-lang/soyyo/blob/main/examples/lib/codes.soyyo) (EAN, ISBN, IMEI). Os números são inventados, mas podem ser de alguém: não envie a serviços reais.
 
 ### Testar campos obrigatórios
 
@@ -377,6 +432,12 @@ soyyo run testes/pedidos.soyyo --repeat 50 -q
 ```
 
 Um teste que só passa às vezes costuma dividir dados com outro, ou precisa de `eventually`.
+
+Se ele usa `fake` ou outro valor sorteado, pode falhar só com alguns deles. A falha mostra o comando que repete os mesmos dados:
+
+```
+soyyo run testes/pedidos.soyyo:12 --seed k3f9x2m7qa@2026-12-29
+```
 
 ### Ver a execução no Jaeger
 

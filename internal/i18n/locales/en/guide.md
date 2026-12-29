@@ -294,8 +294,13 @@ Write the shape of the result. An exact value is just the strictest shape.
 | `[1, ...]` | starts with 1 |
 | `contains({ id: 3 })` | some item matches; in a text, contains the piece |
 | `len(>2)` | size |
+| `one_of(list)` | any item of a list, from a file or an answer |
+| `format("###-##", string)` | a text with this punctuation |
+| `secret(string)` | the same as the shape inside, and hides the value |
 
 Paths with dots avoid nesting: `body.items.0.id: 7`. Names with a hyphen need quotes: `"content-type": =~"json"`.
+
+Two dates with time are compared by the moment, not as text, so different time zones work: `expires_at: >now()`.
 
 Shapes are values: name them with `let`, join them with `+`, use `is` inside a `check`.
 
@@ -477,10 +482,11 @@ scenario "pays for real" {
 ## Values
 
 - Text: `"with ${interpolation}"`, `'literal, good for regex'`, `"""several lines"""`. For a literal `${` write `\${`.
-- Numbers `10`, `1.5`; durations `500ms`, `2s`, `1m30s`; percentage `1%`; size `10kb`.
+- Numbers `10`, `1.5`; durations `500ms`, `2s`, `1m30s`, `30 * 24h`; percentage `1%`; size `10kb`.
 - Access: `r.body.items.0.id`, `r.body.items[-1]`, `r.headers."content-type"`.
 - `value ?? default` covers null and a missing field.
 - `secret(value)` hides the value in every output, report and telemetry. With a shape, as in `secret(string)`, it checks a value that arrives and hides it.
+- `now()` is the current moment; `now(24h)` is one day ahead, and `now(-1h)`, one hour ago.
 - `+` adds numbers, joins lists and joins objects (the one on the right wins).
 
 ```soyyo
@@ -562,5 +568,7 @@ orders.soyyo:4:3: error: there is no action `htpp`  [action.unknown]
 
 - One behavior per scenario, with a name that describes it.
 - `eventually` instead of `sleep`.
+- `fake` instead of fixed test data: tests that run together don't use the same record, and a new field changes in one place.
+- `secret(string)` in the `expect` of every step that receives a token or a password.
 - Check only what matters to the scenario: shapes accept extra fields on purpose.
 - Run `soyyo check` after editing: it finds wrong names, fields and parameters without running anything.

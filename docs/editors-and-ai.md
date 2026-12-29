@@ -95,7 +95,7 @@ Other clients use this format:
 | `soyyo_check` | checks files, or a text that is not saved yet |
 | `soyyo_list` | lists scenarios and tags |
 | `soyyo_format` | returns the formatted code |
-| `soyyo_run` | runs and returns totals and failures; can be canceled and reports progress |
+| `soyyo_run` | runs and returns totals and failures; can be canceled, reports progress, and `seed` repeats the random data of a run that failed |
 
 The guide is also available as the resource `soyyo://docs/language`. The server supports version 2026-07-28 of the protocol and the earlier ones, from 2024-11-05 to 2025-11-25.
 

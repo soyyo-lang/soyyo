@@ -24,14 +24,14 @@ In `shop.soyyo` you wrote `var base = env("BASE_URL", "http://127.0.0.1:8099")`.
 BASE_URL=https://staging.example.com soyyo run tests
 ```
 
-Passwords and tokens also come from the environment, always inside `secret`:
+Passwords also come from the environment, always inside `secret`. A token that arrives in an answer is marked in the `expect`, so it is hidden even if the step fails:
 
 ```soyyo [environment.soyyo]
 var base = env("BASE_URL", "http://127.0.0.1:8099")
 let password = secret(env("SHOP_PASSWORD", "secret123"))
 
 scenario "logs in to any environment" {
-  http { post: "${base}/login", body: { user: "ana", password: password }, expect { body.token: string } }
+  http { post: "${base}/login", body: { user: "ana", password: password }, expect { body.token: secret(string) } }
 }
 ```
 

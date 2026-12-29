@@ -95,7 +95,7 @@ Outros clientes usam este formato:
 | `soyyo_check` | confere arquivos ou um texto ainda não salvo |
 | `soyyo_list` | lista cenários e tags |
 | `soyyo_format` | devolve o código formatado |
-| `soyyo_run` | executa e devolve totais e falhas; aceita cancelamento e envia progresso |
+| `soyyo_run` | executa e devolve totais e falhas; aceita cancelamento, envia progresso, e `seed` repete os dados sorteados de uma execução que falhou |
 
 O guia também está disponível como o recurso `soyyo://docs/language`. O servidor atende à versão 2026-07-28 do protocolo e às anteriores, de 2024-11-05 a 2025-11-25.
 

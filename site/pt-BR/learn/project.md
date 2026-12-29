@@ -24,14 +24,14 @@ Em `loja.soyyo`, você escreveu `var base = env("BASE_URL", "http://127.0.0.1:80
 BASE_URL=https://homologacao.example.com soyyo run testes
 ```
 
-Senhas e tokens também vêm do ambiente, sempre dentro de `secret`:
+Senhas também vêm do ambiente, sempre dentro de `secret`. Um token que chega em uma resposta é marcado no `expect`, e fica escondido mesmo se o passo falhar:
 
 ```soyyo [ambiente.soyyo]
 var base = env("BASE_URL", "http://127.0.0.1:8099")
 let senha = secret(env("SHOP_PASSWORD", "secret123"))
 
 scenario "entra em qualquer ambiente" {
-  http { post: "${base}/login", body: { user: "ana", password: senha }, expect { body.token: string } }
+  http { post: "${base}/login", body: { user: "ana", password: senha }, expect { body.token: secret(string) } }
 }
 ```
 
