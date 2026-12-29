@@ -65,7 +65,7 @@ func clip(s string, n int) string {
 	if len(r) <= n {
 		return s
 	}
-	return string(r[:n]) + i18n.T("more_chars", "n", len(r)-n)
+	return string(r[:n]) + cutAfter + i18n.T("more_chars", "n", len(r)-n)
 }
 
 func (m *matcher) match(shape, v any, at string) {
@@ -116,7 +116,8 @@ func differs(want, v any, g string) string {
 	if n == 0 {
 		return g
 	}
-	return i18n.T("got.differs", "value", g, "n", n+1, "tail", clip(Repr("…"+string(y[max(0, n-10):])), 60))
+	// 61: a marca do corte também conta, e a pessoa vê 60.
+	return i18n.T("got.differs", "value", g, "n", n+1, "tail", clip(Repr("…"+cutBefore+string(y[max(0, n-10):])), 61))
 }
 
 func (m *matcher) object(s *Object, v any, at string) {

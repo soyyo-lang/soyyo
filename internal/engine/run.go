@@ -59,6 +59,8 @@ type Engine struct {
 	secMu     sync.RWMutex
 	secrets   map[string]bool
 	redact    *strings.Replacer
+	sorted    []string // os segredos em ordem alfabética, para achar um pelo começo
+	longest   int
 	trMu      sync.Mutex
 	trs       map[tlsOpts]*http.Transport
 	protoSets map[string]*protoSet // por endereço e serviço gRPC; usa trMu
@@ -128,7 +130,7 @@ func (e *Engine) transport(o tlsOpts) (*http.Transport, error) {
 
 // addSecret registra o valor e as formas em que ele costuma vazar.
 func (e *Engine) addSecret(s string) {
-	if len(s) < 3 {
+	if len(s) < minSecret {
 		return
 	}
 	e.secMu.Lock()
@@ -139,23 +141,16 @@ func (e *Engine) addSecret(s string) {
 	j, _ := marshal(s)
 	for _, f := range []string{s, strings.Trim(string(j), `"`), url.QueryEscape(s), url.PathEscape(s), base64.StdEncoding.EncodeToString([]byte(s))} {
 		e.secrets[f] = true
+		e.longest = max(e.longest, len(f))
 	}
 	keys := sortedKeys(e.secrets)
+	e.sorted = slices.Clone(keys)
 	sort.SliceStable(keys, func(i, k int) bool { return len(keys[i]) > len(keys[k]) }) // o mais longo primeiro
 	var kv []string
 	for _, k := range keys {
 		kv = append(kv, k, "***")
 	}
 	e.redact = strings.NewReplacer(kv...)
-}
-
-func (e *Engine) clean(s string) string {
-	e.secMu.RLock()
-	defer e.secMu.RUnlock()
-	if e.redact == nil {
-		return s
-	}
-	return e.redact.Replace(s)
 }
 
 func (e *Engine) cleanFailures(fs []Failure) {
@@ -559,6 +554,7 @@ func (e *Engine) perf(su *Suite, group string, sc *lang.Scenario, env *Env) {
 		mm, _ := Match(want, out, "", pf.Pos)
 		p.Failures = append(p.Failures, mismatches(mm)...)
 	}
+	e.cleanFailures(p.Failures)
 	if len(p.Failures) > 0 {
 		su.Status = Failed
 	}
@@ -993,6 +989,7 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 		if name = strings.TrimPrefix(key, act+" "); name == key {
 			name = ""
 		}
+		key = unmark(key) // a chave não passa por clean
 	}
 	if st.Desc != nil {
 		key = st.DescSrc

@@ -11,6 +11,10 @@
 - `--seed` repete os dados sorteados de outra execução, inclusive os de `uuid`, `random_int` e `random_string`. A falha mostra o comando pronto, e os relatórios trazem a semente. No MCP, `soyyo_run` aceita `seed`
 - Exemplo `18-fake-data`, com `lib/br.soyyo` (CPF, CNPJ, PIS, Renavam, CEP, placa, celular) e `lib/codes.soyyo` (EAN, ISBN, IMEI) prontos para copiar
 
+**Correções:**
+
+- **Segurança:** um segredo no ponto em que um texto longo é cortado aparecia pela metade no terminal, nos relatórios e na telemetria; agora o pedaço também vira `***`, mesmo se `secret(...)` só vier depois
+
 ## 0.6.0 (2026-12-28)
 
 **Pode pedir uma mudança nos seus arquivos:**

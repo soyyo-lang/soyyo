@@ -407,20 +407,33 @@ func ms(d time.Duration) float64 { return float64(d) / 1e6 }
 // ---- exec ----
 
 type tail struct { // guarda o começo da saída, até um limite
-	mu  sync.Mutex
-	b   bytes.Buffer
-	max int
+	mu   sync.Mutex
+	b    bytes.Buffer
+	max  int
+	over bool // passou do limite
 }
 
 func (t *tail) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if r := t.max - t.b.Len(); r > 0 {
+	r := t.max - t.b.Len()
+	if r > 0 {
 		t.b.Write(p[:min(r, len(p))])
 	}
+	t.over = t.over || len(p) > r
 	return len(p), nil
 }
 func (t *tail) String() string { t.mu.Lock(); defer t.mu.Unlock(); return t.b.String() }
+
+// marked é o texto para mostrar, com a marca do corte se a saída passou do limite.
+func (t *tail) marked() string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.over {
+		return t.b.String() + cutAfter
+	}
+	return t.b.String()
+}
 
 func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	bg, err := boolField(f, "background", false)
@@ -514,7 +527,7 @@ func doExec(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 			}
 			cancel()
 			<-done
-			s := strings.TrimSpace(out.String() + "\n" + errOut.String())
+			s := strings.TrimSpace(out.marked() + "\n" + errOut.marked())
 			if early {
 				s = i18n.T("exec.ended_early", "status", exitText(werr)) + "\n" + s
 			}
@@ -560,7 +573,7 @@ func clipTail(s string, n int) string {
 	if len(r) <= n {
 		return s
 	}
-	return "…" + string(r[len(r)-n:])
+	return "…" + cutBefore + string(r[len(r)-n:])
 }
 
 // ---- plugin: JSON na entrada padrão, JSON na saída padrão ----
@@ -621,7 +634,7 @@ func doPlugin(argv []string) actionFn {
 			if errors.Is(err, exec.ErrNotFound) || os.IsNotExist(err) {
 				return nil, i18n.E("exec.not_found", "program", argv[0])
 			}
-			e := i18n.E("plugin.failed", "plugin", argv[0], "err", err, "stderr", clipTail(strings.TrimSpace(errOut.String()), 500))
+			e := i18n.E("plugin.failed", "plugin", argv[0], "err", err, "stderr", clipTail(strings.TrimSpace(errOut.marked()), 500))
 			for _, w := range envNameRE.FindAllString(e.Text, -1) {
 				if slices.Contains(held, w) { // o erro cita uma variável que existe aqui e não foi passada
 					return nil, e.WithHint(i18n.T("plugin.hint.env", "name", w, "field", strings.ToLower(w)))
