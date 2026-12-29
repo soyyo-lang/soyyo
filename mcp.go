@@ -473,8 +473,15 @@ func (s *mcpServer) run(ctx context.Context, a mcpArgs, token any, problems func
 			fmt.Fprintln(os.Stderr, "soyyo mcp:", i18n.E("cli.otel_failed", "err", err))
 		}
 	}
+	var warn []string
 	if u := e.UnusedVars(); len(u) > 0 {
-		out["warning"] = i18n.E("cli.unknown_var", "names", strings.Join(u, ", ")).Text
+		warn = append(warn, i18n.E("cli.unknown_var", "names", strings.Join(u, ", ")).Text)
+	}
+	if s := e.ShortSecrets(); len(s) > 0 {
+		warn = append(warn, i18n.E("cli.short_secret", "places", strings.Join(s, ", ")).Text)
+	}
+	if len(warn) > 0 {
+		out["warning"] = strings.Join(warn, "\n")
 	}
 	if html != "" {
 		if err := write("html", html, r); err != nil {

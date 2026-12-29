@@ -15,9 +15,9 @@ component login(user, password = "secret123") {
   let r = http "entra" {
     post: "${base}/login"
     body: { user: user, password: secret(password) }
-    expect { body.token: string }
+    expect { body.token: secret(string) }
   }
-  return { token: secret(r.body.token) }
+  return { token: r.body.token }
 }
 
 component pedido_temporario(token, item = "book", quantidade = 1) {

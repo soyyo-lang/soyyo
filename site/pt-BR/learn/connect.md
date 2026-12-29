@@ -11,9 +11,9 @@ scenario "compra um livro" {
   let login = http "entra" {
     post: "${base}/login"
     body: { user: "ana", password: secret("secret123") }
-    expect { body.token: string }
+    expect { body.token: secret(string) }
   }
-  let token = secret(login.body.token)
+  let token = login.body.token
 
   let pedido = http "cria o pedido" {
     post: "${base}/orders"
@@ -34,8 +34,8 @@ scenario "compra um livro" {
 
 - `let pedido = http ...` guarda o resultado inteiro: `pedido.status`, `pedido.headers`, `pedido.body`.
 - `${...}` coloca um valor dentro de um texto.
-- `body.token: string` é a forma curta de `body: { token: string }`.
-- `secret(...)` esconde o valor: na saída e nos relatórios, ele aparece como `***`.
+- `body.token: ...` é a forma curta de `body: { token: ... }`.
+- `secret("secret123")` esconde um valor que você escreve; `secret(string)` confere um valor que chega e o esconde, mesmo se o passo falhar. Na saída e nos relatórios, os dois aparecem como `***`.
 
 ## `expect` ou `check`?
 

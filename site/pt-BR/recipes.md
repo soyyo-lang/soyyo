@@ -16,8 +16,8 @@ Os endereços com a porta 8099 são da [loja de demonstração](/pt-BR/learn/fir
 let base = "http://127.0.0.1:8099"
 
 before {
-  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") } }
-  let auth = { bearer: secret(login.body.token) }
+  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") }, expect { body.token: secret(string) } }
+  let auth = { bearer: login.body.token }
 }
 
 scenario "lista os pedidos" {
@@ -205,8 +205,8 @@ let base = "http://127.0.0.1:8099"
 let Pedido = { item: string, quantity: int & >0 & <=10 }
 
 before {
-  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") } }
-  let auth = { bearer: secret(login.body.token) }
+  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") }, expect { body.token: secret(string) } }
+  let auth = { bearer: login.body.token }
 }
 
 scenario "aceita um pedido completo" {

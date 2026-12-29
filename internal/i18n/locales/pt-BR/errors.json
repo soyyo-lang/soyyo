@@ -339,6 +339,18 @@
     "message": "range vai até 1.000.000",
     "hint": "use repeat para rodar um cenário muitas vezes"
   },
+  "secret.whole": {
+    "message": "secret não consegue esconder {what} por inteiro",
+    "hint": "marque cada segredo, como em { usuario: string, senha: secret(string) } ou [...secret(string)]"
+  },
+  "secret.in_len": {
+    "message": "secret dentro de len(...) não esconde nada",
+    "hint": "ponha o len dentro do secret: secret(string & len(>10))"
+  },
+  "secret.short": {
+    "message": "um segredo com menos de 3 caracteres não é escondido",
+    "hint": "isso apagaria letras comuns do relatório inteiro; use um valor de teste maior"
+  },
   "fake.vague": {
     "message": "`{shape}`{where} não diz o que gerar",
     "hint": "use algo mais preciso, como string, int & >0 ou { nome: string }, ou fixe o valor: fake(Forma, { campo: valor })"
@@ -1042,6 +1054,10 @@
   "cli.unknown_var": {
     "message": "nenhum arquivo declara var {names}",
     "hint": "confira a grafia; só var pode ser trocado com --var, let não"
+  },
+  "cli.short_secret": {
+    "message": "estes segredos têm menos de 3 caracteres e não foram escondidos: {places}",
+    "hint": "use um valor de teste maior"
   },
   "cli.bad_report": {
     "message": "--report precisa de tipo=arquivo, mas recebeu `{value}`",

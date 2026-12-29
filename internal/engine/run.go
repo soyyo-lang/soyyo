@@ -58,9 +58,10 @@ type Engine struct {
 	locks     map[string]chan struct{}
 	secMu     sync.RWMutex
 	secrets   map[string]bool
-	redact    *strings.Replacer
-	sorted    []string // os segredos em ordem alfabética, para achar um pelo começo
+	starts    map[string][]string // os segredos pelas 3 primeiras letras, o mais longo primeiro
+	sorted    []string            // os segredos em ordem alfabética, para achar um pelo começo
 	longest   int
+	short     map[string]bool // onde um segredo curto demais foi marcado
 	trMu      sync.Mutex
 	trs       map[tlsOpts]*http.Transport
 	protoSets map[string]*protoSet // por endereço e serviço gRPC; usa trMu
@@ -88,7 +89,7 @@ func New(o Options) *Engine {
 	if o.Timeout == 0 {
 		o.Timeout = 30 * time.Second
 	}
-	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{},
+	e := &Engine{opt: o, lanes: make(chan int, o.Parallel), locks: map[string]chan struct{}{}, secrets: map[string]bool{}, starts: map[string][]string{},
 		trs: map[tlsOpts]*http.Transport{}, protoSets: map[string]*protoSet{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
@@ -140,17 +141,17 @@ func (e *Engine) addSecret(s string) {
 	}
 	j, _ := marshal(s)
 	for _, f := range []string{s, strings.Trim(string(j), `"`), url.QueryEscape(s), url.PathEscape(s), base64.StdEncoding.EncodeToString([]byte(s))} {
+		if e.secrets[f] {
+			continue
+		}
 		e.secrets[f] = true
 		e.longest = max(e.longest, len(f))
+		i, _ := slices.BinarySearch(e.sorted, f)
+		e.sorted = slices.Insert(e.sorted, i, f)
+		l := e.starts[f[:minSecret]]
+		i, _ = slices.BinarySearchFunc(l, len(f), func(x string, n int) int { return n - len(x) })
+		e.starts[f[:minSecret]] = slices.Insert(l, i, f)
 	}
-	keys := sortedKeys(e.secrets)
-	e.sorted = slices.Clone(keys)
-	sort.SliceStable(keys, func(i, k int) bool { return len(keys[i]) > len(keys[k]) }) // o mais longo primeiro
-	var kv []string
-	for _, k := range keys {
-		kv = append(kv, k, "***")
-	}
-	e.redact = strings.NewReplacer(kv...)
 }
 
 func (e *Engine) cleanFailures(fs []Failure) {
@@ -885,7 +886,7 @@ func (e *Env) check(c lang.Expr) []Failure {
 			return []Failure{toFailure(b.Pos, err)}
 		}
 		if b.Op == "is" {
-			mm, _ := Match(r, l, pathOf(b.LSrc), b.Pos)
+			mm, _, _ := matchHidden(r, l, pathOf(b.LSrc), b.Pos)
 			return mismatches(mm)
 		}
 		if isShape(l) || isShape(r) {
@@ -1102,6 +1103,7 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		}
 	}
 
+	again, limited := m.M["while"]
 	attempt := func(ctx context.Context) (any, []Failure) {
 		s.Checks = 0
 		var out any
@@ -1150,6 +1152,28 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 				return nil, []Failure{toFailure(st.Pos, err)}
 			}
 			out = o
+		}
+		// Antes de qualquer comparação: os segredos do expect são registrados mesmo se o status já reprovar o passo.
+		var want any
+		var wantErr error
+		lost := false
+		if expect != nil {
+			if want, wantErr = env.eval(expect.Val); wantErr == nil {
+				lost = reveal(want, out)
+			}
+		}
+		if limited {
+			reveal(again, out)
+		}
+		if o, ok := out.(*Object); ok && comp == nil {
+			// Uma resposta de erro não traz o segredo, e diz o que houve: { "error": "wrong password" }.
+			if (act == "http" || act == "grpc") && !accepts(a.implicit, o.M[a.implicitField]) {
+				lost = false
+			}
+			if lost {
+				s.setResponse(hiddenResult(o))
+				hint = ""
+			}
 			if a.implicit != nil && !mentions(expect, a.implicitField) {
 				mm, _ := Match(a.implicit, o.M[a.implicitField], a.implicitField, st.Pos)
 				s.Checks++
@@ -1166,11 +1190,13 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		if expect == nil {
 			return out, nil
 		}
-		want, err := env.eval(expect.Val)
-		if err != nil {
-			return nil, []Failure{toFailure(expect.Pos, err)}
+		if wantErr != nil {
+			return nil, []Failure{toFailure(expect.Pos, wantErr)}
 		}
 		mm, c := Match(want, out, "", expect.Pos)
+		if lost {
+			mm = hideValues(mm)
+		}
 		s.Checks += c
 		l := mismatches(mm)
 		if len(l) > 0 && hint != "" {
@@ -1179,7 +1205,6 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		return out, l
 	}
 
-	again, limited := m.M["while"]
 	deadline := time.Now().Add(eventually)
 	for {
 		s.Attempts++

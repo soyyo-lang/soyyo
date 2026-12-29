@@ -24,6 +24,9 @@ func fake(shape any, set *Object, d *dice, day time.Time) (any, error) {
 		shape = s
 	}
 	v, err := (&faker{d, day}).gen(shape, "")
+	if err == nil {
+		reveal(shape, v) // a senha gerada por secret(string) já nasce escondida
+	}
 	if _, gone := v.(missing); err == nil && gone {
 		return nil, vague(shape, "")
 	}
@@ -97,6 +100,12 @@ func accepts(s, v any) bool { x, _ := Match(s, v, "", lang.Pos{}); return len(x)
 
 func (f *faker) gen(s any, at string) (any, error) {
 	parts := conj(s)
+	for i := 0; i < len(parts); i++ {
+		if c, ok := parts[i].(secretC); ok {
+			parts = append(conj(c.x), without(parts, i)...)
+			i = -1
+		}
+	}
 	for i, p := range parts {
 		if o := alternatives(p); o != nil {
 			return f.pick(s, o, without(parts, i), at)

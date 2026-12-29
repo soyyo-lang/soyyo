@@ -464,7 +464,7 @@ scenario "pays for real" {
 - Numbers `10`, `1.5`; durations `500ms`, `2s`, `1m30s`; percentage `1%`; size `10kb`.
 - Access: `r.body.items.0.id`, `r.body.items[-1]`, `r.headers."content-type"`.
 - `value ?? default` covers null and a missing field.
-- `secret(value)` hides the value in every output, report and telemetry.
+- `secret(value)` hides the value in every output, report and telemetry. With a shape, as in `secret(string)`, it checks a value that arrives and hides it.
 - `+` adds numbers, joins lists and joins objects (the one on the right wins).
 
 ```soyyo
@@ -480,6 +480,25 @@ scenario "values" {
 ```
 
 There is no `if` and no function definition. Use `when`, `for` and components; for real logic, an `exec` or a plugin.
+
+Put `secret` in the `expect` of the step that receives the value, so it is hidden even when that step fails:
+
+```soyyo
+let Session = { token: secret(string & len(>10)), refresh?: secret(string) }
+
+scenario "logs in" {
+  http {
+    post: "http://localhost:8080/login"
+    body: { user: "ana", password: secret(env("PASSWORD", "secret123")) }
+    expect { status: 200, body: Session }
+  }
+}
+```
+
+- The value is hidden everywhere it appears, not only in that field, and also when it does not match the shape. The failure says only its type and size.
+- If a required secret is not where the shape expects it, the step shows the names and types of the fields that came, without the values. An HTTP or gRPC error answer is still shown, because it explains the failure.
+- `secret` hides one text or number. For an object or a list, mark each secret on its own, as in `[...secret(string)]`.
+- A value with less than 3 characters is not hidden, and Soyyo warns you.
 
 ## Plugins
 

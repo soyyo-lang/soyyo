@@ -2,8 +2,13 @@
 
 ## Não lançado
 
+**Pode pedir uma mudança nos seus arquivos:**
+
+- `secret(login.body)`, com um objeto ou uma lista inteira, agora é erro: escondia só o texto do conjunto, e cada campo continuava aparecendo. Marque cada segredo, como em `expect { body.token: secret(string) }`
+
 **Novidades:**
 
+- `secret` aceita uma forma, como em `expect { body.token: secret(string) }`: confere o valor que chega e o esconde, mesmo se o passo falhar. Se o campo não vier onde a forma espera, a falha mostra só os nomes e os tipos dos campos
 - `fake(forma)` cria dados de teste a partir das mesmas formas que conferem os resultados: tipos, faixas, tamanhos, regex, listas e objetos. O segundo argumento fixa campos em qualquer nível, `absent` retira um e `exact` substitui um objeto. `soyyo check` aponta campos que a forma não tem
 - `one_of(lista)`: qualquer item de uma lista, que pode vir de um arquivo ou de uma resposta
 - `format("###.###.###-##", x)`: põe pontuação em um texto; com uma forma, confere e gera
@@ -13,6 +18,9 @@
 
 **Correções:**
 
+- `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"
+- Registrar muitos segredos diferentes ficou rápido: 3.000 levavam 2,7 s e agora levam 17 ms. Pesava em testes de carga com um login por repetição
+- `soyyo check` e `soyyo run` avisam quando um segredo tem menos de 3 caracteres e por isso não é escondido
 - **Segurança:** um segredo no ponto em que um texto longo é cortado aparecia pela metade no terminal, nos relatórios e na telemetria; agora o pedaço também vira `***`, mesmo se `secret(...)` só vier depois
 
 ## 0.6.0 (2026-12-28)

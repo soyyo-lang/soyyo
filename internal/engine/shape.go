@@ -23,6 +23,10 @@ type Shape interface {
 type Mismatch struct {
 	Path, Want, Got, Hint string
 	Pos                   lang.Pos
+
+	v     any     // o valor recusado
+	among *Object // onde o campo faltou
+	set   bool
 }
 
 type matcher struct {
@@ -69,6 +73,16 @@ func clip(s string, n int) string {
 }
 
 func (m *matcher) match(shape, v any, at string) {
+	n := len(m.out)
+	m.compare(shape, v, at)
+	for i := n; i < len(m.out); i++ { // quem está mais dentro já marcou o seu
+		if !m.out[i].set {
+			m.out[i].v, m.out[i].set = v, true
+		}
+	}
+}
+
+func (m *matcher) compare(shape, v any, at string) {
 	switch s := shape.(type) {
 	case Shape:
 		m.n++
@@ -167,6 +181,7 @@ func (m *matcher) object(s *Object, v any, at string) {
 			}
 			m.n++
 			m.fail(join(at, k), Repr(s.M[k]), i18n.T("got.missing_among", "fields", clip(strings.Join(o.Keys, ", "), 160)))
+			m.out[len(m.out)-1].among = o
 			if n := lang.Nearest(k, o.Keys); n != "" {
 				m.hint(i18n.T("did_you_mean", "name", n))
 			}
@@ -180,6 +195,7 @@ func (m *matcher) object(s *Object, v any, at string) {
 			if _, ok := s.M[k]; !ok {
 				m.n++
 				m.fail(join(at, k), i18n.T("want.no_extra"), got(o.M[k]))
+				m.out[len(m.out)-1].v, m.out[len(m.out)-1].set = o.M[k], true
 			}
 		}
 	}

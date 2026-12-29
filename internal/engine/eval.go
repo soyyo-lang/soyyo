@@ -135,6 +135,14 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 			args = append(args, v)
 		}
 		v, err := e.call(x.Fn, args)
+		if x.Fn == "secret" && err == nil {
+			if c, ok := v.(secretC); ok {
+				c.pos = x.Pos
+				v = c
+			} else if _, lit := x.Args[0].(*lang.Lit); !lit { // o texto escrito ali já teve o aviso do verificador
+				e.eng.tooShort(v, x.Pos)
+			}
+		}
 		return v, wrap(x.Pos, err)
 	case *lang.Unary:
 		v, err := e.eval(x.X)
@@ -318,6 +326,7 @@ func (e *Env) binary(x *lang.Binary) (any, error) {
 	case "|":
 		return orC{l, r}, nil
 	case "is":
+		reveal(r, l)
 		d, _ := Match(r, l, "", x.Pos)
 		return len(d) == 0, nil
 	case "in":
@@ -482,8 +491,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		}
 		return nil, i18n.E("env.missing", "name", str(0))
 	case "secret":
-		e.eng.addSecret(Text(a[0]))
-		return a[0], nil
+		return e.secret(a[0])
 	case "file":
 		b, err := os.ReadFile(e.path(str(0)))
 		if os.IsNotExist(err) {

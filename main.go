@@ -702,6 +702,9 @@ func cmdRun(args []string) int {
 	if u := e.UnusedVars(); len(u) > 0 {
 		tell("warning", i18n.E("cli.unknown_var", "names", strings.Join(u, ", ")))
 	}
+	if s := e.ShortSecrets(); len(s) > 0 {
+		tell("warning", i18n.E("cli.short_secret", "places", strings.Join(s, ", ")))
+	}
 	if r.Totals.Scenarios == 0 && code == 0 {
 		tell("error", i18n.E("cli.no_scenario"))
 		code = 2

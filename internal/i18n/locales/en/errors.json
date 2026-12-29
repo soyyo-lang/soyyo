@@ -339,6 +339,18 @@
     "message": "range goes up to 1,000,000",
     "hint": "use repeat to run a scenario many times"
   },
+  "secret.whole": {
+    "message": "secret can't hide {what} as a whole",
+    "hint": "mark each secret on its own, as in { user: string, password: secret(string) } or [...secret(string)]"
+  },
+  "secret.in_len": {
+    "message": "secret inside len(...) hides nothing",
+    "hint": "put len inside secret: secret(string & len(>10))"
+  },
+  "secret.short": {
+    "message": "a secret with less than 3 characters is not hidden",
+    "hint": "it would erase common letters from the whole report; use a longer test value"
+  },
   "fake.vague": {
     "message": "`{shape}`{where} doesn't say what to generate",
     "hint": "use something more precise, such as string, int & >0 or { name: string }, or set the value: fake(Shape, { field: value })"
@@ -1042,6 +1054,10 @@
   "cli.unknown_var": {
     "message": "no file declares var {names}",
     "hint": "check the spelling; only var can be changed with --var, not let"
+  },
+  "cli.short_secret": {
+    "message": "these secrets have less than 3 characters and were not hidden: {places}",
+    "hint": "use a longer test value"
   },
   "cli.bad_report": {
     "message": "--report needs type=file, but got `{value}`",

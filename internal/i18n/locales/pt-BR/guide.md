@@ -464,7 +464,7 @@ scenario "paga de verdade" {
 - Números `10`, `1.5`; durações `500ms`, `2s`, `1m30s`; porcentagem `1%`; tamanho `10kb`.
 - Acesso: `r.body.itens.0.id`, `r.body.itens[-1]`, `r.headers."content-type"`.
 - `valor ?? padrão` cobre null e campo inexistente.
-- `secret(valor)` esconde o valor em toda saída, relatório e telemetria.
+- `secret(valor)` esconde o valor em toda saída, relatório e telemetria. Com uma forma, como `secret(string)`, confere um valor que chega e o esconde.
 - `+` soma números, junta listas e junta objetos (o da direita vence).
 
 ```soyyo
@@ -480,6 +480,25 @@ scenario "valores" {
 ```
 
 Não existe `if` nem definição de funções. Use `when`, `for` e componentes; para lógica de verdade, um `exec` ou um plugin.
+
+Ponha `secret` no `expect` do passo que recebe o valor. Assim, ele fica escondido mesmo quando esse passo falha:
+
+```soyyo
+let Sessao = { token: secret(string & len(>10)), refresh?: secret(string) }
+
+scenario "entra no sistema" {
+  http {
+    post: "http://localhost:8080/login"
+    body: { usuario: "ana", senha: secret(env("SENHA", "secret123")) }
+    expect { status: 200, body: Sessao }
+  }
+}
+```
+
+- O valor some de todos os lugares em que aparece, não só desse campo, e também quando não passa na forma. A falha diz só o tipo e o tamanho.
+- Se um segredo obrigatório não estiver onde a forma espera, o passo mostra os nomes e os tipos dos campos que vieram, sem os valores. Uma resposta de erro HTTP ou gRPC continua aparecendo, porque explica a falha.
+- `secret` esconde um texto ou número. Para um objeto ou uma lista, marque cada segredo, como em `[...secret(string)]`.
+- Um valor com menos de 3 caracteres não é escondido, e o Soyyo avisa.
 
 ## Plugins
 

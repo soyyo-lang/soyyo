@@ -17,7 +17,7 @@ component login(user, password = "secret123", base = base) {
   let r = http "log in" {
     post: "${base}/login"
     body: { user: user, password: secret(password) }
-    expect { body.token: string }
+    expect { body.token: secret(string) }  # hidden even if the step fails
   }
   return { token: r.body.token }
 }

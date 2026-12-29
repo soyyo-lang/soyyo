@@ -28,6 +28,7 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 - Mudou uma mensagem? `UPDATE=1 go test -run TestMessages .` regrava `testdata/_messages`; leia a diferença como quem acabou de errar. Os arquivos de lá têm erros de propósito: não os corrija.
 - Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-soyyo/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
 - Todo sorteio da linguagem sai de `Env.dice`, para `--seed` repetir a execução. Nomes internos usam `randomString` e `hexID`, que nunca seguem a semente. Um `Env` novo precisa de `dice`; o que roda em paralelo ou tenta de novo ganha o seu com `fork`.
+- Onde o resultado de um `Match` puder ser visto, chame `reveal` (ou `matchHidden`) antes: é ele que registra os valores sob `secret(forma)`, e a comparação para cedo demais para isso.
 - Segredos são mascarados no fim de cada cenário (`cleanSteps`). Um campo novo com texto em `Step` ou `Failure` precisa passar por lá.
 - O detector de corrida precisa de cgo, por isso só a tarefa `test` liga `CGO_ENABLED`.
 - A versão vem da tag do git. Não há número de versão para editar no código Go.

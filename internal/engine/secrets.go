@@ -22,7 +22,7 @@ func unmark(s string) string { return strings.NewReplacer(cutAfter, "", cutBefor
 func (e *Engine) clean(s string) string {
 	e.secMu.RLock()
 	defer e.secMu.RUnlock()
-	if e.redact == nil {
+	if len(e.secrets) == 0 {
 		return unmark(s)
 	}
 	var b strings.Builder
@@ -37,6 +37,35 @@ func (e *Engine) clean(s string) string {
 		b.WriteString(e.cleanCut(s[:i], before, after))
 		before, s = !after, s[i+len(cutAfter):]
 	}
+}
+
+// redact troca cada segredo inteiro por ***. Registrar um segredo só o põe no índice: remontar tudo a cada um pesava em
+// testes de carga, que fazem um login por repetição.
+func (e *Engine) redact(s string) string {
+	var b strings.Builder
+	done := 0
+	for i := 0; i+minSecret <= len(s); {
+		n := 0
+		for _, k := range e.starts[s[i:i+minSecret]] {
+			if strings.HasPrefix(s[i:], k) {
+				n = len(k)
+				break
+			}
+		}
+		if n == 0 {
+			i++
+			continue
+		}
+		b.WriteString(s[done:i])
+		b.WriteString("***")
+		i += n
+		done = i
+	}
+	if done == 0 {
+		return s
+	}
+	b.WriteString(s[done:])
+	return b.String()
 }
 
 // cleanCut limpa um trecho; before e after dizem de que lado ele foi cortado.
@@ -82,7 +111,7 @@ func (e *Engine) cleanCut(s string, before, after bool) string {
 	if from >= to && (from > 0 || to < len(s)) {
 		return "***"
 	}
-	out := e.redact.Replace(s[from:to])
+	out := e.redact(s[from:to])
 	if from > 0 {
 		out = "***" + out
 	}

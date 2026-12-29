@@ -41,13 +41,16 @@ func (p *picker) match(m *Object) bool {
 	if p.where == nil {
 		return true
 	}
-	mm, _ := Match(p.where, m, "", lang.Pos{})
+	mm, _, lost := matchHidden(p.where, m, "", lang.Pos{})
 	if len(mm) == 0 {
 		return true
 	}
 	p.read++
 	if p.mm == nil || len(mm) <= len(p.mm) {
 		p.closest, p.mm = clip(Repr(m), 400), mm
+		if lost {
+			p.closest = clip(outline(m, 0), 400)
+		}
 	}
 	return false
 }

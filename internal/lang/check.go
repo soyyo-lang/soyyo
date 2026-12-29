@@ -60,6 +60,53 @@ func (c *checker) args(x *Call) {
 	}
 }
 
+// secret esconde um texto ou número, não um objeto inteiro; e um texto de uma ou duas letras não dá para esconder.
+func (c *checker) secret(e Expr, f *File, s *scope, at Pos, depth int) {
+	whole := func(what string) { c.err(at, "secret.whole", "what", "`"+what+"`") }
+	switch x := e.(type) {
+	case *Object:
+		whole("{ ... }")
+	case *List:
+		whole("[ ... ]")
+	case *Lit:
+		if t, ok := x.V.(string); ok && t != "" && len(t) < 3 && depth == 0 {
+			c.warn(at, "secret.short")
+		}
+	case *Ident:
+		if s.shadows(x.Name) || depth > 20 {
+			return
+		}
+		for _, v := range f.Vars {
+			if v.Name == x.Name && !v.Override {
+				c.secret(v.Val, f, nil, at, depth+1)
+				return
+			}
+		}
+		if x.Name == "object" || x.Name == "list" || x.Name == "any" || x.Name == "absent" && depth == 0 {
+			whole(x.Name)
+		}
+	case *Binary:
+		if x.Op == "&" || x.Op == "|" {
+			c.secret(x.L, f, s, at, depth+1)
+			c.secret(x.R, f, s, at, depth+1)
+		}
+	}
+}
+
+// isType diz se é secret(forma), e não secret("texto").
+func isType(x *Call) bool {
+	if len(x.Args) != 1 {
+		return false
+	}
+	switch a := x.Args[0].(type) {
+	case *Binary:
+		return a.Op == "&" || a.Op == "|"
+	case *Ident:
+		return a.Name == "string" || a.Name == "int" || a.Name == "number"
+	}
+	return false
+}
+
 // fake confere os campos do segundo argumento: { zpi: absent } enviaria o zip, e o teste pareceria testar a falta dele.
 func (c *checker) fake(x *Call, s *scope) {
 	if len(x.Args) < 1 || len(x.Args) > 2 {
@@ -617,8 +664,15 @@ func (c *checker) expr(e Expr, s *scope) {
 		for _, a := range x.Args {
 			c.expr(a, s)
 		}
-		if x.Fn == "fake" {
+		switch {
+		case x.Fn == "fake":
 			c.fake(x, s)
+		case x.Fn == "secret" && len(x.Args) == 1:
+			c.secret(x.Args[0], c.f, s, x.Args[0].At(), 0)
+		case x.Fn == "len" && len(x.Args) == 1:
+			if in, ok := x.Args[0].(*Call); ok && in.Fn == "secret" && isType(in) {
+				c.err(in.Pos, "secret.in_len")
+			}
 		}
 	case *Unary:
 		c.expr(x.X, s)
