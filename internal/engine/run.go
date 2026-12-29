@@ -161,6 +161,27 @@ func (e *Engine) cleanFailures(fs []Failure) {
 	}
 }
 
+// cleanKeys limpa as chaves de estatística, que vêm do texto do arquivo. Roda uma vez, no fim: se rodasse a cada cenário, um
+// segredo marcado só no seguinte deixaria o mesmo passo com duas chaves.
+func (e *Engine) cleanKeys(r *Result) {
+	done := map[string]string{}
+	f := func(s *Step) {
+		k, ok := done[s.Key]
+		if !ok {
+			k = e.clean(s.Key)
+			done[s.Key] = k
+		}
+		s.Key = k
+	}
+	for _, su := range r.Suites {
+		Walk(su.Setup, f)
+		Walk(su.Teardown, f)
+		for _, s := range su.Scenarios {
+			Walk(s.Steps, f)
+		}
+	}
+}
+
 func (e *Engine) cleanSteps(st []*Step) {
 	Walk(st, func(s *Step) {
 		s.mu.Lock()
@@ -237,6 +258,7 @@ func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
 	for _, k := range e.kafkas {
 		k.Close()
 	}
+	e.cleanKeys(r)
 	r.summarize()
 	return r
 }
@@ -990,7 +1012,6 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 		if name = strings.TrimPrefix(key, act+" "); name == key {
 			name = ""
 		}
-		key = unmark(key) // a chave não passa por clean
 	}
 	if st.Desc != nil {
 		key = st.DescSrc

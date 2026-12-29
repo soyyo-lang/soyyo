@@ -21,6 +21,7 @@
 - `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"
 - Registrar muitos segredos diferentes ficou rápido: 3.000 levavam 2,7 s e agora levam 17 ms. Pesava em testes de carga com um login por repetição
 - `soyyo check` e `soyyo run` avisam quando um segredo tem menos de 3 caracteres e por isso não é escondido
+- **Segurança:** um segredo escrito direto em `cmd`, `query` ou na descrição de um passo aparecia em "Passos mais lentos", no JSON e na telemetria. Só nesses passos, a primeira comparação com `--baseline` não reconhece a execução anterior
 - **Segurança:** um segredo no ponto em que um texto longo é cortado aparecia pela metade no terminal, nos relatórios e na telemetria; agora o pedaço também vira `***`, mesmo se `secret(...)` só vier depois
 
 ## 0.6.0 (2026-12-28)

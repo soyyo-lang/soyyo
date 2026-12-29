@@ -180,3 +180,44 @@ func TestShortSecretWarns(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+// A chave dos passos mais lentos vem do texto do arquivo, e não do valor já limpo.
+func TestSecretInStepKeys(t *testing.T) {
+	long := strings.Repeat("x", 30)
+	src := `before { exec { cmd: ["echo", "` + hiddenTok + `"] } }
+scenario "first" {
+  exec { cmd: ["echo", "` + hiddenTok + `"] }
+  exec "with ` + hiddenTok + `" { cmd: ["echo", "a"] }
+  exec { cmd: ["echo", "` + long + `", "` + hiddenTok + `"] }
+}
+scenario "marks it later" {
+  let k = secret("` + hiddenTok + `")
+  exec { cmd: ["echo", secret("` + hiddenTok + `")] }
+}
+suite "S" { serial: true }`
+	r := exec1(t, src, engine.Options{Parallel: 1})
+	if r.Status != engine.Passed {
+		t.Fatal(fails(r))
+	}
+	b, _ := json.Marshal(r.StepStats)
+	for _, su := range r.Suites {
+		for _, s := range su.Scenarios {
+			engine.Walk(s.Steps, func(x *engine.Step) { b = append(b, "\n"+x.Key...) })
+		}
+	}
+	s := string(b)
+	if strings.Contains(s, "s3cr") { // nem um pedaço, no corte de 60 caracteres
+		t.Errorf("o segredo apareceu em uma chave:\n%s", s)
+	}
+	if strings.ContainsAny(s, "\uFDD0\uFDD1") {
+		t.Errorf("sobrou a marca do corte:\n%q", s)
+	}
+	if !strings.Contains(s, "with ***") {
+		t.Errorf("a chave perdeu o resto do texto:\n%s", s)
+	}
+	// Sem segredo, a chave não muda: é por ela que --baseline compara.
+	r = exec1(t, "scenario \"x\" {\n  exec { cmd: [\"echo\", \"plain\"] }\n}", engine.Options{})
+	if k := r.StepStats[0].Key; k != `x › exec ["echo", "plain"]` {
+		t.Errorf("chave: %q", k)
+	}
+}
