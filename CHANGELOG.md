@@ -24,7 +24,7 @@
 - Editores: erros já corrigidos continuavam na lista de problemas, principalmente com um agente de IA mudando os arquivos. Vinham das cópias antigas abertas para comparar versões, de arquivos apagados com a aba aberta e de módulos fechados sem salvar
 - Editores: o servidor pede para ser avisado quando um `.soyyo` muda no disco. Antes, só o VS Code avisava
 - `rabbitmq` e `grpc` em uma porta de outro serviço às vezes mostravam só o erro da rede, como `broken pipe`, sem dizer para conferir a porta
-- Conexões com PostgreSQL, MySQL e SQLite atualizadas, com correções de segurança: pgx 5.13.0, go-sql-driver/mysql 1.11.0 e modernc.org/sqlite 1.64.0. O MySQL precisa ser 8.0 ou mais novo, e o MariaDB, 10.11 ou mais novo
+- Conexões com PostgreSQL, MySQL e SQLite atualizadas, com correções de segurança: pgx 5.14.1, go-sql-driver/mysql 1.11.0 e modernc.org/sqlite 1.64.0. Versões mínimas dos servidores: PostgreSQL 15, MySQL 8.0 e MariaDB 10.11
 - `60 * 24h` funciona como `24h * 60`
 - Comparar duas datas com hora usa o instante, e não o texto: `"2026-12-29T10:00:00-03:00" > "2026-12-29T12:00:00Z"` agora é verdadeiro
 - `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"
