@@ -14,10 +14,13 @@
 - `format("###.###.###-##", x)`: põe pontuação em um texto; com uma forma, confere e gera
 - `check_digits(forma, { mod, digits, weights })`: textos com dígito verificador, como CPF, CNPJ, EAN e IMEI
 - `--seed` repete os dados sorteados de outra execução, inclusive os de `uuid`, `random_int` e `random_string`. A falha mostra o comando pronto, e os relatórios trazem a semente. No MCP, `soyyo_run` aceita `seed`
+- `now(24h)` e `now(-1h)`: data e hora relativas ao momento da execução, como em `datetime & >now() & <now(60 * 24h)`
 - Exemplo `18-fake-data`, com `lib/br.soyyo` (CPF, CNPJ, PIS, Renavam, CEP, placa, celular) e `lib/codes.soyyo` (EAN, ISBN, IMEI) prontos para copiar
 
 **Correções:**
 
+- `60 * 24h` funciona como `24h * 60`
+- Comparar duas datas com hora usa o instante, e não o texto: `"2026-12-29T10:00:00-03:00" > "2026-12-29T12:00:00Z"` agora é verdadeiro
 - `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"
 - Registrar muitos segredos diferentes ficou rápido: 3.000 levavam 2,7 s e agora levam 17 ms. Pesava em testes de carga com um login por repetição
 - `soyyo check` e `soyyo run` avisam quando um segredo tem menos de 3 caracteres e por isso não é escondido

@@ -41,6 +41,7 @@ scenario "random data, so tests never collide" {
   check random_int(1, 6) is >=1 & <=6
   check random_string(12) is len(12) & =~'^[a-z0-9]+$'
   check now() is datetime
+  check now(24h) > now() && now(-1h) < now()
 }
 
 scenario "what each function returns" {

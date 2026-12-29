@@ -54,7 +54,7 @@ func TestFakeMatchesItsShape(t *testing.T) {
 		`string & len(3)`, `len(>2 & <5)`, `string & len(<4)`, `string & len(>30)`, `string & len(3 | 5)`, `string & len(0)`, `email & len(<=30)`, `email & len(40)`, `url & len(>50)`,
 		`=~'^\d{3}$'`, `=~'\d{3}'`, `=~'^[a-z0-9]+(-[a-z0-9]+)*$' & len(<=40)`, `=~'^[a-z]+$' & len(20)`, `=~'^\d{6}$' & =~'[05]$'`, `=~'^[^@\s]+@x$'`, `=~'(?i)^ab+c?$'`, `=~'^((a+b*)+c*)+$'`, `=~'\bfim$'`, `=~'^.{3,5}$'`, `=~'^\p{Greek}{3}$'`, `=~'^ç\x{1F600}$'`,
 		`string & !~'^a'`, `string & contains("meio")`, `string & contains("ção") & contains("x y") & len(20)`, `email & =~'@acme\.com$'`, `email & contains("ana")`, `string & !=""`, `string & !("a" | "b")`,
-		`date & >="1950-01-01" & <="1950-01-03"`, `date & >"2026-02-27" & <"2026-03-01"`, `date & >="2030-01-01"`, `datetime & <"2020-01-01T00:00:00Z"`, `datetime & >="2026-12-29"`,
+		`date & >="1950-01-01" & <="1950-01-03"`, `date & >"2026-02-27" & <"2026-03-01"`, `date & >="2030-01-01"`, `datetime & <"2020-01-01T00:00:00Z"`, `datetime & >="2026-12-29"`, `datetime & >now() & <now(60 * 24h)`, `datetime & <now(-1h)`, `datetime & >"2026-12-29T10:00:00-03:00" & <"2026-12-29T10:00:05-03:00"`, `date & >now()`,
 		`[...int]`, `[int, string]`, `[1, ...string]`, `[...{ id: int }] & len(5)`, `[...int] & len(>=2)`, `[...int] & contains(7)`, `list & contains("a")`, `[...string] & contains("a") & contains("b") & len(2)`, `[]`, `[...int] & len(0)`, `[...int] & !len(1)`,
 		`Order`, `Order & { quantity: >8 }`, `Order + { id: int }`, `{ a: Address | null, b?: any }`, `exact({ a: int })`, `{ a: 1, b: { c: [int] } }`, `{ x: absent, y: int }`, `{ a.b.c: int, a.b.d: string }`, `{}`,
 		`Cpf`, `Cnpj`, `Imei`, `format("###.###.###-##", Cpf)`, `format("##/##", string & len(4))`, `Cpf | Cnpj`,
@@ -184,6 +184,23 @@ func BenchmarkFakeOrder(b *testing.B) {
 	for b.Loop() {
 		if _, err := fake(v, nil, d, today); err != nil {
 			b.Fatal(err)
+		}
+	}
+}
+
+func TestDatesCompareByInstant(t *testing.T) {
+	for src, ok := range map[string]bool{
+		`"2026-12-29T10:00:00-03:00" > "2026-12-29T12:00:00Z"`: true, `"2026-12-29T10:00:00-03:00" >= "2026-12-29T13:00:00Z"`: true, `"2026-12-29T10:00:00-03:00" < "2026-12-29T13:00:00.5Z"`: true,
+		`"2026-12-29T10:00:00.1Z" < "2026-12-29T10:00:00.12Z"`: true, `"2026-12-29" < "2026-12-30"`: true, `"b" > "a"`: true, `"2026-12-29Tabc-not-a-date" < "2026-12-29Tabd-not-a-date"`: true,
+		`now(24h) > now(23h)`: true, `now(-1h) < now()`: true, `now(1h) is datetime`: true, `60 * 24h == 24h * 60`: true, `1.5 * 2s == 3s`: true,
+	} {
+		if v, err := value(t, src, 1); err != nil || v != ok {
+			t.Errorf("%s = %v, %v", src, v, err)
+		}
+	}
+	for src, want := range map[string]string{`now("1h")`: "function.argument", `now(60)`: "function.argument", `now(1h, 2h)`: "function.usage"} {
+		if _, err := value(t, src, 1); err == nil || explain(err).Code != want {
+			t.Errorf("%s: %v, esperava %s", src, err, want)
 		}
 	}
 }

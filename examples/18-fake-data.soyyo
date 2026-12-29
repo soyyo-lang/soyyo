@@ -28,6 +28,11 @@ scenario "invalid on purpose" {
   check fake(Customer, { address: exact({}) }).address == {}  # exact replaces the object
 }
 
+scenario "dates relative to today" {
+  let coupon = fake({ birthday: date & >="1950-01-01" & <="2007-12-31", expires: datetime & >now(1h) & <now(30 * 24h) })
+  check coupon.expires is >now() & <now(31 * 24h)
+}
+
 scenario "documents with check digits" {
   check "529.982.247-25" is br.Cpf
   check !("529.982.247-26" is br.Cpf)

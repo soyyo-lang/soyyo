@@ -250,7 +250,7 @@
   "function.json": "json(text) parses JSON",
   "function.to_json": "to_json(value) writes JSON",
   "function.uuid": "uuid() creates a UUID v4",
-  "function.now": "now() UTC date and time in RFC 3339",
+  "function.now": "now(offset?) UTC date and time in RFC 3339; now(24h) is one day ahead, now(-1h) is one hour ago",
   "function.unix": "unix() seconds since 1970",
   "function.random_int": "random_int(min, max) random integer, both limits included",
   "function.random_string": "random_string(n) lowercase letters and digits",

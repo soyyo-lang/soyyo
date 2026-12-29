@@ -324,10 +324,24 @@ func compare(a, b any) (int, bool) {
 		}
 	case string:
 		if y, ok := b.(string); ok {
+			if t, ok := instant(x); ok {
+				if u, ok := instant(y); ok {
+					return t.Compare(u), true
+				}
+			}
 			return strings.Compare(x, y), true
 		}
 	}
 	return 0, false
+}
+
+// instant lê uma data com hora. Como texto, 10:00-03:00 viria antes de 12:00Z, que é uma hora mais cedo.
+func instant(s string) (time.Time, bool) {
+	if len(s) < len("2006-01-02T15:04:05Z") || s[10] != 'T' {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339Nano, s)
+	return t, err == nil
 }
 
 func sortedKeys[T any](m map[string]T) []string {

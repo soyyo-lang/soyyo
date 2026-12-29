@@ -342,6 +342,22 @@ The second argument sets fields, at any level. What you write there is not check
 
 If the value matters to the test, say so in the shape or in the second argument. Without a limit, `string` has 8 letters, `int` and `number` go from 1 to 1000, dates are in the last year and `[...T]` has 1 to 3 items. An `int` repeats soon: for a unique id use `uuid` or a wide range.
 
+Dates almost always need a limit: with none, a birthday would be of a baby, and an expiry date would have passed. `now(offset)` gives a moment relative to the run, so the test doesn't expire:
+
+```soyyo
+let Payment = {
+  payer: { birthday: date & >="1950-01-01" & <="2007-12-31" }
+  expires_at: datetime & >now() & <now(60 * 24h)  # in the next 60 days
+}
+
+scenario "dates that make sense" {
+  let payment = fake(Payment)
+
+  check payment is Payment
+  check payment.expires_at > now(-1h)
+}
+```
+
 - `one_of(list)` accepts any item of a list, as in `one_of(json(file("cities.json")))`.
 - `format("###-##", x)` puts punctuation in a text. With a shape, it checks and generates.
 - `check_digits(shape, { mod: 11, digits: 2, weights: [...] })` is a text followed by its check digits. The weights go from right to left and repeat; `sum: "digits"` is the Luhn algorithm. The examples have ready shapes for Brazilian documents, EAN, ISBN and IMEI.

@@ -667,6 +667,12 @@ func (c *checker) expr(e Expr, s *scope) {
 		switch {
 		case x.Fn == "fake":
 			c.fake(x, s)
+		case x.Fn == "now" && len(x.Args) > 1:
+			c.err(x.Pos, "function.usage", "name", x.Fn, "usage", c.reg.Funcs[x.Fn])
+		case x.Fn == "now" && len(x.Args) == 1:
+			if got := literalKind(x.Args[0]); got != "" {
+				c.err(x.Args[0].At(), "function.argument", "n", 1, "name", x.Fn, "want", i18n.T("kind.duration"), "type", i18n.T("kind."+got), "usage", c.reg.Funcs[x.Fn])
+			}
 		case x.Fn == "secret" && len(x.Args) == 1:
 			c.secret(x.Args[0], c.f, s, x.Args[0].At(), 0)
 		case x.Fn == "len" && len(x.Args) == 1:

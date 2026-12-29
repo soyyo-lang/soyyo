@@ -395,6 +395,11 @@ func binop(op string, l, r any, _ any) (any, error) {
 		}
 		return o, nil
 	}
+	if _, ok := r.(time.Duration); ok && op == "*" { // 60 * 24h é o mesmo que 24h * 60
+		if _, ok := num(l); ok {
+			l, r = r, l
+		}
+	}
 	if a, ok := l.(time.Duration); ok {
 		if b, ok := r.(time.Duration); ok {
 			switch op {
@@ -452,7 +457,7 @@ var funcNames = []string{"env", "secret", "file", "json", "to_json", "uuid", "no
 	"split", "join", "replace", "find", "keys", "pluck", "sum", "sort", "range", "int", "number", "string", "base64", "base64_decode", "url_encode", "sha256", "hmac_sha256"}
 
 // funcSigs são os argumentos de cada função: s texto, i inteiro, l lista, o objeto, a qualquer um. As que faltam aceitam várias formas.
-var funcSigs = map[string]string{"file": "s", "json": "s", "to_json": "a", "secret": "a", "uuid": "", "now": "", "unix": "",
+var funcSigs = map[string]string{"file": "s", "json": "s", "to_json": "a", "secret": "a", "uuid": "", "unix": "",
 	"random_int": "ii", "random_string": "i", "upper": "s", "lower": "s", "trim": "s", "split": "ss", "join": "ls", "replace": "sss",
 	"find": "ss", "keys": "o", "pluck": "ls", "sum": "l", "sort": "l", "range": "i", "int": "a", "number": "a", "string": "a",
 	"one_of": "l", "format": "sa", "check_digits": "ao", "base64": "s", "base64_decode": "s", "url_encode": "s", "sha256": "s", "hmac_sha256": "ss", "exact": "o", "len": "a"}
@@ -510,7 +515,17 @@ func (e *Env) call(fn string, a []any) (any, error) {
 	case "uuid":
 		return e.dice.uuid(), nil
 	case "now":
-		return time.Now().UTC().Format(time.RFC3339Nano), nil
+		var d time.Duration
+		if len(a) > 1 {
+			return nil, usage()
+		}
+		if len(a) == 1 {
+			var ok bool
+			if d, ok = a[0].(time.Duration); !ok {
+				return nil, i18n.E("function.argument", "n", 1, "name", fn, "want", i18n.T("kind.duration"), "type", kind(a[0]), "usage", funcUsage(fn))
+			}
+		}
+		return time.Now().Add(d).UTC().Format(time.RFC3339Nano), nil
 	case "unix":
 		return time.Now().Unix(), nil
 	case "random_int":

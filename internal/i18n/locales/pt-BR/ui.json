@@ -250,7 +250,7 @@
   "function.json": "json(texto) interpreta JSON",
   "function.to_json": "to_json(valor) gera JSON",
   "function.uuid": "uuid() gera um UUID v4",
-  "function.now": "now() data e hora UTC em RFC 3339",
+  "function.now": "now(deslocamento?) data e hora UTC em RFC 3339; now(24h) é daqui a um dia, now(-1h) é uma hora atrás",
   "function.unix": "unix() segundos desde 1970",
   "function.random_int": "random_int(min, max) inteiro aleatório, com limites inclusos",
   "function.random_string": "random_string(n) letras minúsculas e dígitos",

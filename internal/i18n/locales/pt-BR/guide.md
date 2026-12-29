@@ -342,6 +342,22 @@ O segundo argumento fixa campos, em qualquer nível. O que você escreve ali nã
 
 Se o valor importa para o teste, diga na forma ou no segundo argumento. Sem um limite, `string` tem 8 letras, `int` e `number` vão de 1 a 1000, as datas são do último ano e `[...T]` tem de 1 a 3 itens. Um `int` se repete cedo: para um id único, use `uuid` ou uma faixa larga.
 
+Datas quase sempre precisam de um limite: sem ele, um nascimento seria de um bebê, e um vencimento já teria passado. `now(deslocamento)` dá um momento relativo à execução, então o teste não vence:
+
+```soyyo
+let Pagamento = {
+  pagador: { nascimento: date & >="1950-01-01" & <="2007-12-31" }
+  vence_em: datetime & >now() & <now(60 * 24h)  # nos próximos 60 dias
+}
+
+scenario "datas que fazem sentido" {
+  let pagamento = fake(Pagamento)
+
+  check pagamento is Pagamento
+  check pagamento.vence_em > now(-1h)
+}
+```
+
 - `one_of(lista)` aceita qualquer item de uma lista, como em `one_of(json(file("cidades.json")))`.
 - `format("###-##", x)` põe pontuação em um texto. Com uma forma, confere e gera.
 - `check_digits(forma, { mod: 11, digits: 2, weights: [...] })` é um texto seguido dos dígitos verificadores. Os pesos vão da direita para a esquerda e se repetem; `sum: "digits"` é o algoritmo de Luhn. Os exemplos têm formas prontas para documentos brasileiros, EAN, ISBN e IMEI.
