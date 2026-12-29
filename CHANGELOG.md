@@ -1,10 +1,12 @@
 # Mudanças
 
-## Não lançado
+## 0.7.0 (2026-12-29)
 
 **Pode pedir uma mudança nos seus arquivos:**
 
 - `secret(login.body)`, com um objeto ou uma lista inteira, agora é erro: escondia só o texto do conjunto, e cada campo continuava aparecendo. Marque cada segredo, como em `expect { body.token: secret(string) }`
+- Bancos mais antigos que PostgreSQL 15, MySQL 8.0 e MariaDB 10.11 deixam de ter suporte: podem continuar funcionando, mas as bibliotecas de conexão não são mais testadas com eles
+- PostgreSQL com `sslmode=verify-ca` e sem certificado raiz agora também confere o nome do servidor. Se a conexão passar a falhar, indique o certificado com `sslrootcert`
 
 **Novidades:**
 
@@ -24,7 +26,7 @@
 - Editores: erros já corrigidos continuavam na lista de problemas, principalmente com um agente de IA mudando os arquivos. Vinham das cópias antigas abertas para comparar versões, de arquivos apagados com a aba aberta e de módulos fechados sem salvar
 - Editores: o servidor pede para ser avisado quando um `.soyyo` muda no disco. Antes, só o VS Code avisava
 - `rabbitmq` e `grpc` em uma porta de outro serviço às vezes mostravam só o erro da rede, como `broken pipe`, sem dizer para conferir a porta
-- Conexões com PostgreSQL, MySQL e SQLite atualizadas, com correções de segurança: pgx 5.14.1, go-sql-driver/mysql 1.11.0 e modernc.org/sqlite 1.64.0. Versões mínimas dos servidores: PostgreSQL 15, MySQL 8.0 e MariaDB 10.11
+- Conexões com PostgreSQL, MySQL e SQLite atualizadas, com correções de segurança: pgx 5.14.1, go-sql-driver/mysql 1.11.0 e modernc.org/sqlite 1.64.0
 - `60 * 24h` funciona como `24h * 60`
 - Comparar duas datas com hora usa o instante, e não o texto: `"2026-12-29T10:00:00-03:00" > "2026-12-29T12:00:00Z"` agora é verdadeiro
 - `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"
