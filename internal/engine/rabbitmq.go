@@ -100,7 +100,8 @@ func rabbitDialError(raw string, err error) error {
 			return i18n.E("rabbitmq.vhost", "vhost", vhost)
 		case ae.Code == amqp.AccessRefused:
 			return i18n.E("rabbitmq.login")
-		case ae.Code == amqp.FrameError, ae.Code == amqp.SyntaxError, ae.Code == amqp.UnexpectedFrame:
+		case errors.Is(err, amqp.ErrClosed), ae.Code == amqp.FrameError, // ErrClosed: fechou antes de a biblioteca ler o motivo
+			ae.Code == amqp.SyntaxError, ae.Code == amqp.UnexpectedFrame:
 			return i18n.E("rabbitmq.handshake")
 		}
 		return i18n.E("rabbitmq.error", "message", ae.Reason, "code", ae.Code)

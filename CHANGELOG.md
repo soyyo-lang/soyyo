@@ -23,6 +23,7 @@
 
 - Editores: erros já corrigidos continuavam na lista de problemas, principalmente com um agente de IA mudando os arquivos. Vinham das cópias antigas abertas para comparar versões, de arquivos apagados com a aba aberta e de módulos fechados sem salvar
 - Editores: o servidor pede para ser avisado quando um `.soyyo` muda no disco. Antes, só o VS Code avisava
+- `rabbitmq` e `grpc` em uma porta de outro serviço às vezes mostravam só o erro da rede, como `broken pipe`, sem dizer para conferir a porta
 - `60 * 24h` funciona como `24h * 60`
 - Comparar duas datas com hora usa o instante, e não o texto: `"2026-12-29T10:00:00-03:00" > "2026-12-29T12:00:00Z"` agora é verdadeiro
 - `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"

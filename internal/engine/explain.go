@@ -48,7 +48,7 @@ func explain(err error) *i18n.Error {
 		return i18n.E("net.refused", "address", addr)
 	case errors.As(err, &cert), errors.As(err, &host), errors.As(err, &rec):
 		return i18n.E("net.tls", "err", strings.TrimPrefix(err.Error(), "tls: "))
-	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, syscall.ECONNRESET):
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE):
 		return i18n.E("net.closed")
 	case errors.Is(err, os.ErrNotExist):
 		var pe *os.PathError
