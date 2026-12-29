@@ -15,10 +15,14 @@
 - `check_digits(forma, { mod, digits, weights })`: textos com dígito verificador, como CPF, CNPJ, EAN e IMEI
 - `--seed` repete os dados sorteados de outra execução, inclusive os de `uuid`, `random_int` e `random_string`. A falha mostra o comando pronto, e os relatórios trazem a semente. No MCP, `soyyo_run` aceita `seed`
 - `now(24h)` e `now(-1h)`: data e hora relativas ao momento da execução, como em `datetime & >now() & <now(60 * 24h)`
+- Editores: renomear variáveis, componentes, parâmetros, módulos e campos em todos os arquivos. Um campo segue os dados, como de `let Pedido = { id: int }` até `r.body.id`. Se o nome novo mudar o sentido de algo, nada é trocado e o editor diz onde
+- Editores: renomear ou mover um arquivo ou uma pasta corrige os caminhos de `use`, `file(...)`, `proto` e `multipart`
 - Exemplo `18-fake-data`, com `lib/br.soyyo` (CPF, CNPJ, PIS, Renavam, CEP, placa, celular) e `lib/codes.soyyo` (EAN, ISBN, IMEI) prontos para copiar
 
 **Correções:**
 
+- Editores: erros já corrigidos continuavam na lista de problemas, principalmente com um agente de IA mudando os arquivos. Vinham das cópias antigas abertas para comparar versões, de arquivos apagados com a aba aberta e de módulos fechados sem salvar
+- Editores: o servidor pede para ser avisado quando um `.soyyo` muda no disco. Antes, só o VS Code avisava
 - `60 * 24h` funciona como `24h * 60`
 - Comparar duas datas com hora usa o instante, e não o texto: `"2026-12-29T10:00:00-03:00" > "2026-12-29T12:00:00Z"` agora é verdadeiro
 - `secret(string)` escondia a palavra "string" em vez do valor, e `secret(null)`, a palavra "null"

@@ -275,6 +275,96 @@ func TestLSPDiagnosticsFixFormat(t *testing.T) {
 	}
 }
 
+// Um agente muda os arquivos por fora do editor: nenhum erro antigo pode sobrar na tela.
+func TestLSPForgetsOldProblems(t *testing.T) {
+	c, uri := lspClient(t)
+	file := func(u string) string { return filepath.FromSlash(strings.TrimPrefix(u, "file://")) }
+	lib := strings.Replace(uri, "t.soyyo", "lib/auth.soyyo", 1)
+	problems := func(u string, n int) {
+		t.Helper()
+		c.wait(func(m map[string]any) bool {
+			p, _ := m["params"].(map[string]any)
+			return m["method"] == "textDocument/publishDiagnostics" && p["uri"] == u && len(p["diagnostics"].([]any)) == n
+		})
+	}
+	open := func(u, s string) {
+		c.send(map[string]any{"method": "textDocument/didOpen", "params": obj{"textDocument": obj{"uri": u, "text": s}}})
+	}
+	changed := func(u string, kind int) {
+		c.send(map[string]any{"method": "workspace/didChangeWatchedFiles", "params": obj{"changes": []obj{{"uri": u, "type": kind}}}})
+	}
+	const bad = "scenario \"x\" {\n  htpp { get: \"a\" }\n}"
+
+	// Módulo que não está aberto, estragado e depois corrigido no disco.
+	open(uri, "use \"lib/auth.soyyo\" as auth\nscenario \"x\" { log auth.base }")
+	problems(uri, 0)
+	os.WriteFile(file(lib), []byte("let = 1"), 0o644)
+	changed(lib, 2)
+	problems(uri, 1)
+	os.WriteFile(file(lib), []byte(lspLib), 0o644)
+	changed(lib, 2)
+	problems(uri, 0)
+
+	// Módulo com um erro que não foi salvo: ao fechar a aba, vale o disco.
+	open(lib, "let = 1")
+	problems(uri, 1)
+	c.send(map[string]any{"method": "textDocument/didClose", "params": obj{"textDocument": obj{"uri": lib}}})
+	problems(uri, 0)
+
+	// Arquivo apagado com a aba aberta. Apagar e gravar de novo não é apagar.
+	other := strings.Replace(uri, "t.soyyo", "other.soyyo", 1)
+	open(other, bad)
+	problems(other, 1)
+	changed(other, 3)
+	problems(other, 0)
+	os.WriteFile(file(other), []byte(bad), 0o644)
+	changed(other, 3)
+	problems(other, 1)
+
+	// O texto antigo das telas de comparação nunca vira problema.
+	for _, u := range []string{strings.Replace(uri, "file:", "git:", 1) + "?ref=HEAD", strings.Replace(uri, "file:", "_agent_diff_left:", 1)} {
+		open(u, bad)
+	}
+	c.send(map[string]any{"id": 900, "method": "nada"})
+	c.wait(func(m map[string]any) bool {
+		if p, ok := m["params"].(map[string]any); ok && !strings.HasPrefix(fmt.Sprint(p["uri"]), "file:") {
+			t.Error(m)
+		}
+		return m["id"] == 900.
+	})
+}
+
+func TestLSPWatchesAndRenames(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "auth.soyyo"), []byte(lspLib), 0o644)
+	root := "file://" + filepath.ToSlash(dir)
+	c := start(t, true, func(r io.Reader, w io.Writer) { lsp.Serve(r, w, engine.Registry, "t", false) })
+	caps := c.call("initialize", obj{"rootUri": root, "capabilities": obj{"workspace": obj{"didChangeWatchedFiles": obj{"dynamicRegistration": true}}, "textDocument": obj{"rename": obj{"prepareSupport": true}}}})
+	if s := fmt.Sprint(caps); !strings.Contains(s, "prepareProvider") || !strings.Contains(s, "willRename") {
+		t.Error(s)
+	}
+	c.send(map[string]any{"method": "initialized", "params": obj{}})
+	ask := c.wait(func(m map[string]any) bool { return m["method"] == "client/registerCapability" })
+	c.send(map[string]any{"id": ask["id"], "result": nil})
+
+	p, _ := c.open(root+"/t.soyyo", "use \"auth.soyyo\"\nscenario \"x\" { auth.log|in { user: 1 } }")
+	if s := fmt.Sprint(c.call("textDocument/prepareRename", p)["result"]); !strings.Contains(s, "placeholder:login") {
+		t.Error(s)
+	}
+	p["newName"] = "enter"
+	if s := fmt.Sprint(c.call("textDocument/rename", p)["result"]); strings.Count(s, "newText:enter") != 2 || !strings.Contains(s, "/auth.soyyo:") {
+		t.Error(s)
+	}
+	p["newName"] = "http"
+	if s := fmt.Sprint(c.call("textDocument/rename", p)["error"]); !strings.Contains(s, "choose another name") {
+		t.Error(s)
+	}
+	mv := c.call("workspace/willRenameFiles", obj{"files": []obj{{"oldUri": root + "/auth.soyyo", "newUri": root + "/conta.soyyo"}}})
+	if s := fmt.Sprint(mv["result"]); !strings.Contains(s, "newText:conta.soyyo") || strings.Count(s, "newText:") != 2 {
+		t.Error(s)
+	}
+}
+
 // Sem SOYYO_LANG, o editor decide o idioma.
 func TestLSPFollowsEditorLanguage(t *testing.T) {
 	defer i18n.Set(i18n.Default)
@@ -404,11 +494,11 @@ func FuzzLSPContext(f *testing.F) {
 		if n < 0 {
 			n = -n
 		}
-		q := obj{"textDocument": obj{"uri": "file:///x.soyyo", "text": s}, "position": obj{"line": n % 40, "character": n % 50}, "contentChanges": []obj{}}
+		q := obj{"textDocument": obj{"uri": "file:///x.soyyo", "text": s}, "position": obj{"line": n % 40, "character": n % 50}, "contentChanges": []obj{}, "newName": "novo"}
 		var in, out strings.Builder
 		c := rpc.New(strings.NewReader(""), &in, true)
 		c.Notify("textDocument/didOpen", q)
-		for i, m := range []string{"completion", "hover", "definition", "formatting", "documentSymbol", "codeLens"} {
+		for i, m := range []string{"completion", "hover", "definition", "formatting", "documentSymbol", "codeLens", "prepareRename", "rename"} {
 			b, _ := json.Marshal(obj{"jsonrpc": "2.0", "id": i, "method": "textDocument/" + m, "params": q})
 			fmt.Fprintf(&in, "Content-Length: %d\r\n\r\n%s", len(b), b)
 		}

@@ -29,6 +29,7 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 - Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-soyyo/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
 - Todo sorteio da linguagem sai de `Env.dice`, para `--seed` repetir a execução. Nomes internos usam `randomString` e `hexID`, que nunca seguem a semente. Um `Env` novo precisa de `dice`; o que roda em paralelo ou tenta de novo ganha o seu com `fork`.
 - Onde o resultado de um `Match` puder ser visto, chame `reveal` (ou `matchHidden`) antes: é ele que registra os valores sob `secret(forma)`, e a comparação para cedo demais para isso.
+- O rename (`internal/lsp/index.go`) liga campos seguindo os dados. Função ou operador novo que devolve parte de um argumento, como `pluck`, precisa entrar em `index.eval`, ou o rename esquece usos em silêncio.
 - Segredos são mascarados no fim de cada cenário (`cleanSteps`). Um campo novo com texto em `Step` ou `Failure` precisa passar por lá.
 - O detector de corrida precisa de cgo, por isso só a tarefa `test` liga `CGO_ENABLED`.
 - A versão vem da tag do git. Não há número de versão para editar no código Go.

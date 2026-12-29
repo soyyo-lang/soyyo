@@ -1126,5 +1126,37 @@
   "mcp.internal": {
     "message": "internal error: {err}",
     "hint": "this is a bug in soyyo; please report it"
+  },
+  "rename.file_name": {
+    "message": "`{path}` is the name of a file",
+    "hint": "rename the file in the editor's file list; every `use` changes with it"
+  },
+  "rename.owned": {
+    "message": "`{name}` is a name that Soyyo or a plugin defines",
+    "hint": "only names written in your files can change"
+  },
+  "rename.outside": {
+    "message": "`{name}` comes from outside: none of your files defines it",
+    "hint": "describe it in the `expect` of the step first"
+  },
+  "rename.not_a_name": {
+    "message": "there is no name to change here",
+    "hint": "put the cursor on a variable, a component, a parameter, a module or a field"
+  },
+  "rename.broken_file": {
+    "message": "`{file}` has an error on line {line}, so it can't be updated",
+    "hint": "fix that error and try again"
+  },
+  "rename.bad_name": {
+    "message": "`{name}` can't be used as a name",
+    "hint": "start with a letter, and use only letters, numbers and `_`"
+  },
+  "rename.conflict": {
+    "message": "`{name}` would change the meaning of `{file}`, line {line}",
+    "hint": "choose a name that isn't used there"
+  },
+  "rename.new_error": {
+    "message": "`{name}` would cause an error: {message}",
+    "hint": "choose another name"
   }
 }

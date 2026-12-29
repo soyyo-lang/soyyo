@@ -383,7 +383,8 @@ func (p *parser) declaration(f *File, t Token) {
 		case "use":
 			u := &Use{Pos: p.cur().Pos, Path: p.plainStr("module_path")}
 			if p.accept("as") {
-				u.As = p.ident("module_name").Text
+				n := p.ident("module_name")
+				u.As, u.AsPos = n.Text, n.Pos
 			} else {
 				u.As = strings.TrimSuffix(filepath.Base(u.Path), filepath.Ext(u.Path))
 			}
@@ -402,7 +403,8 @@ func (p *parser) declaration(f *File, t Token) {
 				f.Vars = append(f.Vars, v)
 			}
 		case "component":
-			c := &Component{Pos: t.Pos, Name: p.ident("component_name").Text}
+			n := p.ident("component_name")
+			c := &Component{Pos: t.Pos, Name: n.Text, NamePos: n.Pos}
 			p.expect("(", "params")
 			p.skipNL()
 			last, comma := -1, -1
@@ -474,9 +476,9 @@ func (p *parser) forClause() *For {
 	if !p.accept("for") {
 		return nil
 	}
-	v := p.ident("for_var").Text
+	v := p.ident("for_var")
 	p.expect("in", "in")
-	return &For{Var: v, In: p.expr()}
+	return &For{Var: v.Text, Pos: v.Pos, In: p.expr()}
 }
 
 // stillOpen percebe uma declaração de arquivo dentro de um bloco: sinal de que faltou um }.
@@ -598,9 +600,10 @@ func (p *parser) stmt() Stmt {
 
 func (p *parser) step() *Step {
 	t := p.ident("action")
-	s := &Step{Pos: t.Pos, Action: []string{t.Text}}
+	s := &Step{Pos: t.Pos, Action: []string{t.Text}, Parts: []Pos{t.Pos}}
 	for p.accept(".") {
-		s.Action = append(s.Action, p.ident("component_name").Text)
+		n := p.ident("component_name")
+		s.Action, s.Parts = append(s.Action, n.Text), append(s.Parts, n.Pos)
 	}
 	if p.cur().Kind == STRING {
 		st := p.i
@@ -639,6 +642,7 @@ func (p *parser) field() *Field {
 	f := &Field{Pos: t.Pos}
 	key := func() {
 		k := p.cur()
+		f.Parts = append(f.Parts, k.Pos)
 		switch {
 		case k.Kind == IDENT || k.Kind == VALUE:
 			f.Path = append(f.Path, k.Text)

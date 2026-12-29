@@ -70,10 +70,22 @@ O LSP segue o idioma do editor (`locale`). Para fixar um, defina `SOYYO_LANG` ou
 - erros e avisos enquanto você digita, também de módulos importados que ainda não foram salvos
 - completar por contexto: ações, componentes, campos, resultados de passos, variáveis, tipos, funções e caminhos em `use`; funciona com o arquivo incompleto
 - ajuda ao passar o mouse e ir para definição, inclusive entre arquivos
+- renomear variáveis, componentes, parâmetros, módulos e campos, em todos os arquivos da pasta aberta
 - correção rápida para "você quis dizer", formatação e lista de símbolos
 - botões "rodar" para clientes que enviam `initializationOptions: { "codeLens": true }` e implementam o comando `soyyo.run(arquivo, regex?)`
 
-Vários erros de sintaxe aparecem juntos. Erros de nomes e campos aparecem depois que a sintaxe está certa. Renomear e buscar referências ainda não existem.
+Vários erros de sintaxe aparecem juntos. Erros de nomes e campos aparecem depois que a sintaxe está certa. Buscar referências ainda não existe.
+
+### Renomear
+
+Ponha o cursor em um nome e use o comando de renomear do editor (F2 no VS Code).
+
+- Um campo muda em todo lugar aonde o mesmo dado chega: `id` em `let Pedido = { id: int }` muda também em `fake(Pedido).id`, no `{ id: 1 }` passado a `fake`, e em `r.body.id` quando o `expect` do passo tem `body: Pedido`. Um campo de mesmo nome em outro objeto fica como está.
+- Um campo enviado a uma API, ou recebido dela, faz parte do contrato: depois da troca, o teste só passa se a API também usar o nome novo.
+- Um campo que só a API conhece não pode ser renomeado: descreva-o antes no `expect`. Os nomes do Soyyo, como `status`, também não.
+- Se o nome novo mudar o sentido de um teste ou causar um erro, nada muda e o editor diz onde está o problema.
+- Ao renomear ou mover um arquivo `.soyyo` ou uma pasta na lista de arquivos do editor, os caminhos em `use`, `file(...)`, `proto` e `multipart` são atualizados. Isso depende do editor: o VS Code faz. Um `mv` no terminal não atualiza nada.
+- Renomear uma `var` não muda o `--var nome=...` dos seus scripts e do CI.
 
 ## MCP
 

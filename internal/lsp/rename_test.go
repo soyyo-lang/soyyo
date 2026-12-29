@@ -1,0 +1,195 @@
+package lsp
+
+import (
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/soyyo-lang/soyyo/internal/engine"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+)
+
+// project grava os arquivos em uma pasta e devolve um servidor com ela aberta.
+func project(t *testing.T, files map[string]string) (*server, string) {
+	t.Helper()
+	dir := t.TempDir()
+	for p, s := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755)
+		os.WriteFile(filepath.Join(dir, p), []byte(s), 0o644)
+	}
+	return &server{reg: engine.Registry(), docs: map[string]*doc{}, good: map[string]*lang.File{}, roots: []string{dir}}, dir
+}
+
+// apply devolve só os arquivos que mudaram.
+func apply(t *testing.T, s *server, dir string, res any) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	if res == nil {
+		return out
+	}
+	for uri, l := range res.(map[string]any)["changes"].(map[string][]textEdit) {
+		p := toPath(uri)
+		d := s.text(p)
+		slices.SortFunc(l, func(a, b textEdit) int { return d.offset(b.Range.Start) - d.offset(a.Range.Start) })
+		text, last := d.text, len(d.text)+1
+		for _, e := range l {
+			a, b := d.offset(e.Range.Start), d.offset(e.Range.End)
+			if b > last {
+				t.Fatalf("trocas sobrepostas em %s", p)
+			}
+			text, last = text[:a]+e.NewText+text[b:], a
+		}
+		r, _ := filepath.Rel(dir, p)
+		out[filepath.ToSlash(r)] = text
+	}
+	return out
+}
+
+func TestRename(t *testing.T) {
+	const lib = "let Order = { id: int, item: string }\ncomponent login(user, pass = \"x\") {\n  let r = http { post: \"/login\", body: { user: user, pass: pass }, expect { body: { token: string } } }\n  return { token: r.body.token }\n}\n"
+	const use = "use \"lib/auth.soyyo\" as auth\n"
+	for _, x := range []struct {
+		name, src, to string
+		want          map[string]string // o que muda; vazio quando deve recusar
+		err           string
+	}{
+		{"variável local e texto com acento", "let base = 1\nscenario \"é😀 ${base}\" {\n  let ba|se = 2\n  log \"é😀 ${base}\"\n}\nscenario \"b\" { log base }\n", "url",
+			map[string]string{"t.soyyo": "let base = 1\nscenario \"é😀 ${base}\" {\n  let url = 2\n  log \"é😀 ${url}\"\n}\nscenario \"b\" { log base }\n"}, ""},
+		{"forma de outro arquivo", use + "scenario \"a\" { log fake(auth.Or|der) }\n", "Purchase",
+			map[string]string{"t.soyyo": use + "scenario \"a\" { log fake(auth.Purchase) }\n", "lib/auth.soyyo": strings.Replace(lib, "Order", "Purchase", 1)}, ""},
+		{"componente", use + "scenario \"a\" { auth.lo|gin { user: \"a\" } }\n", "enter",
+			map[string]string{"t.soyyo": use + "scenario \"a\" { auth.enter { user: \"a\" } }\n", "lib/auth.soyyo": strings.Replace(lib, "component login", "component enter", 1)}, ""},
+		{"parâmetro", use + "scenario \"a\" { auth.login { us|er: \"a\" } }\n", "email",
+			map[string]string{"t.soyyo": use + "scenario \"a\" { auth.login { email: \"a\" } }\n", "lib/auth.soyyo": strings.Replace(strings.Replace(lib, "login(user", "login(email", 1), "user: user", "user: email", 1)}, ""},
+		{"campo devolvido por um componente segue até a resposta", use + "scenario \"a\" {\n  let s = auth.login { user: \"a\", expect { token: string } }\n  log s.to|ken\n}\n", "key",
+			map[string]string{"t.soyyo": use + "scenario \"a\" {\n  let s = auth.login { user: \"a\", expect { key: string } }\n  log s.key\n}\n", "lib/auth.soyyo": strings.Replace(lib, "return { token", "return { key", 1)}, ""},
+		{"campo de uma forma", use + "let Big = auth.Order + { id: 5 }\nlet Other = { id: 1 }\nscenario \"a\" {\n  let o = fake(auth.Order, { i|d: 1 })\n  let r = http { post: \"/o\", body: o, expect { body: auth.Order } }\n  check r.body.id == o.id\n  log Big.id\n  log Other.id\n}\n", "code",
+			map[string]string{"t.soyyo": use + "let Big = auth.Order + { code: 5 }\nlet Other = { id: 1 }\nscenario \"a\" {\n  let o = fake(auth.Order, { code: 1 })\n  let r = http { post: \"/o\", body: o, expect { body: auth.Order } }\n  check r.body.code == o.code\n  log Big.code\n  log Other.id\n}\n", "lib/auth.soyyo": strings.Replace(lib, "{ id: int", "{ code: int", 1)}, ""},
+		{"colunas de uma tabela", "scenario \"n ${c.na|me}\" for c in [\n  { name: \"a\", ok: true },\n  { name: \"b\", ok: false },\n] { log c.ok }\n", "title",
+			map[string]string{"t.soyyo": "scenario \"n ${c.title}\" for c in [\n  { title: \"a\", ok: true },\n  { title: \"b\", ok: false },\n] { log c.ok }\n"}, ""},
+		{"campo com hífen ganha aspas", "let H = { a|b: 1 }\nlet x = H.ab\n", "x-id", map[string]string{"t.soyyo": "let H = { \"x-id\": 1 }\nlet x = H.\"x-id\"\n"}, ""},
+		{"caminho com ponto e pluck", "scenario \"a\" {\n  let r = http { get: \"/\", expect { body.items: [...{ s|ku: string }] } }\n  log pluck(r.body.items, \"sku\")\n  log r.body.items.0.sku\n}\n", "code",
+			map[string]string{"t.soyyo": "scenario \"a\" {\n  let r = http { get: \"/\", expect { body.items: [...{ code: string }] } }\n  log pluck(r.body.items, \"code\")\n  log r.body.items.0.code\n}\n"}, ""},
+		{"módulo com as", use + "scenario \"a\" { log au|th.Order }\n", "conta", map[string]string{"t.soyyo": "use \"lib/auth.soyyo\" as conta\nscenario \"a\" { log conta.Order }\n"}, ""},
+		{"módulo sem as", "use \"lib/auth.soyyo\"\nscenario \"a\" { log au|th.Order }\n", "conta", map[string]string{"t.soyyo": "use \"lib/auth.soyyo\" as conta\nscenario \"a\" { log conta.Order }\n"}, ""},
+		{"plugin", "plugin sm|s = \"./x\"\nscenario \"a\" { sms { to: 1 } }\n", "msg", map[string]string{"t.soyyo": "plugin msg = \"./x\"\nscenario \"a\" { msg { to: 1 } }\n"}, ""},
+		{"componente recebe dois objetos e usa o campo", "component c(p) { log p.id }\nscenario \"a\" {\n  c { p: { i|d: 1 } }\n  c { p: { id: 2 } }\n}\n", "code",
+			map[string]string{"t.soyyo": "component c(p) { log p.code }\nscenario \"a\" {\n  c { p: { code: 1 } }\n  c { p: { code: 2 } }\n}\n"}, ""},
+
+		{"nome já usado no mesmo lugar", "let a = 1\nscenario \"x\" {\n  let b| = 2\n  log a + b\n}\n", "a", nil, "change the meaning"},
+		{"nome já usado por fora", "let a| = 1\nscenario \"x\" {\n  let b = 2\n  log a + b\n}\n", "b", nil, "change the meaning"},
+		{"campo repetido", "let A = { a|: 1, b: 2 }\n", "b", nil, "change the meaning"},
+		{"nome de tipo em uso", "let a| = 1\nlet B = { x: uuid, y: a }\n", "uuid", nil, "change the meaning"},
+		{"componente com nome de ação", "component c|() { log 1 }\n", "http", nil, "would cause an error"},
+		{"nome inválido", "let a| = 1\n", "a b", nil, "can't be used as a name"},
+		{"palavra da linguagem", "let a| = 1\nlet b = a\n", "true", nil, "change the meaning"},
+		{"campo do Soyyo", "scenario \"a\" {\n  let r = http { get: \"/\", expect { status: 200 } }\n  log r.sta|tus\n}\n", "x", nil, "Soyyo or a plugin"},
+		{"campo que o auth entende", "let A = { bea|rer: \"x\" }\nscenario \"a\" { http { get: \"/\", auth: A } }\n", "x", nil, "Soyyo or a plugin"},
+		{"campo que vem de fora", "scenario \"a\" {\n  let r = http { get: \"/\" }\n  log r.body.i|d\n}\n", "x", nil, "comes from outside"},
+		{"caminho do use", "use \"lib/au|th.soyyo\"\n", "x", nil, "name of a file"},
+		{"palavra-chave", "sce|nario \"a\" { log 1 }\n", "x", nil, "no name to change"},
+		{"arquivo com erro", "let a| = 1\nlet = 2\n", "x", nil, "has an error on line 2"},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			i := strings.Index(x.src, "|")
+			src := x.src[:i] + x.src[i+1:]
+			s, dir := project(t, map[string]string{"t.soyyo": src, "lib/auth.soyyo": lib})
+			d := s.text(filepath.Join(dir, "t.soyyo"))
+			res, err := s.rename(d, d.pos(i), x.to)
+			if x.err != "" {
+				if err == nil || !strings.Contains(explain(err), x.err) {
+					t.Fatalf("%v, queria %q", err, x.err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(explain(err))
+			}
+			if got := apply(t, s, dir, res); !maps.Equal(got, x.want) {
+				t.Errorf("ficou\n%v\nqueria\n%v", got, x.want)
+			}
+		})
+	}
+}
+
+func TestMoveFiles(t *testing.T) {
+	files := map[string]string{
+		"lib/auth.soyyo":  "let A = { a: 1 }\ncomponent login() { log 1 }\n",
+		"lib/data.csv":    "a\n1\n",
+		"a.soyyo":         "use \"lib/auth.soyyo\"\nlet d = file(\"lib/data.csv\")\nscenario \"a ${auth.A}\" { auth.login {} }\n",
+		"b.soyyo":         "use \"./lib/auth.soyyo\" as x\nlet conta = 1\nscenario \"b\" { x.login {} }\n",
+		"c.soyyo":         "use \"lib/auth.soyyo\"\nlet conta = 1\nscenario \"c\" { auth.login {} }\n",
+		"broken.soyyo":    "use \"lib/auth.soyyo\"\nlet = 1\n",
+		"deep/test.soyyo": "use \"../lib/auth.soyyo\" as x\nscenario \"d\" {\n  log \"${len(file(\"../lib/data.csv\"))}\"\n  http { post: \"/\", multipart: { f: \"@../lib/data.csv\", t: \"../lib/data.csv\" } }\n}\n",
+	}
+	for _, x := range []struct {
+		name, from, to string
+		want           map[string]string
+	}{
+		{"renomear um módulo", "lib/auth.soyyo", "lib/conta.soyyo", map[string]string{
+			"a.soyyo":         "use \"lib/conta.soyyo\"\nlet d = file(\"lib/data.csv\")\nscenario \"a ${conta.A}\" { conta.login {} }\n",
+			"b.soyyo":         strings.Replace(files["b.soyyo"], "auth", "conta", 1),
+			"c.soyyo":         "use \"lib/conta.soyyo\" as auth\nlet conta = 1\nscenario \"c\" { auth.login {} }\n", // conta já é outra coisa ali
+			"broken.soyyo":    "use \"lib/conta.soyyo\" as auth\nlet = 1\n",
+			"deep/test.soyyo": strings.Replace(files["deep/test.soyyo"], "auth", "conta", 1),
+		}},
+		{"nome de arquivo que não serve de nome", "lib/auth.soyyo", "lib/my-auth.soyyo", map[string]string{
+			"a.soyyo":         strings.Replace(files["a.soyyo"], "auth.soyyo\"", "my-auth.soyyo\" as auth", 1),
+			"b.soyyo":         strings.Replace(files["b.soyyo"], "auth", "my-auth", 1),
+			"c.soyyo":         strings.Replace(files["c.soyyo"], "auth.soyyo\"", "my-auth.soyyo\" as auth", 1),
+			"broken.soyyo":    strings.Replace(files["broken.soyyo"], "auth.soyyo\"", "my-auth.soyyo\" as auth", 1),
+			"deep/test.soyyo": strings.Replace(files["deep/test.soyyo"], "auth", "my-auth", 1),
+		}},
+		{"mover um teste", "deep/test.soyyo", "test.soyyo", map[string]string{"deep/test.soyyo": strings.ReplaceAll(strings.Replace(files["deep/test.soyyo"], ", t: \"../", ", t: \"KEEP", 1), "../", "")}},
+		{"mover uma pasta", "lib", "shared/lib", map[string]string{
+			"a.soyyo":         strings.ReplaceAll(files["a.soyyo"], "\"lib/", "\"shared/lib/"),
+			"b.soyyo":         strings.ReplaceAll(files["b.soyyo"], "./lib/", "./shared/lib/"),
+			"c.soyyo":         strings.ReplaceAll(files["c.soyyo"], "\"lib/", "\"shared/lib/"),
+			"broken.soyyo":    strings.ReplaceAll(files["broken.soyyo"], "\"lib/", "\"shared/lib/"),
+			"deep/test.soyyo": strings.Replace(strings.ReplaceAll(files["deep/test.soyyo"], "../lib/", "../shared/lib/"), "t: \"../shared/", "t: \"../", 1),
+		}},
+		{"mover um arquivo que ninguém usa", "a.soyyo", "z.soyyo", map[string]string{}},
+	} {
+		t.Run(x.name, func(t *testing.T) {
+			s, dir := project(t, files)
+			got := apply(t, s, dir, s.moveFiles(map[string]string{filepath.Join(dir, x.from): filepath.Join(dir, x.to)}))
+			for p, w := range x.want {
+				x.want[p] = strings.Replace(w, "KEEP", "../", 1)
+			}
+			for p := range files {
+				if got[p] != x.want[p] {
+					t.Errorf("%s ficou\n%s\nqueria\n%s", p, got[p], x.want[p])
+				}
+			}
+		})
+	}
+}
+
+// Todo nome dos exemplos troca por um nome novo; plan recusa se o resultado mudar de sentido ou tiver erro novo.
+func TestRenameEverything(t *testing.T) {
+	root, _ := filepath.Abs("../../examples")
+	s := &server{reg: engine.Registry(), docs: map[string]*doc{}, good: map[string]*lang.File{}, roots: []string{root}}
+	x := newIndex(s.workspace(filepath.Join(root, "a")), s.reg, s.read)
+	if len(x.broken) > 0 {
+		t.Fatal(x.broken)
+	}
+	done, n := map[*name]bool{}, 0
+	for a, m := range x.names {
+		g := m.root()
+		if done[g] || !g.declared || g.owned {
+			continue
+		}
+		done[g] = true
+		n++
+		if _, err := s.plan(x, g, "novo_nome"); err != nil {
+			t.Errorf("%s:%d:%d %s: %v", filepath.Base(a.path), a.line, a.col, g.text, explain(err))
+		}
+	}
+	if n < 100 {
+		t.Errorf("só %d nomes", n)
+	}
+	t.Log(n, "nomes")
+}

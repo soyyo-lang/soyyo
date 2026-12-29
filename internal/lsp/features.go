@@ -190,7 +190,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 			}
 		}
 		if c, path := s.component(d, p.scan, p.chain[:p.idx+1]); c != nil {
-			return &targetInfo{componentMD(c), path, nameOf(c)}
+			return &targetInfo{componentMD(c), path, c.NamePos}
 		}
 	}
 	if p.idx == 0 {
@@ -208,7 +208,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 		if f.kind == "top" || f.kind == "body" {
 			if st := f.stmt; len(st) == 1 && isID(st[0], "component") {
 				if c, path := s.component(d, p.scan, []string{w}); c != nil {
-					return &targetInfo{componentMD(c), path, nameOf(c)}
+					return &targetInfo{componentMD(c), path, c.NamePos}
 				}
 			}
 		}
@@ -231,13 +231,6 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 		return nil
 	}
 	return spec(s.outputs(d, p.scan, v.action), p.chain[0]+".")
-}
-
-// nameOf aponta para o nome, não para a palavra component.
-func nameOf(c *lang.Component) lang.Pos {
-	p := c.Pos
-	p.Col += len("component ")
-	return p
 }
 
 func codeLine(src string, n int) string {

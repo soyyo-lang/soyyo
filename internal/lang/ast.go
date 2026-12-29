@@ -58,6 +58,7 @@ func (p Pos) At() Pos { return p }
 type Field struct {
 	Pos
 	Path     []string // body.items.0.id
+	Parts    []Pos    // onde está cada parte de Path
 	Optional bool
 	Val      Expr
 	Src      string // texto original do valor
@@ -65,6 +66,7 @@ type Field struct {
 
 type For struct {
 	Var string
+	Pos Pos // do nome
 	In  Expr
 }
 
@@ -80,6 +82,7 @@ type (
 	Step struct {
 		Pos
 		Action  []string
+		Parts   []Pos // onde está cada parte de Action
 		Desc    Expr
 		DescSrc string
 		For     *For
@@ -118,10 +121,11 @@ type Param struct {
 
 type Component struct {
 	Pos
-	Name   string
-	Doc    string
-	Params []Param
-	Body   []Stmt
+	Name    string
+	NamePos Pos
+	Doc     string
+	Params  []Param
+	Body    []Stmt
 }
 
 type Scenario struct {
@@ -136,6 +140,7 @@ type Scenario struct {
 type Use struct {
 	Pos
 	Path, As string
+	AsPos    Pos // zero quando o nome vem do arquivo
 	Mod      *File
 }
 

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf16"
@@ -24,6 +25,7 @@ import (
 type doc struct {
 	uri, path, text string
 	problems        []diagnostic
+	gone            bool // apagado do disco com a aba aberta
 }
 
 type server struct {
@@ -37,6 +39,23 @@ type server struct {
 	snippets bool
 	lens     bool
 	down     bool
+	roots    []string // pastas abertas no editor
+	watch    bool     // o editor aceita vigiar arquivos por nós
+}
+
+type folder struct {
+	URI string `json:"uri"`
+}
+
+func (s *server) folders(add, del []folder) {
+	for _, f := range del {
+		s.roots = slices.DeleteFunc(s.roots, func(r string) bool { return r == filepath.Clean(toPath(f.URI)) })
+	}
+	for _, f := range add {
+		if p := filepath.Clean(toPath(f.URI)); !slices.Contains(s.roots, p) {
+			s.roots = append(s.roots, p)
+		}
+	}
 }
 
 type position struct {
@@ -112,6 +131,21 @@ func (s *server) handle(m *rpc.Msg) {
 			URI  string `json:"uri"`
 			Text string `json:"text"`
 		} `json:"textDocument"`
+		NewName string `json:"newName"`
+		Changes []struct {
+			URI  string `json:"uri"`
+			Type int    `json:"type"`
+		} `json:"changes"`
+		Files []struct {
+			Old string `json:"oldUri"`
+			New string `json:"newUri"`
+		} `json:"files"`
+		Root    string   `json:"rootUri"`
+		Folders []folder `json:"workspaceFolders"`
+		Event   struct {
+			Added   []folder `json:"added"`
+			Removed []folder `json:"removed"`
+		} `json:"event"`
 		Position       position `json:"position"`
 		ContentChanges []struct {
 			Text string `json:"text"`
@@ -126,7 +160,15 @@ func (s *server) handle(m *rpc.Msg) {
 						Snippet bool `json:"snippetSupport"`
 					} `json:"completionItem"`
 				} `json:"completion"`
+				Rename struct {
+					Prepare bool `json:"prepareSupport"`
+				} `json:"rename"`
 			} `json:"textDocument"`
+			Workspace struct {
+				Watch struct {
+					Dynamic bool `json:"dynamicRegistration"`
+				} `json:"didChangeWatchedFiles"`
+			} `json:"workspace"`
 		} `json:"capabilities"`
 		Locale string `json:"locale"`
 		Init   struct {
@@ -154,11 +196,37 @@ func (s *server) handle(m *rpc.Msg) {
 			"documentSymbolProvider":     true,
 			"documentFormattingProvider": true,
 			"codeActionProvider":         map[string]any{"codeActionKinds": []string{"quickfix"}},
+			"renameProvider":             true,
+			"workspace": map[string]any{
+				"workspaceFolders": map[string]any{"supported": true, "changeNotifications": true},
+				"fileOperations": map[string]any{"willRename": map[string]any{"filters": []any{
+					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**/*.soyyo", "matches": "file"}},
+					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**", "matches": "folder"}},
+				}}},
+			},
 		}
+		if p.Capabilities.TextDocument.Rename.Prepare {
+			caps["renameProvider"] = map[string]any{"prepareProvider": true}
+		}
+		s.watch = p.Capabilities.Workspace.Watch.Dynamic
+		if len(p.Folders) == 0 && p.Root != "" {
+			p.Folders = []folder{{p.Root}}
+		}
+		s.folders(p.Folders, nil)
 		if s.lens {
 			caps["codeLensProvider"] = map[string]any{}
 		}
 		res = map[string]any{"capabilities": caps, "serverInfo": map[string]any{"name": "soyyo", "version": s.version}}
+	case "": // resposta a um pedido nosso
+		return
+	case "initialized":
+		// Sem isto, só o VS Code avisaria quando um arquivo que não está aberto muda no disco.
+		if s.watch {
+			s.conn.Request("soyyo.watch", "client/registerCapability", map[string]any{"registrations": []any{map[string]any{"id": "soyyo.watch", "method": "workspace/didChangeWatchedFiles",
+				"registerOptions": map[string]any{"watchers": []any{map[string]any{"globPattern": "**/*.soyyo"}}}}}})
+		}
+	case "workspace/didChangeWorkspaceFolders":
+		s.folders(p.Event.Added, p.Event.Removed)
 	case "shutdown":
 		s.down = true
 	case "textDocument/didOpen":
@@ -166,14 +234,47 @@ func (s *server) handle(m *rpc.Msg) {
 		s.diagnose()
 	case "textDocument/didChange":
 		if d != nil && len(p.ContentChanges) > 0 {
-			d.text = p.ContentChanges[len(p.ContentChanges)-1].Text
+			d.text, d.gone = p.ContentChanges[len(p.ContentChanges)-1].Text, false
 			s.diagnose()
 		}
-	case "textDocument/didSave", "workspace/didChangeWatchedFiles":
+	case "textDocument/didSave":
+		if d != nil {
+			d.gone = false
+		}
+		s.diagnose()
+	case "workspace/didChangeWatchedFiles":
+		for _, c := range p.Changes {
+			if d := s.byPath(toPath(c.URI)); d != nil {
+				// Um agente costuma apagar e gravar de novo: vale o que está no disco agora.
+				_, err := os.Stat(d.path)
+				d.gone = c.Type == 3 && os.IsNotExist(err)
+			}
+		}
 		s.diagnose()
 	case "textDocument/didClose":
 		delete(s.docs, uri)
 		s.conn.Notify("textDocument/publishDiagnostics", map[string]any{"uri": uri, "diagnostics": []diagnostic{}})
+		s.diagnose() // quem importa este arquivo volta a valer pelo que está no disco
+	case "workspace/willRenameFiles":
+		moves := map[string]string{}
+		for _, f := range p.Files {
+			moves[filepath.Clean(toPath(f.Old))] = filepath.Clean(toPath(f.New))
+		}
+		res = s.moveFiles(moves)
+	case "textDocument/prepareRename", "textDocument/rename":
+		if d == nil {
+			break
+		}
+		var err error
+		if m.Method == "textDocument/rename" {
+			res, err = s.rename(d, p.Position, p.NewName)
+		} else {
+			res, err = s.prepareRename(d, p.Position)
+		}
+		if err != nil {
+			s.conn.Reply(m.ID, nil, &rpc.Error{Code: -32803, Message: explain(err)})
+			return
+		}
 	case "textDocument/completion", "textDocument/hover", "textDocument/definition", "textDocument/documentSymbol",
 		"textDocument/formatting", "textDocument/codeAction", "textDocument/codeLens":
 		if d == nil {
@@ -341,7 +442,15 @@ func (s *server) location(path string, p lang.Pos) *location {
 
 func (s *server) diagnose() {
 	for _, d := range s.docs {
+		if !d.real() { // o texto antigo de uma tela de comparação: seus erros já não existem
+			continue
+		}
 		out := []diagnostic{}
+		if d.gone {
+			d.problems = nil
+			s.conn.Notify("textDocument/publishDiagnostics", map[string]any{"uri": d.uri, "diagnostics": out})
+			continue
+		}
 		add := func(p lang.Problem) {
 			sev := 1
 			if p.Severity == "warning" {
@@ -385,6 +494,11 @@ func (s *server) diagnose() {
 		d.problems = out
 		s.conn.Notify("textDocument/publishDiagnostics", map[string]any{"uri": d.uri, "diagnostics": out})
 	}
+}
+
+// real diz se é um arquivo, e não uma cópia que o editor abre para comparar versões (git:, telas de agentes).
+func (d *doc) real() bool {
+	return strings.HasPrefix(d.uri, "file:") || strings.HasPrefix(d.uri, "untitled:")
 }
 
 func (d *doc) tokenAt(p lang.Pos) rng {
@@ -475,7 +589,7 @@ var interpRE = regexp.MustCompile(`\\\$\\\{[^}]*\\\}`)
 func (s *server) lenses(d *doc) any {
 	out := []any{}
 	f := s.file(d.path)
-	if f == nil || len(f.Scenarios) == 0 {
+	if f == nil || len(f.Scenarios) == 0 || !d.real() {
 		return out
 	}
 	add := func(r rng, title string, args ...any) {

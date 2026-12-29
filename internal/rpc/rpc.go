@@ -112,6 +112,11 @@ func (c *Conn) Reply(id json.RawMessage, result any, err *Error) {
 	c.write(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 }
 
+// Request faz um pedido ao outro lado. A resposta chega por Read, sem Method.
+func (c *Conn) Request(id, method string, params any) {
+	c.write(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
+}
+
 func (c *Conn) Notify(method string, params any) {
 	c.write(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
 }
