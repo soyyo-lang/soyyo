@@ -26,6 +26,7 @@ const sections = {
   performance: 'Performance',
   options: 'Options of a scenario',
   values: 'Values',
+  'fake-data': 'Fake data',
   plugins: 'Plugins',
   running: 'Running',
   messages: 'Messages',

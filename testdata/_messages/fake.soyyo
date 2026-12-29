@@ -1,0 +1,11 @@
+# Mistakes with fake, one_of, format and check_digits.
+let Address = { city: string, zip: =~'^\d{5}-\d{3}$' }
+let Customer = { name: string, address: Address }
+
+scenario "field that does not exist" {
+  let a = fake(Customer, { adress: absent })
+  let b = fake(Customer, { address: { zpi: absent } })
+  let c = fake(Customer, { age: 7 })
+  let d = fake(Customer, "Ana")
+  let e = one_of("a", "b")
+}

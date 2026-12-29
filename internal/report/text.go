@@ -58,6 +58,7 @@ func (c *Console) Done(su *engine.Suite, s *engine.Scenario) {
 		if s.TraceID != "" {
 			fmt.Fprintf(c.W, "    %s\n", c.p("2", "trace "+s.TraceID))
 		}
+		c.rerun(s.Rerun, "    ")
 	case s.Status == engine.Skipped:
 		fmt.Fprintf(c.W, "%s %s %s\n", c.p("33", "○"), name, c.p("2", s.Reason))
 	default:
@@ -71,6 +72,13 @@ func (c *Console) Done(su *engine.Suite, s *engine.Scenario) {
 				fmt.Fprintf(c.W, "    %s %s\n", c.p("36", "log"), x.Name)
 			}
 		})
+	}
+}
+
+// rerun mostra como repetir uma falha que dependeu de dados sorteados.
+func (c *Console) rerun(cmd, ind string) {
+	if cmd != "" {
+		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("36", i18n.T("run.rerun", "cmd", cmd)))
 	}
 }
 
@@ -175,6 +183,7 @@ func (c *Console) Summary(r *engine.Result) {
 			}
 			c.fails(su.Setup, "    ")
 			c.fails(su.Teardown, "    ")
+			c.rerun(su.Rerun, "    ")
 		}
 		for _, p := range su.Perf {
 			m := c.p("32", "✓")
@@ -239,15 +248,16 @@ type Fail struct {
 	Request  string           `json:"request,omitempty"`
 	Response string           `json:"response,omitempty"`
 	TraceID  string           `json:"trace_id,omitempty"`
+	Rerun    string           `json:"rerun,omitempty"`
 }
 
 // Brief é a saída curta para IA e scripts: totais e só o que falhou.
 func Brief(r *engine.Result) map[string]any {
 	out := []Fail{}
-	add := func(su, sc, tr string, l []*engine.Step) {
+	add := func(su, sc, tr, again string, l []*engine.Step) {
 		engine.Walk(l, func(s *engine.Step) {
 			if len(s.Failures) > 0 {
-				out = append(out, Fail{su, sc, s.Action + " " + s.Name, s.Failures, s.Request, s.Response, tr})
+				out = append(out, Fail{su, sc, s.Action + " " + s.Name, s.Failures, s.Request, s.Response, tr, again})
 			}
 		})
 	}
@@ -255,14 +265,14 @@ func Brief(r *engine.Result) map[string]any {
 		if su.Error != "" {
 			out = append(out, Fail{Suite: su.Name, Failures: []engine.Failure{{Kind: "error", Code: su.Code, Message: su.Error, Hint: su.Hint, File: su.File}}})
 		}
-		add(su.Name, "", su.TraceID, su.Setup)
-		add(su.Name, "", su.TraceID, su.Teardown)
+		add(su.Name, "", su.TraceID, su.Rerun, su.Setup)
+		add(su.Name, "", su.TraceID, su.Rerun, su.Teardown)
 		for _, s := range su.Scenarios {
 			n := s.Name
 			if s.Iteration > 0 {
 				n += fmt.Sprintf(" #%d", s.Iteration)
 			}
-			add(su.Name, n, s.TraceID, s.Steps)
+			add(su.Name, n, s.TraceID, s.Rerun, s.Steps)
 		}
 		for _, p := range su.Perf {
 			if len(p.Failures) > 0 {
@@ -270,7 +280,7 @@ func Brief(r *engine.Result) map[string]any {
 			}
 		}
 	}
-	return map[string]any{"status": r.Status, "duration_ms": r.Ms, "totals": r.Totals, "failures": out, "flaky": r.Flaky, "baseline_changes": r.Regressions}
+	return map[string]any{"status": r.Status, "seed": r.Seed, "duration_ms": r.Ms, "totals": r.Totals, "failures": out, "flaky": r.Flaky, "baseline_changes": r.Regressions}
 }
 
 func WriteJSON(w io.Writer, v any) error {
@@ -344,10 +354,11 @@ func JUnit(w io.Writer, r *engine.Result) error {
 			}
 			js.Cases = append(js.Cases, c)
 		}
-		text := func(l []*engine.Step) *jFail {
+		text := func(l []*engine.Step, again string) *jFail {
 			var first string
 			var b strings.Builder
 			(&Console{W: &b}).fails(l, "")
+			(&Console{W: &b}).rerun(again, "")
 			engine.Walk(l, func(s *engine.Step) {
 				if first == "" && len(s.Failures) > 0 {
 					first = s.Name + ": " + failText(s.Failures[0])
@@ -356,7 +367,7 @@ func JUnit(w io.Writer, r *engine.Result) error {
 			return &jFail{first, b.String()}
 		}
 		if su.Error != "" {
-			f := text(append(append([]*engine.Step{}, su.Setup...), su.Teardown...))
+			f := text(append(append([]*engine.Step{}, su.Setup...), su.Teardown...), su.Rerun)
 			f.Message = su.Error
 			put(jCase{Name: "(suite)", Class: su.Name, File: su.File, Time: "0", Error: f})
 		}
@@ -367,9 +378,9 @@ func JUnit(w io.Writer, r *engine.Result) error {
 			}
 			switch s.Status {
 			case engine.Failed:
-				c.Failure = text(s.Steps)
+				c.Failure = text(s.Steps, s.Rerun)
 			case engine.Errored:
-				c.Error = text(s.Steps)
+				c.Error = text(s.Steps, s.Rerun)
 			case engine.Skipped:
 				c.Skipped = &struct{}{}
 			}

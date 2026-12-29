@@ -339,6 +339,46 @@
     "message": "range vai até 1.000.000",
     "hint": "use repeat para rodar um cenário muitas vezes"
   },
+  "fake.vague": {
+    "message": "`{shape}`{where} não diz o que gerar",
+    "hint": "use algo mais preciso, como string, int & >0 ou { nome: string }, ou fixe o valor: fake(Forma, { campo: valor })"
+  },
+  "fake.impossible": {
+    "message": "nenhum valor encontrado para `{shape}`{where}",
+    "hint": "veja se as condições se contradizem; escreva duas regex como uma só, ou fixe o valor: fake(Forma, { campo: valor })"
+  },
+  "fake.unknown_field": {
+    "message": "a forma não tem o campo `{field}`",
+    "hint": "ela tem: {fields}; para acrescentar um campo que não está na forma: fake(Forma) + { {field}: valor }"
+  },
+  "fake.not_object": {
+    "message": "`{shape}`{where} não é um objeto, então não tem campos para fixar",
+    "hint": "para usar um valor fixo, escreva o próprio valor no lugar de fake(...)"
+  },
+  "fake.too_big": {
+    "message": "o tamanho pedido{where} passa de {max}",
+    "hint": "peça um tamanho menor em len(...)"
+  },
+  "one_of.empty": {
+    "message": "one_of recebeu uma lista vazia, então nada seria aceito",
+    "hint": "veja de onde vem a lista, com log"
+  },
+  "format.no_marks": {
+    "message": "o padrão `{pattern}` não tem `#`",
+    "hint": "cada # recebe um caractere, como em format(\"###-##\", \"12345\")"
+  },
+  "format.size": {
+    "message": "o padrão `{pattern}` recebe {want} caracteres, e o texto tem {got}",
+    "hint": "use um # para cada caractere do texto"
+  },
+  "check_digits.option": {
+    "message": "`{field}` em check_digits não aceita este valor; aceita {want}",
+    "hint": "por exemplo: check_digits(=~'^\\d{9}$', { mod: 11, digits: 2, weights: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2] })"
+  },
+  "check_digits.unknown": {
+    "message": "check_digits não tem a opção `{field}`",
+    "hint": "as opções são: {fields}"
+  },
   "env.missing": {
     "message": "a variável de ambiente {name} não está definida",
     "hint": "rode com {name}=... soyyo run, ou dê um padrão: env(\"{name}\", \"padrão\")"
@@ -994,6 +1034,10 @@
   "cli.bad_var": {
     "message": "--var precisa de nome=valor, mas recebeu `{value}`",
     "hint": "por exemplo: --var base_url=http://localhost:8080"
+  },
+  "cli.bad_seed": {
+    "message": "`{value}` não é uma semente",
+    "hint": "copie da falha ou do relatório, como em --seed k3f9x2m7qa@2026-12-29"
   },
   "cli.unknown_var": {
     "message": "nenhum arquivo declara var {names}",

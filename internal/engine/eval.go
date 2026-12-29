@@ -2,13 +2,11 @@ package engine
 
 import (
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"math/big"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -33,9 +31,13 @@ type Env struct {
 	parent *Env
 	mod    *Module
 	eng    *Engine
+	dice   *dice
 }
 
-func (e *Env) child() *Env { return &Env{map[string]any{}, e, e.mod, e.eng} }
+func (e *Env) child() *Env { return &Env{map[string]any{}, e, e.mod, e.eng, e.dice} }
+
+// with é um escopo novo com outra fonte de sorteios.
+func (e *Env) with(d *dice) *Env { c := e.child(); c.dice = d; return c }
 
 func (e *Env) lookup(n string) (any, bool) {
 	for s := e; s != nil; s = s.parent {
@@ -437,23 +439,14 @@ func binop(op string, l, r any, _ any) (any, error) {
 }
 
 // funcNames são todas as funções; o uso de cada uma está em function.* no catálogo.
-var funcNames = []string{"env", "secret", "file", "json", "to_json", "uuid", "now", "unix", "random_int", "random_string", "len", "contains", "exact", "upper", "lower", "trim",
+var funcNames = []string{"env", "secret", "file", "json", "to_json", "uuid", "now", "unix", "random_int", "random_string", "fake", "one_of", "format", "check_digits", "len", "contains", "exact", "upper", "lower", "trim",
 	"split", "join", "replace", "find", "keys", "pluck", "sum", "sort", "range", "int", "number", "string", "base64", "base64_decode", "url_encode", "sha256", "hmac_sha256"}
 
 // funcSigs são os argumentos de cada função: s texto, i inteiro, l lista, o objeto, a qualquer um. As que faltam aceitam várias formas.
 var funcSigs = map[string]string{"file": "s", "json": "s", "to_json": "a", "secret": "a", "uuid": "", "now": "", "unix": "",
 	"random_int": "ii", "random_string": "i", "upper": "s", "lower": "s", "trim": "s", "split": "ss", "join": "ls", "replace": "sss",
 	"find": "ss", "keys": "o", "pluck": "ls", "sum": "l", "sort": "l", "range": "i", "int": "a", "number": "a", "string": "a",
-	"base64": "s", "base64_decode": "s", "url_encode": "s", "sha256": "s", "hmac_sha256": "ss", "exact": "o", "len": "a"}
-
-func randomString(n int) string {
-	b := make([]byte, n)
-	rand.Read(b)
-	for i := range b {
-		b[i] = "abcdefghijklmnopqrstuvwxyz0123456789"[int(b[i])%36]
-	}
-	return string(b)
-}
+	"one_of": "l", "format": "sa", "check_digits": "ao", "base64": "s", "base64_decode": "s", "url_encode": "s", "sha256": "s", "hmac_sha256": "ss", "exact": "o", "len": "a"}
 
 func funcUsage(n string) string { return i18n.T("function." + n) }
 
@@ -507,10 +500,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		b, err := marshal(a[0])
 		return string(b), err
 	case "uuid":
-		b := make([]byte, 16)
-		rand.Read(b)
-		b[6], b[8] = b[6]&15|64, b[8]&63|128
-		return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
+		return e.dice.uuid(), nil
 	case "now":
 		return time.Now().UTC().Format(time.RFC3339Nano), nil
 	case "unix":
@@ -520,14 +510,31 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		if hi < lo {
 			return nil, usage()
 		}
-		n, _ := rand.Int(rand.Reader, big.NewInt(hi-lo+1))
-		return lo + n.Int64(), nil
+		return e.dice.between(lo, hi), nil
 	case "random_string":
 		n := a[0].(int64)
 		if n < 0 || n > 1<<20 {
 			return nil, usage()
 		}
-		return randomString(int(n)), nil
+		return e.dice.from(alnum, int(n)), nil
+	case "fake":
+		if len(a) < 1 || len(a) > 2 {
+			return nil, usage()
+		}
+		var set *Object
+		if len(a) == 2 {
+			var ok bool
+			if set, ok = a[1].(*Object); !ok {
+				return nil, i18n.E("function.argument", "n", 2, "name", fn, "want", i18n.T("kind.object"), "type", kind(a[1]), "usage", funcUsage(fn))
+			}
+		}
+		return fake(a[0], set, e.dice, e.eng.day)
+	case "one_of":
+		return newOneOf(a[0].([]any))
+	case "format":
+		return format(str(0), a[1])
+	case "check_digits":
+		return newDigits(a[0], a[1].(*Object))
 	case "len":
 		if n, ok := a[0].(int64); ok {
 			return lenC{n}, nil

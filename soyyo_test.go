@@ -190,7 +190,7 @@ scenario "b" {
 func TestMessages(t *testing.T) {
 	defer i18n.Set(i18n.Default)
 	files, _ := filepath.Glob("testdata/_messages/*.soyyo")
-	varying := regexp.MustCompile(`\b[0-9.]+ms\b|\(\d+ (?:attempts?|tentativas?)\)|trace [0-9a-f]{32}`)
+	varying := regexp.MustCompile(`\b[0-9.]+ms\b|\(\d+ (?:attempts?|tentativas?)\)|trace [0-9a-f]{32}|\S+@\d{4}-\d\d-\d\d`)
 	for _, tag := range i18n.Tags() {
 		i18n.Set(tag)
 		for _, f := range files {
@@ -201,12 +201,13 @@ func TestMessages(t *testing.T) {
 				t.Fatal(err)
 			}
 			render(&b, probs, plain)
-			if strings.HasSuffix(f, "running.soyyo") {
+			running := strings.HasPrefix(filepath.Base(f), "running")
+			if running {
 				con := &report.Console{W: &b}
 				engine.New(engine.Options{Parallel: 1, OnDone: con.Done}).Run(context.Background(), fs)
 			}
 			got := filepath.ToSlash(b.String())
-			if strings.HasSuffix(f, "running.soyyo") { // tempos e traces mudam a cada execução
+			if running { // tempos, traces e sementes mudam a cada execução
 				got = varying.ReplaceAllString(got, "<...>")
 			}
 			golden := strings.TrimSuffix(f, ".soyyo") + "." + tag + ".txt"
@@ -563,6 +564,8 @@ func TestCLI(t *testing.T) {
 		{"", "run --paralel 2 " + ok, "there is no option --paralel\n  hint: did you mean `--parallel`?", 2},
 		{"", "run --parallel x " + ok, "`x` does not work for --parallel", 2},
 		{"", "run --tag", "--tag needs a value", 2},
+		{"", "run --seed a.b " + ok, "`a.b` is not a seed", 2},
+		{"", "run --seed abc@2026-12-29 " + ok, "PASSED", 0},
 		{"", "run nowhere", "can't find nowhere", 2},
 		{"", "run " + ok + ":99999 --tag nothing", "no scenario matched", 2},
 		{"", "run " + ok + " --var m=2", "no file declares var m", 0},

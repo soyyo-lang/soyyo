@@ -1,0 +1,26 @@
+testdata/_messages/fake.soyyo:6:28: error: the shape has no field `adress`  [fake.unknown_field]
+     6 |   let a = fake(Customer, { adress: absent })
+       |                            ^^^^^^
+  hint: did you mean `address`?
+
+testdata/_messages/fake.soyyo:7:39: error: the shape has no field `zpi`  [fake.unknown_field]
+     7 |   let b = fake(Customer, { address: { zpi: absent } })
+       |                                       ^^^
+  hint: it has: city, zip; to add a field that is not in the shape: fake(Shape) + { zpi: value }
+
+testdata/_messages/fake.soyyo:8:28: error: the shape has no field `age`  [fake.unknown_field]
+     8 |   let c = fake(Customer, { age: 7 })
+       |                            ^^^
+  hint: it has: name, address; to add a field that is not in the shape: fake(Shape) + { age: value }
+
+testdata/_messages/fake.soyyo:9:26: error: argument 2 of fake has to be an object, not a text  [function.argument]
+     9 |   let d = fake(Customer, "Ana")
+       |                          ^
+  hint: usage: fake(shape, { field: value }?) creates a value that the shape accepts; the second argument sets fields, and `absent` removes one
+
+testdata/_messages/fake.soyyo:10:11: error: wrong arguments for one_of  [function.usage]
+    10 |   let e = one_of("a", "b")
+       |           ^^^^^^
+  hint: usage: one_of(list) in a shape, any item of the list; like a | b | c, with values from a file or a response
+
+5 errors

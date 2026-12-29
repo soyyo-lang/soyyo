@@ -1,0 +1,57 @@
+✗ Running › too open <...>
+    log fake({ name: string, address: { extra: any } })  testdata/_messages/running-fake.soyyo:6
+      `any` in address.extra doesn't say what to generate
+        hint      use something more precise, such as string, int & >0 or { name: string }, or set the value: fake(Shape, { field: value })
+    <...>
+    same data again: soyyo run testdata/_messages/running-fake.soyyo:6 --seed <...>
+✗ Running › contradiction <...>
+    log fake({ age: int & >90 & <18 })  testdata/_messages/running-fake.soyyo:8
+      found no value for `int & >90 & <18` in age
+        hint      see if the conditions contradict each other; write two regexes as one, or set the value: fake(Shape, { field: value })
+    <...>
+✗ Running › field from a variable <...>
+    log fake({ name: string }, set)  testdata/_messages/running-fake.soyyo:12
+      the shape has no field `nmae`
+        hint      did you mean `name`?
+    <...>
+✗ Running › not an object <...>
+    log fake(string, { a: 1 })  testdata/_messages/running-fake.soyyo:15
+      `string` is not an object, so it has no fields to set
+        hint      to give a fixed value, write the value itself in place of fake(...)
+    <...>
+✗ Running › empty list <...>
+    log one_of([])  testdata/_messages/running-fake.soyyo:17
+      one_of received an empty list, so nothing would be accepted
+        hint      see where the list comes from, with log
+    <...>
+✗ Running › value out of a list <...>
+    check "Recfe" is one_of(["Recife", "Olinda", "Caruaru", "Petrolina", "Araripina", "Goiana", "Garanhuns", "Salgueiro", "Ouricuri"])  testdata/_messages/running-fake.soyyo:19
+      line 19
+        expected  one of 9 values
+        got       "Recfe"
+        hint      did you mean `Recife`?
+    <...>
+✗ Running › wrong check digits <...>
+    check { cpf: "529.982.247-26" } is { cpf: format("###.###.###-##", Cpf) }  testdata/_messages/running-fake.soyyo:21
+      cpf  line 21
+        expected  format("###.###.###-##", check_digits(=~'^\d{9}$'))
+        got       "529.982.247-26"
+        hint      the check digits would be 25
+    <...>
+✗ Running › wrong size <...>
+    log format("###-##", "1234")  testdata/_messages/running-fake.soyyo:23
+      the pattern `###-##` takes 5 characters, and the text has 4
+        hint      use one # for each character of the text
+    <...>
+✗ Running › wrong option <...>
+    log check_digits(string, { mod: 97, weights: [1] })  testdata/_messages/running-fake.soyyo:25
+      `mod` in check_digits does not accept this value; it accepts 2..11
+        hint      for example: check_digits(=~'^\d{9}$', { mod: 11, digits: 2, weights: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2] })
+    <...>
+✗ Running › says how to repeat <...>
+    check fake(int & >6 & <8) == 0  testdata/_messages/running-fake.soyyo:27
+      line 27
+        expected  0
+        got       7
+    <...>
+    same data again: soyyo run testdata/_messages/running-fake.soyyo:27 --seed <...>

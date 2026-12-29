@@ -29,6 +29,7 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [15-mongodb](15-mongodb.soyyo) | `mongo`: insert, find, update, delete, aggregate and commands; skipped without `MONGO_URL` |
 | [16-fixtures](16-fixtures.soyyo) | tables and data loaded from `.sql` files with `script` and `file`, in a database of its own for each scenario; PostgreSQL and MySQL are skipped without `DATABASE_URL` or `MYSQL_URL` |
 | [17-grpc](17-grpc.soyyo) | `grpc`: calls, errors, streams, with reflection or a `.proto` file |
-| [lib/](lib) | the components the others import |
+| [18-fake-data](18-fake-data.soyyo) | `fake`, `one_of`, `format` and `check_digits`: test data from shapes; needs no server |
+| [lib/](lib) | the components the others import; [br](lib/br.soyyo) (CPF, CNPJ, CEP...) and [codes](lib/codes.soyyo) (EAN, ISBN, IMEI) are ready to copy |
 
 To see what the messages look like when something is wrong, read [`testdata/_messages`](../testdata/_messages).

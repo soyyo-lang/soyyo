@@ -1,5 +1,16 @@
 # Mudanças
 
+## Não lançado
+
+**Novidades:**
+
+- `fake(forma)` cria dados de teste a partir das mesmas formas que conferem os resultados: tipos, faixas, tamanhos, regex, listas e objetos. O segundo argumento fixa campos em qualquer nível, `absent` retira um e `exact` substitui um objeto. `soyyo check` aponta campos que a forma não tem
+- `one_of(lista)`: qualquer item de uma lista, que pode vir de um arquivo ou de uma resposta
+- `format("###.###.###-##", x)`: põe pontuação em um texto; com uma forma, confere e gera
+- `check_digits(forma, { mod, digits, weights })`: textos com dígito verificador, como CPF, CNPJ, EAN e IMEI
+- `--seed` repete os dados sorteados de outra execução, inclusive os de `uuid`, `random_int` e `random_string`. A falha mostra o comando pronto, e os relatórios trazem a semente. No MCP, `soyyo_run` aceita `seed`
+- Exemplo `18-fake-data`, com `lib/br.soyyo` (CPF, CNPJ, PIS, Renavam, CEP, placa, celular) e `lib/codes.soyyo` (EAN, ISBN, IMEI) prontos para copiar
+
 ## 0.6.0 (2026-12-28)
 
 **Pode pedir uma mudança nos seus arquivos:**

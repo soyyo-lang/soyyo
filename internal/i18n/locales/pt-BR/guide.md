@@ -440,6 +440,47 @@ scenario "valores" {
 
 Não existe `if` nem definição de funções. Use `when`, `for` e componentes; para lógica de verdade, um `exec` ou um plugin.
 
+## Dados falsos
+
+`fake(forma)` é o contrário de `is`: cria um valor que a forma aceita. A mesma forma cria o pedido e confere a resposta.
+
+```soyyo
+let Endereco = { cidade: string, cep: =~'^\d{5}-\d{3}$' }
+let Cliente = { nome: string & len(>2 & <40), email: email, idade: int & >=18 & <=90, endereco: Endereco }
+
+scenario "recusa um cliente sem ${c.nome}" for c in [
+  { nome: "e-mail", sem: { email: absent } },
+  { nome: "CEP", sem: { endereco: { cep: absent } } },
+] {
+  http {
+    post: "http://localhost:8080/customers"
+    body: fake(Cliente, c.sem)
+    expect { status: 422 }
+  }
+}
+```
+
+O segundo argumento fixa campos, em qualquer nível. O que você escreve ali não é conferido contra a forma, então pode ser inválido de propósito:
+
+| No segundo argumento | Resultado |
+|---|---|
+| um campo não citado | é gerado |
+| um valor, inclusive `null` | é usado como está |
+| uma forma, como `int & >100` | gera por ela |
+| `{ ... }` | junta com o objeto gerado |
+| `exact({ ... })` | substitui o objeto inteiro |
+| `absent` | o campo não existe |
+
+Se o valor importa para o teste, diga na forma ou no segundo argumento. Sem um limite, `string` tem 8 letras, `int` e `number` vão de 1 a 1000, as datas são do último ano e `[...T]` tem de 1 a 3 itens. Um `int` se repete cedo: para um id único, use `uuid` ou uma faixa larga.
+
+- `one_of(lista)` aceita qualquer item de uma lista, como em `one_of(json(file("cidades.json")))`.
+- `format("###-##", x)` põe pontuação em um texto. Com uma forma, confere e gera.
+- `check_digits(forma, { mod: 11, digits: 2, weights: [...] })` é um texto seguido dos dígitos verificadores. Os pesos vão da direita para a esquerda e se repetem; `sum: "digits"` é o algoritmo de Luhn. Os exemplos têm formas prontas para documentos brasileiros, EAN, ISBN e IMEI.
+
+Cada execução cria dados novos. Quando um cenário que usa dados sorteados falha, a falha mostra o comando que o repete, como `soyyo run pedidos.soyyo:12 --seed k3f9x2m7qa@2026-12-29`. A semente também repete `uuid()`, `random_int` e `random_string`, mas não `now()`. O que a primeira execução deixou em um banco pode colidir com os dados repetidos. Se você usou `--var`, repita também.
+
+Um `fake` em um `let` fora dos cenários roda uma vez, e todos os cenários veem o mesmo valor.
+
 ## Plugins
 
 Um plugin é qualquer programa. Ele recebe na entrada padrão `{"fields": {...}, "dir": "...", "traceparent": "..."}` e escreve um objeto JSON na saída padrão. Sair com código diferente de zero é erro, e o stderr vira a mensagem.
@@ -462,6 +503,7 @@ scenario "publica evento" {
 soyyo run testes --tag smoke                 # só esta tag; '!lento' exclui
 soyyo run testes --match pagamento -v        # pelo nome, mostrando cada passo
 soyyo run testes --var base=http://outro     # muda uma var
+soyyo run testes --seed k3f9x2m7qa           # repete os dados sorteados de outra execução
 soyyo run testes --fail-fast                 # para na primeira falha
 soyyo run testes --report html=relatorio.html  # também junit e json
 ```

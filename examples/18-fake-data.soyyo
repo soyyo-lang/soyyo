@@ -1,0 +1,45 @@
+# Test data from the same shapes that check the results. Every run creates new data; a failure says how to repeat it.
+suite "Fake data"
+
+use "lib/br.soyyo" as br
+use "lib/codes.soyyo" as codes
+
+let Address = { city: string, zip: br.Cep }
+let Customer = { name: string & len(>2 & <40), email: email, cpf: br.Cpf, address: Address, nickname?: string }
+let Currency = one_of(["BRL", "USD", "EUR"])  # the list can come from a file: one_of(json(file("currencies.json")))
+
+scenario "creates what the shape accepts" {
+  let c = fake(Customer)
+  log to_json(c)
+
+  check c is Customer
+  check fake([...Customer] & len(3)) is len(3)
+  check fake({ price: >0 & <=500, currency: Currency }) is { price: >0 & <=500, currency: "BRL" | "USD" | "EUR" }
+}
+
+scenario "sets only what matters to the test" {
+  check fake(Customer, { name: "Ana" }) is Customer + { name: "Ana" }
+  check fake(Customer, { address: { city: "Recife" } }) is { address: { city: "Recife", zip: br.Cep } }
+}
+
+scenario "invalid on purpose" {
+  check fake(Customer, { name: "" }).name == ""
+  check fake(Customer, { address: { zip: absent } }) is { address: { city: string, zip: absent } }
+  check fake(Customer, { address: exact({}) }).address == {}  # exact replaces the object
+}
+
+scenario "documents with check digits" {
+  check "529.982.247-25" is br.Cpf
+  check !("529.982.247-26" is br.Cpf)
+  check "11.222.333/0001-81" is br.Cnpj
+  check "12.ABC.345/01DE-35" is br.CnpjAlpha
+  check "4006381333931" is codes.Ean13
+  check "9780306406157" is codes.Isbn13
+  check "490154203237518" is codes.Imei
+  check fake([br.CnpjAlpha, br.Pis, br.Renavam, br.Plate, br.Mobile, codes.Ean8]) is len(6)
+}
+
+scenario "the same value with and without punctuation" {
+  let digits = fake(br.CpfDigits)
+  check format("###.###.###-##", digits) is br.Cpf
+}

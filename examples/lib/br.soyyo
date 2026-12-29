@@ -1,0 +1,20 @@
+# Brazilian documents, to check and to generate: fake(br.Cpf). Copy this file to your project.
+# The numbers are valid but made up, and may belong to someone: don't send them to real services.
+
+let weights = [9, 8, 7, 6, 5, 4, 3, 2]
+
+# Digits only. A CPF with all digits equal passes in the math, but nobody has it.
+let CpfDigits = check_digits(=~'^\d{9}$', { mod: 11, digits: 2, weights: [11, 10] + weights }) & !~'^(0+|1+|2+|3+|4+|5+|6+|7+|8+|9+)$'
+let CnpjDigits = check_digits(=~'^\d{12}$', { mod: 11, digits: 2, weights: weights }) & !~'^0+$'
+let CnpjAlphaDigits = check_digits(=~'^[0-9A-Z]{12}$', { mod: 11, digits: 2, weights: weights }) & !~'^0+$'
+let Pis = check_digits(=~'^\d{10}$', { mod: 11, weights: weights }) & !~'^0+$'
+let Renavam = check_digits(=~'^\d{10}$', { mod: 11, weights: weights }) & !~'^0+$'
+
+# With punctuation.
+let Cpf = format("###.###.###-##", CpfDigits)
+let Cnpj = format("##.###.###/####-##", CnpjDigits)
+let CnpjAlpha = format("##.###.###/####-##", CnpjAlphaDigits)
+
+let Cep = =~'^\d{5}-\d{3}$'
+let Plate = =~'^[A-Z]{3}\d[A-Z0-9]\d{2}$'  # old and Mercosul
+let Mobile = =~'^\+55[1-9]{2}9\d{8}$'

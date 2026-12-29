@@ -27,6 +27,7 @@ DSL e executor de testes de integração, em Go. Um binário único: CLI, servid
 - `site/` é o site (VitePress). O guia, os editores e os exemplos dele saem de `site/pages.mjs`: edite a origem, não as páginas geradas. Seção nova no guia pede um endereço em `slugs` e um lugar no menu de `site/.vitepress/config.mts`. As lições (`site/learn`) e as receitas são escritas à mão nos dois idiomas, e `TestSite` executa o código delas contra `examples/api`.
 - Mudou uma mensagem? `UPDATE=1 go test -run TestMessages .` regrava `testdata/_messages`; leia a diferença como quem acabou de errar. Os arquivos de lá têm erros de propósito: não os corrija.
 - Sintaxe nova mexe em três lugares: `internal/lang`, `editors/tree-sitter-soyyo/grammar.js` (depois `mise run grammar`) e o TextMate em `editors/vscode/syntaxes`. O `src/` da gramática é gerado e vai no commit.
+- Todo sorteio da linguagem sai de `Env.dice`, para `--seed` repetir a execução. Nomes internos usam `randomString` e `hexID`, que nunca seguem a semente. Um `Env` novo precisa de `dice`; o que roda em paralelo ou tenta de novo ganha o seu com `fork`.
 - Segredos são mascarados no fim de cada cenário (`cleanSteps`). Um campo novo com texto em `Step` ou `Failure` precisa passar por lá.
 - O detector de corrida precisa de cgo, por isso só a tarefa `test` liga `CGO_ENABLED`.
 - A versão vem da tag do git. Não há número de versão para editar no código Go.

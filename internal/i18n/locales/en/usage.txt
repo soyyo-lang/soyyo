@@ -19,6 +19,7 @@ Options for run:
   --match regex      only scenarios whose name matches
   --parallel N       scenarios at the same time (default: 2x the cores)
   --repeat N         repeats everything N times, to find flaky tests
+  --seed S           repeats the random data of another run; the seed is in the failure
   --fail-fast        starts no new scenario after the first failure
   --timeout 30s      default limit for each step
   --var name=value   overrides a var; --vars file.json overrides several

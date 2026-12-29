@@ -1,0 +1,27 @@
+# Every scenario fails on purpose, to show what a failure of fake says.
+suite "Running" { serial: true }
+
+let Cpf = check_digits(=~'^\d{9}$', { mod: 11, digits: 2, weights: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2] })
+
+scenario "too open" { log fake({ name: string, address: { extra: any } }) }
+
+scenario "contradiction" { log fake({ age: int & >90 & <18 }) }
+
+scenario "field from a variable" {
+  let set = { nmae: absent }
+  log fake({ name: string }, set)
+}
+
+scenario "not an object" { log fake(string, { a: 1 }) }
+
+scenario "empty list" { log one_of([]) }
+
+scenario "value out of a list" { check "Recfe" is one_of(["Recife", "Olinda", "Caruaru", "Petrolina", "Araripina", "Goiana", "Garanhuns", "Salgueiro", "Ouricuri"]) }
+
+scenario "wrong check digits" { check { cpf: "529.982.247-26" } is { cpf: format("###.###.###-##", Cpf) } }
+
+scenario "wrong size" { log format("###-##", "1234") }
+
+scenario "wrong option" { log check_digits(string, { mod: 97, weights: [1] }) }
+
+scenario "says how to repeat" { check fake(int & >6 & <8) == 0 }

@@ -339,6 +339,46 @@
     "message": "range goes up to 1,000,000",
     "hint": "use repeat to run a scenario many times"
   },
+  "fake.vague": {
+    "message": "`{shape}`{where} doesn't say what to generate",
+    "hint": "use something more precise, such as string, int & >0 or { name: string }, or set the value: fake(Shape, { field: value })"
+  },
+  "fake.impossible": {
+    "message": "found no value for `{shape}`{where}",
+    "hint": "see if the conditions contradict each other; write two regexes as one, or set the value: fake(Shape, { field: value })"
+  },
+  "fake.unknown_field": {
+    "message": "the shape has no field `{field}`",
+    "hint": "it has: {fields}; to add a field that is not in the shape: fake(Shape) + { {field}: value }"
+  },
+  "fake.not_object": {
+    "message": "`{shape}`{where} is not an object, so it has no fields to set",
+    "hint": "to give a fixed value, write the value itself in place of fake(...)"
+  },
+  "fake.too_big": {
+    "message": "the size asked for{where} is more than {max}",
+    "hint": "ask for a smaller size in len(...)"
+  },
+  "one_of.empty": {
+    "message": "one_of received an empty list, so nothing would be accepted",
+    "hint": "see where the list comes from, with log"
+  },
+  "format.no_marks": {
+    "message": "the pattern `{pattern}` has no `#`",
+    "hint": "each # receives one character, as in format(\"###-##\", \"12345\")"
+  },
+  "format.size": {
+    "message": "the pattern `{pattern}` takes {want} characters, and the text has {got}",
+    "hint": "use one # for each character of the text"
+  },
+  "check_digits.option": {
+    "message": "`{field}` in check_digits does not accept this value; it accepts {want}",
+    "hint": "for example: check_digits(=~'^\\d{9}$', { mod: 11, digits: 2, weights: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2] })"
+  },
+  "check_digits.unknown": {
+    "message": "check_digits has no option `{field}`",
+    "hint": "the options are: {fields}"
+  },
   "env.missing": {
     "message": "the environment variable {name} is not set",
     "hint": "run with {name}=... soyyo run, or give a default: env(\"{name}\", \"default\")"
@@ -994,6 +1034,10 @@
   "cli.bad_var": {
     "message": "--var needs name=value, but got `{value}`",
     "hint": "for example: --var base_url=http://localhost:8080"
+  },
+  "cli.bad_seed": {
+    "message": "`{value}` is not a seed",
+    "hint": "copy it from the failure or the report, as in --seed k3f9x2m7qa@2026-12-29"
   },
   "cli.unknown_var": {
     "message": "no file declares var {names}",

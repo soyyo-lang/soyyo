@@ -19,6 +19,7 @@ Opções de run:
   --match regex      só cenários cujo nome casa
   --parallel N       cenários simultâneos (padrão: 2x os núcleos)
   --repeat N         repete tudo N vezes, para achar testes instáveis
+  --seed S           repete os dados sorteados de outra execução; a semente vem na falha
   --fail-fast        para de iniciar cenários depois da primeira falha
   --timeout 30s      limite padrão de cada passo
   --var nome=valor   sobrescreve uma var; --vars arquivo.json sobrescreve várias

@@ -14,6 +14,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -43,11 +44,15 @@ type Options struct {
 	FailFast bool
 	Timeout  time.Duration // por passo
 	Vars     map[string]any
+	Seed     string                  // como em --seed; vazia, sorteia uma
 	OnDone   func(*Suite, *Scenario) // chamado em série
 }
 
 type Engine struct {
 	opt       Options
+	seed      string
+	day       time.Time   // o dia da semente
+	modRandom atomic.Bool // algum let de arquivo sorteou
 	lanes     chan int
 	locksMu   sync.Mutex
 	locks     map[string]chan struct{}
@@ -85,6 +90,10 @@ func New(o Options) *Engine {
 		trs: map[tlsOpts]*http.Transport{}, protoSets: map[string]*protoSet{}, dbs: map[string]*sql.DB{}, kafkas: map[string]*kafkaConn{}, redises: map[string]*redis.Client{}, rabbits: map[string]*rabbitConn{}, mongos: map[string]*mongoConn{}, listens: map[string]rabbitListening{}, mods: map[*lang.File]*Module{}, used: map[string]bool{}}
 	for i := 0; i < o.Parallel; i++ {
 		e.lanes <- i
+	}
+	var err error
+	if e.seed, e.day, err = Seed(o.Seed); err != nil { // quem chama já conferiu com Seed
+		e.seed, e.day, _ = Seed("")
 	}
 	return e
 }
@@ -191,7 +200,7 @@ func (e *Engine) module(f *lang.File) (*Module, error) {
 				continue
 			}
 		}
-		x, err := env.eval(v.Val)
+		x, err := env.with(newDice(&e.modRandom, e.seed, "let", place(f.Path), v.Name)).eval(v.Val)
 		if err != nil {
 			return nil, wrap(v.Pos, err)
 		}
@@ -205,7 +214,7 @@ func hexID(n int) string { b := make([]byte, n); rand.Read(b); return hex.Encode
 
 // Run executa todas as suites. Suites e cenários disputam as mesmas `Parallel` vagas.
 func (e *Engine) Run(ctx context.Context, files []*lang.File) *Result {
-	r := &Result{Version: Version, RunID: hexID(8), Start: time.Now(), Parallel: e.opt.Parallel}
+	r := &Result{Version: Version, RunID: hexID(8), Start: time.Now(), Parallel: e.opt.Parallel, Seed: e.Seed()}
 	var wg sync.WaitGroup
 	for _, f := range files {
 		su := &Suite{Name: f.Name, File: f.Path, Status: Passed}
@@ -279,11 +288,18 @@ type job struct {
 	meta  *Object
 	locks []string
 	tmo   time.Duration
+
+	random atomic.Bool  // o cenário sorteou
+	suite  *atomic.Bool // o before ou o planejamento sortearam
 }
 
 func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 	su.Start = time.Now()
+	random := &atomic.Bool{}
 	defer func() {
+		if su.Error != "" && (random.Load() || e.modRandom.Load()) {
+			su.Rerun = e.rerun(f.Path, 0)
+		}
 		su.Ms = ms(time.Since(su.Start))
 		su.Error, su.Hint = e.clean(su.Error), e.clean(su.Hint)
 	}()
@@ -305,7 +321,8 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 		bad(err)
 		return
 	}
-	root := &Env{vars: map[string]any{}, mod: mod, eng: e}
+	at := place(f.Path)
+	root := &Env{vars: map[string]any{}, mod: mod, eng: e, dice: newDice(random, e.seed, "suite", at)}
 	meta, err := root.meta(f.SuiteMeta)
 	if err != nil {
 		bad(err)
@@ -326,7 +343,7 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 
 	// Se nenhum cenário puder ser escolhido pelas tags, nem roda o before.
 	if len(e.opt.Tags) > 0 && !slices.ContainsFunc(f.Scenarios, func(s *lang.Scenario) bool {
-		t, err := root.eval(orNull(lang.FindField(s.Meta, "tags")))
+		t, err := root.with(newDice(random, e.seed, "tags", at, s.NameSrc)).eval(orNull(lang.FindField(s.Meta, "tags")))
 		l, _ := strList("tags", t)
 		return err != nil || e.tagOK(append(append([]string{}, stags...), l...))
 	}) {
@@ -376,9 +393,10 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 	perf := map[string]*lang.Scenario{}
 	perfEnv := map[string]*Env{}
 	for _, sc := range f.Scenarios {
-		cases := []*Env{root.child()}
+		// A fonte vem do nome escrito no arquivo e do número do caso, para rodar só este cenário dar os mesmos dados.
+		cases := []*Env{root.with(newDice(random, e.seed, "scenario", at, sc.NameSrc))}
 		if sc.For != nil {
-			l, err := root.eval(sc.For.In)
+			l, err := cases[0].eval(sc.For.In)
 			items, ok := l.([]any)
 			if err == nil && !ok {
 				err = fail(sc.Pos, "for.not_list", "type", kind(l))
@@ -388,13 +406,13 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 				return
 			}
 			cases = nil
-			for _, it := range items {
-				c := root.child()
+			for i, it := range items {
+				c := root.with(newDice(random, e.seed, "scenario", at, sc.NameSrc, strconv.Itoa(i)))
 				c.vars[sc.For.Var] = it
 				cases = append(cases, c)
 			}
 		}
-		for _, env := range cases {
+		for i, env := range cases {
 			n, err := env.eval(sc.Name)
 			if err != nil {
 				bad(err)
@@ -438,13 +456,16 @@ func (e *Engine) suite(ctx context.Context, f *lang.File, su *Suite) {
 			if lang.FindField(sc.Meta, "perf") != nil {
 				perf[Text(n)], perfEnv[Text(n)] = sc, env
 			}
-			for i := 1; i <= rep; i++ {
+			for k := 1; k <= rep; k++ {
 				s := &Scenario{Name: e.clean(Text(n)), Group: e.clean(Text(n)), File: f.Path, Line: sc.Line, Tags: tags, Start: time.Now()}
 				if rep > 1 {
-					s.Iteration = i
+					s.Iteration = k
 				}
 				su.Scenarios = append(su.Scenarios, s)
-				jobs = append(jobs, &job{sc: sc, env: env.child(), res: s, meta: m, locks: locks, tmo: tmo})
+				j := &job{sc: sc, res: s, meta: m, locks: locks, tmo: tmo}
+				j.suite = random
+				j.env = env.with(newDice(&j.random, e.seed, "run", at, sc.NameSrc, strconv.Itoa(i), strconv.Itoa(k)))
+				jobs = append(jobs, j)
 			}
 		}
 	}
@@ -711,6 +732,9 @@ func (e *Engine) scenario(ctx context.Context, f *lang.File, su *Suite, j *job) 
 		if !slices.ContainsFunc(fs, func(f Failure) bool { return f.Kind == "assertion" }) {
 			s.Status = Errored
 		}
+		if j.random.Load() || j.suite.Load() || e.modRandom.Load() {
+			s.Rerun = e.rerun(s.File, s.Line)
+		}
 		if e.opt.FailFast {
 			e.stopped.Store(true)
 		}
@@ -812,7 +836,7 @@ func (x *run) stmts(b []lang.Stmt, env *Env, n *node) (ret any, returned bool, e
 			envs, nodes, errs := make([]*Env, len(s.Body)), make([]*node, len(s.Body)), make([]error, len(s.Body))
 			var wg sync.WaitGroup
 			for i, y := range s.Body {
-				envs[i], nodes[i] = env.child(), &node{}
+				envs[i], nodes[i] = env.with(env.dice.fork()), &node{}
 				wg.Add(1)
 				go func() {
 					defer wg.Done()
@@ -977,6 +1001,7 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 }
 
 func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
+	env = env.with(env.dice.fork()) // o número de tentativas não muda o que vem depois
 	act := strings.Join(st.Action, ".")
 	s := &Step{Action: act, Phase: x.phase, File: st.File, Line: st.Line, Start: time.Now(), SpanID: hexID(8), Status: Passed}
 	s.Name, s.Key = stepLabel(st, nil)
@@ -1061,7 +1086,7 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 	if comp == nil {
 		for _, p := range env.mod.File.Plugins {
 			if p.Name == act {
-				v, err := (&Env{vars: map[string]any{}, mod: env.mod, eng: x.eng}).eval(p.Val)
+				v, err := (&Env{vars: map[string]any{}, mod: env.mod, eng: x.eng, dice: env.dice}).eval(p.Val)
 				var argv []string
 				if err == nil {
 					argv, err = strList(act, v)
@@ -1095,7 +1120,7 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 				x.mu, x.cleanups = &sync.Mutex{}, &[]cleanup{}
 			}
 			y.mu, y.cleanups = x.mu, x.cleanups // o after do componente roda no fim de quem chamou
-			ce := &Env{vars: map[string]any{}, mod: cmod, eng: x.eng}
+			ce := &Env{vars: map[string]any{}, mod: cmod, eng: x.eng, dice: env.dice.fork()}
 			for _, p := range comp.Params {
 				if v, ok := fields.M[p.Name]; ok {
 					ce.vars[p.Name] = v

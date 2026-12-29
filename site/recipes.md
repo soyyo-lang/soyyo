@@ -182,13 +182,62 @@ The three are ready in the example [Fixtures](/examples#fixtures), with a compon
 
 Scenarios run in parallel, so each one needs its own data.
 
-```soyyo
-scenario "random data" {
-  let id = uuid()
-  let email = "test-${random_string(8)}@example.com"
-  let age = random_int(18, 90)
+`fake` creates it from a shape. The second argument sets only what matters to the test.
 
-  check { id: id, email: email, age: age } is { id: uuid, email: email, age: >=18 & <=90 }
+```soyyo
+let Customer = { id: uuid, name: string, email: email, age: int & >=18 & <=90 }
+
+scenario "random data" {
+  let customer = fake(Customer, { name: "Ana" })
+
+  check customer is Customer + { name: "Ana" }
+}
+```
+
+If the test fails, the output shows a `--seed` that repeats the same data. More in [Fake data](/guide/fake-data).
+
+### Test required fields
+
+`absent` removes a field from the generated data.
+
+```soyyo
+let base = "http://127.0.0.1:8099"
+let Order = { item: string, quantity: int & >0 & <=10 }
+
+before {
+  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") } }
+  let auth = { bearer: secret(login.body.token) }
+}
+
+scenario "accepts a complete order" {
+  http { post: "${base}/orders", auth: auth, body: fake(Order), expect { status: 201 } }
+}
+
+scenario "requires ${c.field}" for c in [
+  { field: "item", without: { item: absent } },
+  { field: "quantity", without: { quantity: absent } },
+] {
+  http { post: "${base}/orders", auth: auth, body: fake(Order, c.without), expect { status: 422 } }
+}
+```
+
+### Test a slug
+
+A shape checks the format. To test the conversion, write the expected result: each API treats accents, symbols and repeated titles in its own way.
+
+<!-- check -->
+```soyyo
+let Slug = =~'^[a-z0-9]+(-[a-z0-9]+)*$' & len(<=40)
+
+scenario "slug of ${c.title}" for c in [
+  { title: "Blue Pen", slug: "blue-pen" },
+  { title: "Café & Bar", slug: "cafe-bar" },
+] {
+  http {
+    post: "http://localhost:8080/products"
+    body: { title: c.title }
+    expect { body.slug: Slug & c.slug }
+  }
 }
 ```
 

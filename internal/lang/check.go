@@ -60,6 +60,110 @@ func (c *checker) args(x *Call) {
 	}
 }
 
+// fake confere os campos do segundo argumento: { zpi: absent } enviaria o zip, e o teste pareceria testar a falta dele.
+func (c *checker) fake(x *Call, s *scope) {
+	if len(x.Args) < 1 || len(x.Args) > 2 {
+		c.err(x.Pos, "function.usage", "name", x.Fn, "usage", c.reg.Funcs[x.Fn])
+		return
+	}
+	if len(x.Args) == 1 {
+		return
+	}
+	if got := literalKind(x.Args[1]); got != "" && got != "object" {
+		c.err(x.Args[1].At(), "function.argument", "n", 2, "name", x.Fn, "want", i18n.T("kind.object"), "type", i18n.T("kind."+got), "usage", c.reg.Funcs[x.Fn])
+		return
+	}
+	if set, ok := x.Args[1].(*Object); ok {
+		c.known(set, x.Args[0], c.f, s)
+	}
+}
+
+func (c *checker) known(set *Object, shape Expr, f *File, s *scope) {
+	have, ok := shapeFields(shape, f, s, 0)
+	if !ok {
+		return
+	}
+	names := make([]string, 0, len(have))
+	for _, h := range have {
+		if !slices.Contains(names, h.name) {
+			names = append(names, h.name)
+		}
+	}
+	for _, x := range set.Fields {
+		var in *shapeField
+		for i := range have {
+			if have[i].name == x.Path[0] {
+				in = &have[i]
+			}
+		}
+		if in == nil {
+			c.err(x.Pos, "fake.unknown_field", "field", x.Path[0], "fields", list(names)).Closest(x.Path[0], names)
+			continue
+		}
+		if len(x.Path) > 1 || in.val == nil {
+			continue // a.b: 1: o resto do caminho é conferido ao rodar
+		}
+		if inner, ok := x.Val.(*Object); ok {
+			c.known(inner, in.val, in.f, in.s)
+		}
+	}
+}
+
+type shapeField struct {
+	name string
+	val  Expr // nil quando veio de um caminho, como a.b
+	f    *File
+	s    *scope
+}
+
+// shapeFields diz os campos de uma forma quando dá para saber sem rodar.
+func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
+	if depth > 20 {
+		return nil, false
+	}
+	top := func(f *File, name string) ([]shapeField, bool) {
+		for _, v := range f.Vars {
+			if v.Name == name && !v.Override {
+				return shapeFields(v.Val, f, nil, depth+1)
+			}
+		}
+		return nil, false
+	}
+	switch x := e.(type) {
+	case *Object:
+		var o []shapeField
+		for _, y := range x.Fields {
+			h := shapeField{y.Path[0], y.Val, f, s}
+			if len(y.Path) > 1 {
+				h.val = nil
+			}
+			o = append(o, h)
+		}
+		return o, true
+	case *Ident:
+		if s.shadows(x.Name) {
+			return nil, false
+		}
+		return top(f, x.Name)
+	case *Select:
+		if id, ok := x.X.(*Ident); ok && !s.shadows(id.Name) {
+			for _, u := range f.Uses {
+				if u.As == id.Name && u.Mod != nil {
+					return top(u.Mod, x.Name)
+				}
+			}
+		}
+	case *Binary:
+		if x.Op != "+" && x.Op != "&" {
+			return nil, false
+		}
+		a, ok1 := shapeFields(x.L, f, s, depth+1)
+		b, ok2 := shapeFields(x.R, f, s, depth+1)
+		return append(a, b...), ok1 && ok2
+	}
+	return nil, false
+}
+
 // literalKind é "" quando só dá para saber o tipo rodando.
 func literalKind(e Expr) string {
 	switch e := e.(type) {
@@ -107,6 +211,16 @@ func (s *scope) find(n string) (symbol, bool) {
 		}
 	}
 	return symbol{}, false
+}
+
+// shadows diz se o nome foi definido em um cenário ou componente, e não no arquivo.
+func (s *scope) shadows(n string) bool {
+	for ; s != nil && s.parent != nil && s.parent.parent != nil; s = s.parent {
+		if _, ok := s.vars[n]; ok {
+			return true
+		}
+	}
+	return false
 }
 func (s *scope) names() (o []string) {
 	for ; s != nil; s = s.parent {
@@ -502,6 +616,9 @@ func (c *checker) expr(e Expr, s *scope) {
 		c.args(x)
 		for _, a := range x.Args {
 			c.expr(a, s)
+		}
+		if x.Fn == "fake" {
+			c.fake(x, s)
 		}
 	case *Unary:
 		c.expr(x.X, s)

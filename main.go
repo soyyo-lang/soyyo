@@ -610,6 +610,7 @@ func cmdRun(args []string) int {
 	match := f.String("match", "", "")
 	par := f.Int("parallel", runtime.NumCPU()*2, "")
 	rep := f.Int("repeat", 1, "")
+	seed := f.String("seed", "", "")
 	ff := f.Bool("fail-fast", false, "")
 	tmo := f.Duration("timeout", 30*time.Second, "")
 	otel := f.String("otel", "", "")
@@ -621,7 +622,10 @@ func cmdRun(args []string) int {
 	if err != nil {
 		return 2
 	}
-	opt := engine.Options{Parallel: *par, Repeat: *rep, Tags: tags, FailFast: *ff, Timeout: *tmo, Vars: map[string]any{}}
+	opt := engine.Options{Parallel: *par, Repeat: *rep, Tags: tags, FailFast: *ff, Timeout: *tmo, Seed: *seed, Vars: map[string]any{}}
+	if _, _, err := engine.Seed(*seed); err != nil {
+		return die(err)
+	}
 	if *match != "" {
 		if opt.Match, err = regexp.Compile(*match); err != nil {
 			return die(i18n.E("regex.invalid", "err", err))

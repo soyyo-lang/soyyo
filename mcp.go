@@ -270,6 +270,7 @@ func (s *mcpServer) tools() []obj {
 				"vars":            obj{"type": "object", "description": i18n.T("mcp.vars")},
 				"parallel":        obj{"type": "integer", "minimum": 1, "description": i18n.T("mcp.parallel")},
 				"repeat":          obj{"type": "integer", "minimum": 1, "description": i18n.T("mcp.repeat")},
+				"seed":            str(i18n.T("mcp.seed")),
 				"timeout_seconds": obj{"type": "number", "exclusiveMinimum": 0, "description": i18n.T("mcp.timeout")},
 				"html_report":     str(i18n.T("mcp.html"))}))
 	}
@@ -310,6 +311,7 @@ type mcpArgs struct {
 	Vars       json.RawMessage `json:"vars"`
 	Parallel   int             `json:"parallel"`
 	Repeat     int             `json:"repeat"`
+	Seed       string          `json:"seed"`
 	Timeout    float64         `json:"timeout_seconds"`
 	HTML       string          `json:"html_report"`
 }
@@ -406,7 +408,10 @@ func (s *mcpServer) call(ctx context.Context, name string, raw json.RawMessage, 
 const maxFailures = 15
 
 func (s *mcpServer) run(ctx context.Context, a mcpArgs, token any, problems func([]lang.Problem) obj) (any, error) {
-	opt := engine.Options{Parallel: a.Parallel, Repeat: a.Repeat, Tags: a.Tags, Vars: map[string]any{}}
+	opt := engine.Options{Parallel: a.Parallel, Repeat: a.Repeat, Tags: a.Tags, Seed: a.Seed, Vars: map[string]any{}}
+	if _, _, err := engine.Seed(a.Seed); err != nil {
+		return nil, err
+	}
 	if opt.Parallel < 1 {
 		opt.Parallel = runtime.NumCPU() * 2
 	}

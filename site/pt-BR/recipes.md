@@ -182,13 +182,62 @@ Os três estão prontos no exemplo [Fixtures](/pt-BR/examples#fixtures), com um 
 
 Os cenários rodam em paralelo, então cada um precisa dos próprios dados.
 
-```soyyo
-scenario "dados aleatórios" {
-  let id = uuid()
-  let email = "teste-${random_string(8)}@example.com"
-  let idade = random_int(18, 90)
+`fake` cria os dados a partir de uma forma. O segundo argumento fixa só o que importa para o teste.
 
-  check { id: id, email: email, idade: idade } is { id: uuid, email: email, idade: >=18 & <=90 }
+```soyyo
+let Cliente = { id: uuid, nome: string, email: email, idade: int & >=18 & <=90 }
+
+scenario "dados aleatórios" {
+  let cliente = fake(Cliente, { nome: "Ana" })
+
+  check cliente is Cliente + { nome: "Ana" }
+}
+```
+
+Se o teste falhar, a saída mostra um `--seed` que repete os mesmos dados. Mais em [Dados falsos](/pt-BR/guide/fake-data).
+
+### Testar campos obrigatórios
+
+`absent` retira um campo dos dados gerados.
+
+```soyyo
+let base = "http://127.0.0.1:8099"
+let Pedido = { item: string, quantity: int & >0 & <=10 }
+
+before {
+  let login = http { post: "${base}/login", body: { user: "ana", password: secret("secret123") } }
+  let auth = { bearer: secret(login.body.token) }
+}
+
+scenario "aceita um pedido completo" {
+  http { post: "${base}/orders", auth: auth, body: fake(Pedido), expect { status: 201 } }
+}
+
+scenario "exige ${c.campo}" for c in [
+  { campo: "item", sem: { item: absent } },
+  { campo: "quantity", sem: { quantity: absent } },
+] {
+  http { post: "${base}/orders", auth: auth, body: fake(Pedido, c.sem), expect { status: 422 } }
+}
+```
+
+### Testar um slug
+
+Uma forma confere o formato. Para testar a conversão, escreva o resultado esperado: cada API trata acentos, símbolos e títulos repetidos do seu jeito.
+
+<!-- check -->
+```soyyo
+let Slug = =~'^[a-z0-9]+(-[a-z0-9]+)*$' & len(<=40)
+
+scenario "slug de ${c.titulo}" for c in [
+  { titulo: "Caneta Azul", slug: "caneta-azul" },
+  { titulo: "Pão & Queijo", slug: "pao-queijo" },
+] {
+  http {
+    post: "http://localhost:8080/products"
+    body: { title: c.titulo }
+    expect { body.slug: Slug & c.slug }
+  }
 }
 ```
 

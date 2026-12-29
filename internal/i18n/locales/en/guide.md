@@ -440,6 +440,47 @@ scenario "values" {
 
 There is no `if` and no function definition. Use `when`, `for` and components; for real logic, an `exec` or a plugin.
 
+## Fake data
+
+`fake(shape)` is the opposite of `is`: it creates a value that the shape accepts. The same shape creates the request and checks the answer.
+
+```soyyo
+let Address = { city: string, zip: =~'^\d{5}-\d{3}$' }
+let Customer = { name: string & len(>2 & <40), email: email, age: int & >=18 & <=90, address: Address }
+
+scenario "refuses a customer with no ${c.name}" for c in [
+  { name: "email", without: { email: absent } },
+  { name: "zip code", without: { address: { zip: absent } } },
+] {
+  http {
+    post: "http://localhost:8080/customers"
+    body: fake(Customer, c.without)
+    expect { status: 422 }
+  }
+}
+```
+
+The second argument sets fields, at any level. What you write there is not checked against the shape, so it can be invalid on purpose:
+
+| In the second argument | Result |
+|---|---|
+| a field that is not mentioned | is generated |
+| a value, `null` included | is used as it is |
+| a shape, as in `int & >100` | generates from it |
+| `{ ... }` | joins with the generated object |
+| `exact({ ... })` | replaces the whole object |
+| `absent` | the field is not there |
+
+If the value matters to the test, say so in the shape or in the second argument. Without a limit, `string` has 8 letters, `int` and `number` go from 1 to 1000, dates are in the last year and `[...T]` has 1 to 3 items. An `int` repeats soon: for a unique id use `uuid` or a wide range.
+
+- `one_of(list)` accepts any item of a list, as in `one_of(json(file("cities.json")))`.
+- `format("###-##", x)` puts punctuation in a text. With a shape, it checks and generates.
+- `check_digits(shape, { mod: 11, digits: 2, weights: [...] })` is a text followed by its check digits. The weights go from right to left and repeat; `sum: "digits"` is the Luhn algorithm. The examples have ready shapes for Brazilian documents, EAN, ISBN and IMEI.
+
+Every run creates new data. When a scenario that uses random data fails, the failure shows the command that repeats it, as in `soyyo run orders.soyyo:12 --seed k3f9x2m7qa@2026-12-29`. The seed also repeats `uuid()`, `random_int` and `random_string`, but not `now()`. Data that the first run left in a database may collide with the repeated one. If you used `--var`, repeat it too.
+
+A `fake` in a `let` outside the scenarios runs once, and every scenario sees the same value.
+
 ## Plugins
 
 A plugin is any program. It receives `{"fields": {...}, "dir": "...", "traceparent": "..."}` on standard input and writes a JSON object to standard output. Exiting with a code other than zero is an error, and stderr becomes the message.
@@ -462,6 +503,7 @@ scenario "publishes an event" {
 soyyo run tests --tag smoke                 # only this tag; '!slow' excludes
 soyyo run tests --match payment -v          # by name, showing every step
 soyyo run tests --var base=http://other     # changes a var
+soyyo run tests --seed k3f9x2m7qa           # repeats the random data of another run
 soyyo run tests --fail-fast                 # stops at the first failure
 soyyo run tests --report html=report.html   # also junit and json
 ```

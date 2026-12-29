@@ -67,6 +67,7 @@ type Scenario struct {
 	WaitMs    float64   `json:"wait_ms"`
 	TraceID   string    `json:"trace_id,omitempty"`
 	SpanID    string    `json:"span_id,omitempty"`
+	Rerun     string    `json:"rerun,omitempty"` // comando que repete a falha com os mesmos dados sorteados
 	Steps     []*Step   `json:"steps,omitempty"`
 }
 
@@ -94,6 +95,7 @@ type Suite struct {
 	Code      string      `json:"code,omitempty"`
 	TraceID   string      `json:"trace_id,omitempty"`
 	SpanID    string      `json:"span_id,omitempty"`
+	Rerun     string      `json:"rerun,omitempty"`
 }
 
 type Stat struct {
@@ -135,6 +137,7 @@ type Regression struct {
 type Result struct {
 	Version     string       `json:"soyyo"`
 	RunID       string       `json:"run_id"`
+	Seed        string       `json:"seed,omitempty"`
 	Start       time.Time    `json:"start"`
 	Ms          float64      `json:"duration_ms"`
 	Status      Status       `json:"status"`

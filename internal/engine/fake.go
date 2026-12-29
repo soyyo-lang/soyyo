@@ -1,0 +1,861 @@
+package engine
+
+import (
+	"errors"
+	"math"
+	"regexp/syntax"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+)
+
+// fake faz o inverso de `is`: cria um valor que a forma aceita. O que dá para calcular (faixas, tamanhos, regex) guia a
+// geração; o resto (!=, !~, uma segunda regex) é por tentativa. Nada sai daqui sem ter sido conferido com Match.
+func fake(shape any, set *Object, d *dice, day time.Time) (any, error) {
+	if set != nil {
+		s, err := override(shape, set, "")
+		if err != nil {
+			return nil, err
+		}
+		shape = s
+	}
+	v, err := (&faker{d, day}).gen(shape, "")
+	if _, gone := v.(missing); err == nil && gone {
+		return nil, vague(shape, "")
+	}
+	return v, err
+}
+
+const (
+	fakeTries = 1000
+	fakeSpan  = 1000    // com um limite só, o outro fica a esta distância
+	fakeMax   = 1 << 20 // o mesmo teto de random_string
+)
+
+type faker struct {
+	d   *dice
+	day time.Time
+}
+
+func where(at string) string {
+	if at == "" {
+		return ""
+	}
+	return i18n.T("fake.where", "path", at)
+}
+
+func vague(s any, at string) error {
+	return i18n.E("fake.vague", "shape", clip(Repr(s), 200), "where", where(at))
+}
+
+func impossible(s any, at string) error {
+	return i18n.E("fake.impossible", "shape", clip(Repr(s), 200), "where", where(at))
+}
+
+// conj separa a & b & c em partes.
+func conj(s any) []any {
+	if a, ok := s.(andC); ok {
+		return append(conj(a.a), conj(a.b)...)
+	}
+	return []any{s}
+}
+
+func and(l ...any) any {
+	s := l[0]
+	for _, x := range l[1:] {
+		s = andC{s, x}
+	}
+	return s
+}
+
+// alternatives são as alternativas de a | b | c, todas no mesmo nível: o sorteio tem de ser igual entre elas.
+func alternatives(s any) []any {
+	switch x := s.(type) {
+	case orC:
+		var o []any
+		for _, y := range []any{x.a, x.b} {
+			if l := alternatives(y); l != nil {
+				o = append(o, l...)
+			} else {
+				o = append(o, y)
+			}
+		}
+		return o
+	case oneOfC:
+		return x.items
+	}
+	return nil
+}
+
+func without(l []any, i int) []any { return append(append([]any{}, l[:i]...), l[i+1:]...) }
+
+func accepts(s, v any) bool { x, _ := Match(s, v, "", lang.Pos{}); return len(x) == 0 }
+
+func (f *faker) gen(s any, at string) (any, error) {
+	parts := conj(s)
+	for i, p := range parts {
+		if o := alternatives(p); o != nil {
+			return f.pick(s, o, without(parts, i), at)
+		}
+	}
+	for _, p := range parts {
+		switch x := p.(type) {
+		case Shape, *Object, []any:
+			if c, ok := x.(cmpC); !ok || c.op != "==" {
+				continue
+			}
+			p = x.(cmpC).v
+		}
+		if !accepts(s, p) { // um valor escrito ali: é ele ou nada
+			return nil, impossible(s, at)
+		}
+		return p, nil
+	}
+	k := kindOf(parts)
+	switch k {
+	case "":
+		return nil, vague(s, at)
+	case "absent":
+		return missing{}, nil
+	case "object":
+		return f.object(s, parts, at)
+	case "list":
+		return f.list(s, parts, at)
+	}
+	make, err := f.scalar(k, parts, at)
+	if err != nil {
+		return nil, err
+	}
+	for n := range fakeTries {
+		v, err := make(n)
+		if err != nil {
+			return nil, err
+		}
+		if v != nil && accepts(s, v) {
+			return v, nil
+		}
+	}
+	return nil, impossible(s, at)
+}
+
+// pick sorteia uma alternativa. As que não combinam com o resto dão lugar às outras; null e absent ficam por último.
+func (f *faker) pick(s any, opts, rest []any, at string) (any, error) {
+	var good, last []any
+	for _, o := range opts {
+		if t, ok := o.(typeC); o == nil || ok && t == "absent" {
+			last = append(last, o)
+		} else {
+			good = append(good, o)
+		}
+	}
+	var first error
+	for _, l := range [][]any{good, last} {
+		if len(l) == 0 {
+			continue
+		}
+		try := func(i int) (any, bool) {
+			v, err := f.gen(and(append([]any{l[i]}, rest...)...), at)
+			if err != nil && first == nil {
+				first = err
+			}
+			return v, err == nil
+		}
+		for range min(len(l)*2, 64) {
+			if v, ok := try(f.d.intn(len(l))); ok {
+				return v, nil
+			}
+		}
+		for i := range l { // restam poucas que servem: procura em todas
+			if v, ok := try(i); ok {
+				return v, nil
+			}
+		}
+	}
+	var x *i18n.Error
+	if errors.As(first, &x) && x.Code != "fake.impossible" || first != nil && len(rest) == 0 {
+		return nil, first
+	}
+	return nil, impossible(s, at)
+}
+
+// kindOf decide o que gerar. O tipo mais preciso vence: em `string & email`, email.
+func kindOf(parts []any) string {
+	typed, guess := "", ""
+	for _, p := range parts {
+		g := ""
+		switch x := p.(type) {
+		case typeC:
+			switch t := string(x); {
+			case t == "any" || t == "list" || t == "object":
+			case typed == "" || typed == "string" || typed == "number":
+				typed = t
+			}
+		case *Object:
+			g = "object"
+		case []any, openList:
+			if o, ok := x.(openList); ok && len(o.head) == 0 && o.rest == nil {
+				continue // [...] não diz nada
+			}
+			g = "list"
+		case digitsC, formatC:
+			typed = "made"
+		case containsC:
+			if g = "list"; typeName(x.x) == "string" && typed == "" && guess != "list" {
+				g = "string"
+			}
+		case lenC:
+			if guess == "" {
+				g = "string"
+			}
+		case cmpC:
+			switch typeName(x.v) {
+			case "int", "number":
+				g = "whole"
+			case "duration":
+				g = "duration"
+			case "string":
+				g = "string"
+			}
+		}
+		if g != "" && (guess == "" || g == "list" || g == "object") {
+			guess = g
+		}
+	}
+	if typed != "" {
+		return typed
+	}
+	for _, p := range parts { // list & contains("a") e list & len(3) falam de listas
+		if t, ok := p.(typeC); ok && t == "list" {
+			if guess == "string" && has[containsC](parts) {
+				return "list"
+			}
+			if guess != "list" {
+				return ""
+			}
+		}
+	}
+	return guess
+}
+
+func has[T any](parts []any) bool {
+	for _, p := range parts {
+		if _, ok := p.(T); ok {
+			return true
+		}
+	}
+	return false
+}
+
+// scalar prepara um gerador: o argumento é o número da tentativa. Um valor nil só pede outra.
+func (f *faker) scalar(k string, parts []any, at string) (func(int) (any, error), error) {
+	one := func(g func(n int) any) (func(int) (any, error), error) {
+		return func(n int) (any, error) { return g(n), nil }, nil
+	}
+	switch k {
+	case "bool":
+		return one(func(int) any { return f.d.n(2) == 1 })
+	case "int":
+		return one(func(int) any { return f.int(parts) })
+	case "whole": // >0 sozinho não diz o tipo: um inteiro serve em mais lugares
+		return one(func(n int) any {
+			if v := f.int(parts); v != nil && n < fakeTries/2 {
+				return v
+			}
+			return f.number(parts)
+		})
+	case "number":
+		return one(func(int) any { return f.number(parts) })
+	case "duration":
+		return one(func(int) any { return f.duration(parts) })
+	case "date", "datetime":
+		return one(func(int) any { return f.date(k, parts) })
+	case "made":
+		for _, p := range parts {
+			switch x := p.(type) {
+			case digitsC:
+				return func(int) (any, error) { return x.fake(f, at) }, nil
+			case formatC:
+				return func(int) (any, error) { return x.fake(f, at) }, nil
+			}
+		}
+	}
+	return f.text(k, parts, at)
+}
+
+// ---- números ----
+
+type bounds struct {
+	lo, hi       float64
+	hasLo, hasHi bool
+}
+
+func limits(parts []any, size func(v any) (float64, bool)) (b bounds, openLo, openHi bool) {
+	for _, p := range parts {
+		c, ok := p.(cmpC)
+		if !ok || c.re != nil {
+			continue
+		}
+		x, ok := size(c.v)
+		if !ok {
+			continue
+		}
+		switch c.op {
+		case ">", ">=":
+			if !b.hasLo || x > b.lo || x == b.lo && c.op == ">" {
+				b.lo, b.hasLo, openLo = x, true, c.op == ">"
+			}
+		case "<", "<=":
+			if !b.hasHi || x < b.hi || x == b.hi && c.op == "<" {
+				b.hi, b.hasHi, openHi = x, true, c.op == "<"
+			}
+		}
+	}
+	return
+}
+
+// close completa o limite que falta.
+func (b *bounds) close(span float64) {
+	switch {
+	case !b.hasLo && !b.hasHi:
+		b.lo, b.hi = 1, span
+	case !b.hasHi:
+		b.hi = b.lo + span
+	case !b.hasLo:
+		switch {
+		case b.hi >= 1: // <=500 é de 1 a 500, e não de -500 a 500
+			b.lo = 1
+		case b.hi > 0:
+			b.lo = 0
+		default:
+			b.lo = b.hi - span
+		}
+	}
+}
+
+// steps sorteia um múltiplo de 1/scale dentro dos limites; ok é false se nenhum couber.
+func (f *faker) steps(b bounds, openLo, openHi bool, scale float64) (int64, bool) {
+	lo, hi := math.Ceil(b.lo*scale), math.Floor(b.hi*scale)
+	if openLo && lo/scale <= b.lo {
+		lo++
+	}
+	if openHi && hi/scale >= b.hi {
+		hi--
+	}
+	const top = 1 << 62
+	if lo > hi || lo < -top || hi > top {
+		return 0, false
+	}
+	return f.d.between(int64(lo), int64(hi)), true
+}
+
+func (f *faker) int(parts []any) any {
+	b, ol, oh := limits(parts, num)
+	b.close(fakeSpan)
+	if v, ok := f.steps(b, ol, oh, 1); ok {
+		return v
+	}
+	return nil
+}
+
+func whole(x float64) any {
+	if x == math.Trunc(x) && math.Abs(x) < 1<<53 {
+		return int64(x) // 12.00 é 12, como em qualquer conta
+	}
+	return x
+}
+
+func (f *faker) number(parts []any) any {
+	b, ol, oh := limits(parts, num)
+	b.close(fakeSpan)
+	for scale := 100.0; scale <= 1e12; scale *= 100 { // 2 casas, ou mais em uma faixa estreita
+		if v, ok := f.steps(b, ol, oh, scale); ok {
+			return whole(float64(v) / scale)
+		}
+	}
+	return whole(b.lo + (b.hi-b.lo)*float64(f.d.n(1<<53))/(1<<53))
+}
+
+func (f *faker) duration(parts []any) any {
+	b, ol, oh := limits(parts, func(v any) (float64, bool) { d, ok := v.(time.Duration); return float64(d), ok })
+	if !b.hasLo { // 1ms, ou menos se o teto for menor
+		b.lo, b.hasLo = 1e6, true
+		if b.hasHi && b.hi <= 1e6 {
+			b.lo = min(0, b.hi-1e9)
+			if b.hi > 0 {
+				b.lo = 0
+			}
+		}
+	}
+	b.close(1e9)
+	for _, scale := range []float64{1e-6, 1e-3, 1} {
+		if v, ok := f.steps(b, ol, oh, scale); ok {
+			return time.Duration(float64(v) / scale)
+		}
+	}
+	return nil
+}
+
+// ---- datas ----
+
+func (f *faker) date(k string, parts []any) any {
+	b, _, _ := limits(parts, func(v any) (float64, bool) {
+		s, _ := v.(string)
+		for _, l := range []string{time.DateOnly, time.RFC3339Nano} {
+			if t, err := time.Parse(l, s); err == nil {
+				return float64(t.Unix()), true
+			}
+		}
+		return 0, false
+	})
+	const day, year = 86400, 365 * 86400
+	switch end := float64(f.day.Unix()); {
+	case !b.hasLo && !b.hasHi:
+		b.lo, b.hi = end-year, end-1
+	case !b.hasLo:
+		b.lo = b.hi - year
+	case !b.hasHi:
+		b.hi = b.lo + year
+	}
+	step, layout := 1.0, "2006-01-02T15:04:05Z"
+	if k == "date" {
+		step, layout = 1.0/day, time.DateOnly
+	}
+	v, ok := f.steps(b, false, false, step)
+	if !ok {
+		return nil
+	}
+	return time.Unix(int64(math.Round(float64(v)/step)), 0).UTC().Format(layout)
+}
+
+// ---- textos ----
+
+// size junta os len(...): {lo, hi} em caracteres ou itens.
+func (f *faker) size(parts []any, lo, hi, span int, at string) (int, int, bool, error) {
+	set := false
+	var all []any
+	for _, p := range parts {
+		if l, ok := p.(lenC); ok {
+			set = true
+			if n, ok := num(l.x); ok {
+				all = append(all, cmpC{op: ">=", v: n}, cmpC{op: "<=", v: n})
+			} else {
+				all = append(all, conj(l.x)...)
+			}
+		}
+	}
+	if !set {
+		return lo, hi, false, nil
+	}
+	b, ol, oh := limits(all, num)
+	if !b.hasLo && !b.hasHi { // len(3 | 5): deixa a forma escolher
+		v, err := f.gen(and(append([]any{typeC("int"), cmpC{op: ">=", v: int64(0)}}, all...)...), at)
+		if err != nil {
+			return 0, 0, true, err
+		}
+		n, _ := num(v)
+		b = bounds{n, n, true, true}
+	}
+	if ol {
+		b.lo++
+	}
+	if oh {
+		b.hi--
+	}
+	switch {
+	case !b.hasHi:
+		b.lo = math.Ceil(max(b.lo, 0))
+		b.hi = b.lo + float64(span)
+		if b.lo <= float64(lo) { // len(>2) ainda cabe no tamanho comum
+			b.lo, b.hi = float64(lo), float64(hi)
+		}
+	case !b.hasLo:
+		b.lo = min(float64(lo), b.hi)
+		b.hi = min(float64(hi), b.hi)
+	}
+	b.lo, b.hi = math.Ceil(max(b.lo, 0)), math.Floor(b.hi)
+	if b.lo > fakeMax {
+		return 0, 0, true, i18n.E("fake.too_big", "max", "1,048,576", "where", where(at))
+	}
+	return int(b.lo), int(min(b.hi, fakeMax)), true, nil
+}
+
+func (f *faker) text(k string, parts []any, at string) (func(int) (any, error), error) {
+	const common = 8
+	lo, hi, sized, err := f.size(parts, common, common, common, at)
+	if err != nil {
+		return nil, err
+	}
+	var res []*syntax.Regexp
+	var free []bool // sem ^, a regex aceita texto antes
+	var subs []string
+	for _, p := range parts {
+		switch x := p.(type) {
+		case cmpC:
+			if x.op == "=~" {
+				r, err := parseRE(x.re.String())
+				if err != nil {
+					return nil, err
+				}
+				res, free = append(res, r), append(free, !strings.HasPrefix(x.re.String(), "^"))
+			}
+		case containsC:
+			if s, ok := x.x.(string); ok {
+				subs = append(subs, s)
+			}
+		}
+	}
+	size := func(fixed int) int {
+		if lo > hi {
+			return 0
+		}
+		return max(0, int(f.d.between(int64(lo), int64(hi)))-fixed)
+	}
+	return func(n int) (any, error) {
+		if len(res) > 0 && (k == "string" || n%2 == 1) { // email & =~'@acme' também pode sair da regex
+			i := n % len(res)
+			g := reGen{d: f.d, extra: max(8, lo)}
+			g.gen(res[i])
+			s := g.b.String()
+			if free[i] && n >= len(res) { // sozinha não serviu: completa em volta
+				s = f.d.from(lower, common) + s
+				if n%4 > 1 {
+					s += f.d.from(lower, common)
+				}
+			}
+			return s, nil
+		}
+		switch k {
+		case "uuid":
+			return f.d.uuid(), nil
+		case "email", "url":
+			before, after := "", "@example.com"
+			if k == "url" {
+				before, after = "https://example.com/", ""
+			}
+			c := common
+			if sized {
+				c = max(1, size(len(before)+len(after)))
+			}
+			for _, s := range subs {
+				before += s
+			}
+			return before + f.d.from(lower, c) + after, nil
+		}
+		fixed := 0
+		for _, s := range subs {
+			fixed += utf8.RuneCountInString(s)
+		}
+		s := f.d.from(lower, size(fixed))
+		for _, x := range subs {
+			i := f.d.intn(len(s) + 1)
+			if n > 0 { // no meio de outro trecho pedido, ele se quebraria
+				i = len(s)
+			}
+			for i < len(s) && !utf8.RuneStart(s[i]) {
+				i++
+			}
+			s = s[:i] + x + s[i:]
+		}
+		return s, nil
+	}, nil
+}
+
+var reTrees sync.Map
+
+func parseRE(s string) (*syntax.Regexp, error) {
+	if r, ok := reTrees.Load(s); ok {
+		return r.(*syntax.Regexp), nil
+	}
+	r, err := syntax.Parse(s, syntax.Perl)
+	if err != nil {
+		return nil, i18n.E("regex.invalid", "err", err)
+	}
+	reTrees.Store(s, r)
+	return r, nil
+}
+
+// reGen escreve um texto que a regex aceita. Âncoras e \b não geram nada: quem chama confere o resultado.
+type reGen struct {
+	d     *dice
+	b     strings.Builder
+	extra int // repetições além do mínimo, em * e +
+}
+
+func (g *reGen) repeat(r *syntax.Regexp, lo, hi int) {
+	if hi < 0 {
+		hi = lo + g.extra
+	}
+	n := lo
+	if hi > lo && g.b.Len() < 4096 { // ((a+b*)+c*)+ cresceria sem parar
+		n += g.d.intn(hi - lo + 1)
+	}
+	for range n {
+		if g.b.Len() > fakeMax {
+			return
+		}
+		g.gen(r)
+	}
+}
+
+func (g *reGen) gen(r *syntax.Regexp) {
+	switch r.Op {
+	case syntax.OpLiteral:
+		g.b.WriteString(string(r.Rune))
+	case syntax.OpCharClass:
+		g.class(r.Rune)
+	case syntax.OpAnyChar, syntax.OpAnyCharNotNL:
+		g.b.WriteString(g.d.from(alnum, 1))
+	case syntax.OpCapture, syntax.OpConcat:
+		for _, s := range r.Sub {
+			g.gen(s)
+		}
+	case syntax.OpAlternate:
+		g.gen(r.Sub[g.d.intn(len(r.Sub))])
+	case syntax.OpStar:
+		g.repeat(r.Sub[0], 0, -1)
+	case syntax.OpPlus:
+		g.repeat(r.Sub[0], 1, -1)
+	case syntax.OpQuest:
+		g.repeat(r.Sub[0], 0, 1)
+	case syntax.OpRepeat:
+		g.repeat(r.Sub[0], r.Min, r.Max)
+	}
+}
+
+// class sorteia um caractere, de preferência letra ou número: [^@\s] aceita quase todo o Unicode, e ninguém quer ler isso.
+func (g *reGen) class(pairs []rune) {
+	for _, plain := range []string{alnum + strings.ToUpper(lower), "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ "} {
+		var ok []rune
+		for _, c := range plain {
+			for i := 0; i < len(pairs); i += 2 {
+				if c >= pairs[i] && c <= pairs[i+1] {
+					ok = append(ok, c)
+					break
+				}
+			}
+		}
+		if len(ok) > 0 {
+			g.b.WriteRune(ok[g.d.intn(len(ok))])
+			return
+		}
+	}
+	if len(pairs) > 1 {
+		i := 2 * g.d.intn(len(pairs)/2)
+		g.b.WriteRune(pairs[i] + rune(g.d.n(uint64(pairs[i+1]-pairs[i]+1))))
+	}
+}
+
+// ---- listas e objetos ----
+
+func (f *faker) list(s any, parts []any, at string) (any, error) {
+	head, fixed := [][]any{}, -1 // o que cada posição pede, e o tamanho exato, se houver
+	var rest []any
+	var inside []any
+	put := func(l []any) {
+		for i, x := range l {
+			if i == len(head) {
+				head = append(head, nil)
+			}
+			head[i] = append(head[i], x)
+		}
+	}
+	for _, p := range parts {
+		switch x := p.(type) {
+		case []any:
+			put(x)
+			fixed = len(x)
+		case openList:
+			put(x.head)
+			if x.rest != nil {
+				rest = append(rest, x.rest)
+			}
+		case containsC:
+			inside = append(inside, x.x)
+		}
+	}
+	n := max(len(head), len(inside))
+	lo, hi := n, n
+	if len(rest) > 0 {
+		lo, hi = max(len(head)+1, n), max(len(head)+3, n)
+	}
+	if fixed >= 0 {
+		lo, hi = fixed, fixed
+	} else {
+		a, b, set, err := f.size(parts, lo, hi, 2, at)
+		if err != nil {
+			return nil, err
+		}
+		if set {
+			lo, hi = max(a, n), max(b, n)
+		}
+	}
+	var err error
+	for range 100 {
+		size := int(f.d.between(int64(lo), int64(max(lo, hi))))
+		spots := map[int]any{} // onde fica cada contains, de trás para a frente: o começo costuma ter regra própria
+		for i, x := range inside {
+			spots[size-1-i] = x
+		}
+		l := make([]any, 0, min(size, 1024))
+		for i := range size {
+			var want []any
+			if i < len(head) {
+				want = append(want, head[i]...)
+			} else {
+				want = append(want, rest...)
+			}
+			if x, ok := spots[i]; ok {
+				want = append(want, x)
+			}
+			if len(want) == 0 {
+				return nil, vague(s, at)
+			}
+			v, e := f.gen(and(want...), at+"["+Text(int64(i))+"]")
+			if e != nil {
+				return nil, e
+			}
+			l = append(l, v)
+		}
+		if accepts(s, l) {
+			return l, nil
+		}
+		err = impossible(s, at)
+	}
+	return nil, err
+}
+
+// merge junta as formas de objeto de a & b; os campos dos dois lados precisam valer ao mesmo tempo.
+func merge(parts []any) (o *Object, rest []any) {
+	for _, p := range parts {
+		x, ok := p.(*Object)
+		if !ok {
+			rest = append(rest, p)
+			continue
+		}
+		if o == nil {
+			o = &Object{M: map[string]any{}, Opt: map[string]bool{}, Pos: x.Pos, Exact: x.Exact}
+			for _, k := range x.Keys {
+				o.Set(k, x.M[k])
+				if x.Opt[k] {
+					o.Opt[k] = true
+				}
+			}
+			continue
+		}
+		o.Exact = o.Exact || x.Exact
+		for _, k := range x.Keys {
+			if old, ok := o.M[k]; ok {
+				o.M[k] = andC{old, x.M[k]}
+			} else {
+				o.Set(k, x.M[k])
+				o.Opt[k] = x.Opt[k]
+			}
+			if !x.Opt[k] {
+				delete(o.Opt, k)
+			}
+		}
+	}
+	return
+}
+
+func (f *faker) object(s any, parts []any, at string) (any, error) {
+	shape, rest := merge(parts)
+	for range 100 {
+		o := NewObj()
+		for _, k := range shape.Keys {
+			v, err := f.gen(shape.M[k], join(at, k))
+			if err != nil {
+				var x *i18n.Error
+				if shape.Opt[k] && errors.As(err, &x) && x.Code == "fake.vague" {
+					continue // note?: any
+				}
+				return nil, err
+			}
+			if _, gone := v.(missing); !gone {
+				o.Set(k, v)
+			}
+		}
+		if len(rest) == 0 || accepts(s, o) {
+			return o, nil
+		}
+	}
+	return nil, impossible(s, at)
+}
+
+// ---- segundo argumento: fixa, remove ou substitui campos ----
+
+func hasObject(s any) bool {
+	for _, p := range conj(s) {
+		if _, ok := p.(*Object); ok {
+			return true
+		}
+		for _, o := range alternatives(p) {
+			if hasObject(o) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// override devolve a forma com os campos de set no lugar dos dela. Junta em qualquer nível, e não confere o que a pessoa
+// escreveu: fake(Order, { quantity: -1 }) é o jeito de testar um pedido inválido.
+func override(s any, set *Object, at string) (any, error) {
+	parts := conj(s)
+	for i, p := range parts {
+		opts := alternatives(p)
+		if opts == nil {
+			continue
+		}
+		var out []any
+		var first error
+		for _, o := range opts {
+			if !hasObject(o) {
+				continue // Address | null, com um campo de Address fixado
+			}
+			x, err := override(and(append([]any{o}, without(parts, i)...)...), set, at)
+			if err != nil {
+				if first == nil {
+					first = err
+				}
+				continue
+			}
+			out = append(out, x)
+		}
+		if len(out) > 0 {
+			return oneOfC{out}, nil
+		}
+		if first != nil {
+			return nil, first
+		}
+	}
+	o, rest := merge(parts)
+	if o == nil {
+		return nil, i18n.E("fake.not_object", "shape", clip(Repr(s), 200), "where", where(at))
+	}
+	for _, k := range set.Keys {
+		v := set.M[k]
+		old, ok := o.M[k]
+		if !ok {
+			e := i18n.E("fake.unknown_field", "field", join(at, k), "fields", clip(strings.Join(o.Keys, ", "), 200))
+			if n := lang.Nearest(k, o.Keys); n != "" {
+				e.Hint = i18n.T("did_you_mean", "name", n)
+			}
+			return nil, e
+		}
+		if x, ok := v.(*Object); ok && !x.Exact && hasObject(old) {
+			n, err := override(old, x, join(at, k))
+			if err != nil {
+				return nil, err
+			}
+			v = n
+		}
+		o.M[k] = v
+		delete(o.Opt, k)
+	}
+	return and(append([]any{o}, rest...)...), nil
+}
