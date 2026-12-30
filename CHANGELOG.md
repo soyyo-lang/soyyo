@@ -1,5 +1,11 @@
 # Mudanças
 
+## Não lançado
+
+**Correções:**
+
+- `fake` podia travar em uma forma com muitas alternativas que se contradizem, como uma condição para cada valor de `type`. Agora descarta cedo as combinações que não servem e, se não achar um valor, dá erro. Nessas formas, uma semente guardada da versão anterior pode criar outros dados
+
 ## 0.7.0 (2026-12-29)
 
 **Pode pedir uma mudança nos seus arquivos:**

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -23,7 +24,7 @@ func fake(shape any, set *Object, d *dice, day time.Time) (any, error) {
 		}
 		shape = s
 	}
-	v, err := (&faker{d, day}).gen(shape, "")
+	v, err := (&faker{d: d, day: day}).gen(shape, "")
 	if err == nil {
 		reveal(shape, v) // a senha gerada por secret(string) já nasce escondida
 	}
@@ -35,13 +36,16 @@ func fake(shape any, set *Object, d *dice, day time.Time) (any, error) {
 
 const (
 	fakeTries = 1000
+	fakeFails = 1000    // alternativas que podem falhar em uma mesma escolha: as combinações crescem sem parar
 	fakeSpan  = 1000    // com um limite só, o outro fica a esta distância
 	fakeMax   = 1 << 20 // o mesmo teto de random_string
 )
 
 type faker struct {
-	d   *dice
-	day time.Time
+	d     *dice
+	day   time.Time
+	depth int // escolhas em andamento, uma dentro da outra
+	fails int // alternativas que falharam desde a escolha mais de fora
 }
 
 func where(at string) string {
@@ -111,18 +115,11 @@ func (f *faker) gen(s any, at string) (any, error) {
 			return f.pick(s, o, without(parts, i), at)
 		}
 	}
-	for _, p := range parts {
-		switch x := p.(type) {
-		case Shape, *Object, []any:
-			if c, ok := x.(cmpC); !ok || c.op != "==" {
-				continue
-			}
-			p = x.(cmpC).v
-		}
-		if !accepts(s, p) { // um valor escrito ali: é ele ou nada
+	if v, ok := written(parts); ok {
+		if !accepts(s, v) { // é ele ou nada
 			return nil, impossible(s, at)
 		}
-		return p, nil
+		return v, nil
 	}
 	k := kindOf(parts)
 	switch k {
@@ -151,8 +148,137 @@ func (f *faker) gen(s any, at string) (any, error) {
 	return nil, impossible(s, at)
 }
 
+// written acha um valor escrito na própria forma, como "a" em string & "a".
+func written(parts []any) (any, bool) {
+	for _, p := range parts {
+		switch x := p.(type) {
+		case cmpC:
+			if x.op == "==" {
+				return x.v, true
+			}
+		case Shape, *Object, []any:
+		default:
+			return p, true
+		}
+	}
+	return nil, false
+}
+
+// clash diz se as partes se contradizem em valores escritos, como { k: "a" } & { k: "b" } ou { k: "a" } & !{ k: "a" }.
+// Só vê o que é certo sem gerar nada: false não garante que exista um valor.
+func clash(parts []any) bool {
+	if l, ok := values(parts); ok {
+		return len(l) == 0
+	}
+	o, rest := merge(parts)
+	if o == nil {
+		return false
+	}
+	left := map[string][]any{} // os valores que ainda servem para cada campo
+	for _, k := range o.Keys {
+		in := conj(o.M[k])
+		if l, ok := values(in); ok {
+			if len(l) == 0 {
+				return true
+			}
+			left[k] = l
+		} else if clash(in) {
+			return true
+		}
+	}
+	for again := true; again; { // um valor a menos em um campo pode decidir outra condição
+		again = false
+		for _, p := range rest {
+			n, _ := p.(notC)
+			x, ok := n.x.(*Object)
+			if !ok || x.Exact {
+				continue
+			}
+			var open []string // os campos que ainda podem fazer x não valer
+			for _, k := range x.Keys {
+				if l, ok := left[k]; ok && !slices.ContainsFunc(l, func(v any) bool { return !accepts(x.M[k], v) }) {
+					continue
+				}
+				if y, ok := o.M[k]; !ok || !sure(x.M[k], conj(y)) {
+					open = append(open, k)
+				}
+			}
+			if len(open) == 0 {
+				return true
+			}
+			if l, ok := left[open[0]]; ok && len(open) == 1 {
+				var keep []any
+				for _, v := range l {
+					if !accepts(x.M[open[0]], v) {
+						keep = append(keep, v)
+					}
+				}
+				again = again || len(keep) < len(l)
+				left[open[0]] = keep
+			}
+		}
+	}
+	return false
+}
+
+// values são os únicos valores possíveis, quando a forma os escreve: "a", ou "a" | "b".
+func values(parts []any) ([]any, bool) {
+	var l []any
+	if v, ok := written(parts); ok {
+		l = []any{v}
+	} else {
+		for i, p := range parts {
+			if l = alternatives(p); l != nil {
+				parts = without(parts, i) // cada item já passa na própria lista
+				break
+			}
+		}
+		if l == nil || len(l) > 64 { // em uma lista longa, sai mais barato sortear
+			return nil, false
+		}
+		for _, v := range l {
+			if _, ok := written([]any{v}); !ok {
+				return nil, false
+			}
+		}
+	}
+	var o []any
+	for _, v := range l {
+		if c, ok := v.(cmpC); ok {
+			v = c.v
+		}
+		if len(parts) == 0 || accepts(and(parts...), v) {
+			o = append(o, v)
+		}
+	}
+	return o, true
+}
+
+// sure diz se x aceita qualquer valor que as partes possam gerar.
+func sure(x any, parts []any) bool {
+	if l, ok := values(parts); ok {
+		return !slices.ContainsFunc(l, func(v any) bool { return !accepts(x, v) })
+	}
+	w, ok := x.(*Object)
+	o, _ := merge(parts)
+	if !ok || w.Exact || o == nil {
+		return false
+	}
+	for _, k := range w.Keys {
+		if y, ok := o.M[k]; !ok || !sure(w.M[k], conj(y)) {
+			return false
+		}
+	}
+	return true
+}
+
 // pick sorteia uma alternativa. As que não combinam com o resto dão lugar às outras; null e absent ficam por último.
 func (f *faker) pick(s any, opts, rest []any, at string) (any, error) {
+	if f.depth == 0 {
+		f.fails = 0
+	}
+	f.depth++
+	defer func() { f.depth-- }()
 	var good, last []any
 	for _, o := range opts {
 		if t, ok := o.(typeC); o == nil || ok && t == "absent" {
@@ -167,9 +293,17 @@ func (f *faker) pick(s any, opts, rest []any, at string) (any, error) {
 			continue
 		}
 		try := func(i int) (any, bool) {
+			parts := conj(l[i])
+			parts = append(parts, rest...)
+			if f.fails >= fakeFails || len(rest) > 0 && clash(parts) {
+				return nil, false
+			}
 			v, err := f.gen(and(append([]any{l[i]}, rest...)...), at)
-			if err != nil && first == nil {
-				first = err
+			if err != nil {
+				f.fails++
+				if first == nil {
+					first = err
+				}
 			}
 			return v, err == nil
 		}

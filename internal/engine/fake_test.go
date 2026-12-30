@@ -78,6 +78,39 @@ func TestFakeMatchesItsShape(t *testing.T) {
 	}
 }
 
+// Condições sobre o mesmo campo quase sempre se contradizem: sortear sem olhar as outras levaria uma eternidade.
+func TestFakeManyConditions(t *testing.T) {
+	join := func(first, each string) string {
+		for i := range 20 {
+			first += " & " + strings.ReplaceAll(each, "#", fmt.Sprint(i))
+		}
+		return first
+	}
+	const cond = `(({ k?: "t#" } & { f#: int }) | !{ k?: "t#" })`
+	for _, src := range []string{
+		join(`{ k: "t0" | "t7" | "t19" }`, cond), join(`{ k: "t3" }`, cond), join(`{ k: "outro" }`, cond), join(`{ k: "t0" | "t7", b: "x" | "y" }`, `(!{ k?: "t#", b: "x" } | { f#: int })`), join(`{ k: string }`, cond),
+		join(`{ k: "t0" | "t7" }`, `(!{ k?: "t#" } | { f#: int })`), join(`{ a: { k: "t3" } }`, `({ a: { k: "t#" }, f#: int } | !{ a: { k: "t#" } })`),
+		join(`{ k: int }`, `(({ a#: "x" } & { f#: int }) | { a#: string & !"x" })`),
+	} {
+		for seed := range 20 {
+			v, err := value(t, "[fake("+src+"), "+src+"]", seed)
+			if err != nil {
+				t.Errorf("%.80s (semente %d): %.200v", src, seed, err)
+				break
+			}
+			if l := v.([]any); !accepts(l[1], l[0]) {
+				t.Errorf("%.80s (semente %d): gerou %s", src, seed, Repr(l[0]))
+				break
+			}
+		}
+	}
+	for _, src := range []string{join(`{ k: string }`, `({ f#: int & >5 & <3 } | { g#: int & >5 & <3 })`), join(`{ k: string }`, `({ f#: int } | { g#: int })`) + ` & { z: int & >5 & <3 }`} {
+		if v, err := value(t, "fake("+src+")", 1); err == nil || explain(err).Code != "fake.impossible" {
+			t.Errorf("%.80s: devia ser impossível, e deu %v, %.200v", src, v, err)
+		}
+	}
+}
+
 func TestFakeDefaults(t *testing.T) {
 	for src, want := range map[string]string{
 		`string`: `=~'^[a-z]{8}$'`, `int`: `int & >=1 & <=1000`, `number`: `>=1 & <=1000`, `email`: `=~'^[a-z]{8}@example\.com$'`, `url`: `=~'^https://example\.com/[a-z]{8}$'`,
