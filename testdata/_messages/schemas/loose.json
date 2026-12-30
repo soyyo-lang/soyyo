@@ -4,9 +4,9 @@
   "requried": ["id"],
   "properties": {
     "id": { "type": "integer" },
-    "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-    "codes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-    "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "type": "object" }] }
+    "tags": { "type": "array", "items": { "type": "string" }, "unevaluatedItems": false },
+    "codes": { "type": "array", "items": { "type": "string" }, "unevaluatedItems": false },
+    "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "maxLength": 9 }] }
   },
-  "$defs": { "Item": { "type": "string" } }
+  "$defs": { "Item": { "type": "string", "pattern": "^(?!x)" } }
 }

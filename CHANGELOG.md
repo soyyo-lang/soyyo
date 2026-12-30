@@ -4,7 +4,7 @@
 
 **Novidades:**
 
-- `use "schemas/pedido.json" as pedido` traz um JSON Schema como forma: `pedido` é o esquema inteiro, e `pedido.Item`, uma definição. Vale em `expect`, `is`, `&` e `fake`, com `$ref` para o mesmo arquivo e para outros. A falha e os erros apontam a linha do esquema, e `soyyo check` avisa o que não será conferido: por enquanto, `if`, `uniqueItems`, `multipleOf`, mapas e algumas outras regras. Versões 4 a 2020-12, em JSON
+- `use "schemas/pedido.json" as pedido` traz um JSON Schema como forma: `pedido` é o esquema inteiro, e `pedido.Item`, uma definição. Vale em `expect`, `is`, `&` e `fake`, com `$ref` para o mesmo arquivo e para outros. A falha e os erros apontam a linha do esquema, inclusive nas regras com condição (`if`, `dependentRequired`), em `oneOf`, `uniqueItems`, `multipleOf` e nos objetos de nomes livres. `soyyo check` avisa o que não será conferido, como `unevaluatedProperties` e regex com `(?!…)`, e as definições com erro que nenhum teste usa. Versões 4 a 2020-12, em JSON
 - Uma forma pode citar a si mesma, como em `let Categoria = { nome: string, filhas: [...Categoria] }`, para categorias, comentários, menus e pastas. Duas formas também podem citar uma à outra, em qualquer ordem. A falha mostra o caminho inteiro, `fake` para depois de poucos níveis, e `soyyo check` acusa uma forma que nunca terminaria
 - Um nome usado antes da sua definição diz em que linha ela está, em vez de "não foi definido"
 - Em `Endereco | null`, a falha mostra o campo errado dentro do endereço, e não a forma e o valor inteiros

@@ -5,6 +5,7 @@ import (
 	"net/mail"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -317,9 +318,28 @@ func (c andC) String() string { return Repr(c.a) + " & " + Repr(c.b) }
 func (c andC) match(v any, at string, m *matcher) {
 	n := len(m.out)
 	m.match(c.a, v, at)
-	if len(m.out) == n { // `int & >0` com um texto deve dar um erro só
+	if len(m.out) == n {
 		m.match(c.b, v, at)
+		return
 	}
+	// `int & >0` com um texto deve dar um erro só. Mas em dois objetos, os erros são de campos: mostra os dos dois lados.
+	if m.first || !inside(m.out[n:], at) {
+		return
+	}
+	more := m.try(c.b, v, at)
+	if !inside(more, at) {
+		return
+	}
+	for _, x := range more {
+		if !slices.ContainsFunc(m.out[n:], func(y Mismatch) bool { return y.Path == x.Path }) {
+			m.out = append(m.out, x)
+		}
+	}
+}
+
+// inside diz se todas as diferenças são de algo dentro do valor, e não dele mesmo.
+func inside(l []Mismatch, at string) bool {
+	return !slices.ContainsFunc(l, func(x Mismatch) bool { return x.Path == at })
 }
 
 type orC struct{ a, b any }

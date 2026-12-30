@@ -52,7 +52,26 @@ type (
 		Pos
 		Fields []*Field
 	}
+	// Rule é uma regra de um JSON Schema que a linguagem não escreve. Só o tradutor cria.
+	Rule struct {
+		Pos
+		Kind     string // if one map unique multiple contains items
+		Args     []Expr // if: condição, então, senão; one: as alternativas; items: o começo
+		Rest     Expr   // map: os outros campos; items: os outros itens
+		Key      Expr   // map: os nomes
+		Names    []string
+		Patterns []Pattern
+		Min, Max int64 // contains; Max é -1 sem limite
+		Closed   bool  // map e items: nada além do que está escrito
+	}
 )
+
+// Pattern é um campo de patternProperties.
+type Pattern struct {
+	Pos
+	RE  string
+	Val Expr
+}
 
 func (p Pos) At() Pos { return p }
 
@@ -168,6 +187,7 @@ type File struct {
 	Root     string
 	Members  []string
 	Warnings Diags
+	doc      *schemaDoc
 }
 
 func FindField(fs []*Field, name string) *Field {

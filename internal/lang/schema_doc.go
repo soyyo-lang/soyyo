@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"unicode/utf8"
 )
 
 // schemaDoc é um arquivo JSON com esquemas. O texto fica inteiro na memória, e cada parte só é lida quando alguém a usa:
@@ -24,9 +23,10 @@ type schemaDoc struct {
 	draft int      // 4, 6, 7, 2019, 2020
 	once  sync.Once
 	lines []int                // onde cada linha começa
+	marks []int                // quantas letras há antes de cada pedaço de markEvery bytes
 	ids   map[string]*resource // só quando um $ref precisa: percorre o arquivo todo
 	mu    sync.Mutex
-	long  map[int][]member // os campos dos objetos grandes, como $defs: relê-los a cada tecla se sentiria
+	long  map[int]*bigMembers // os campos dos objetos grandes, como $defs: relê-los a cada tecla se sentiria
 }
 
 // resource é um esquema com $id próprio: os $ref de dentro dele partem dali.
@@ -62,9 +62,32 @@ func (n node) at(p int) Pos {
 				d.lines = append(d.lines, i+1)
 			}
 		}
+		n := 0
+		for from := 0; from <= len(d.src); from += markEvery {
+			d.marks = append(d.marks, n)
+			n += letters(d.src[from:min(from+markEvery, len(d.src))])
+		}
 	})
 	l := sort.SearchInts(d.lines, p+1) - 1
-	return Pos{File: d.path, Line: l + 1, Col: utf8.RuneCount(d.src[d.lines[l]:p]) + 1}
+	return Pos{File: d.path, Line: l + 1, Col: d.before(p) - d.before(d.lines[l]) + 1}
+}
+
+const markEvery = 1024
+
+// before conta as letras antes de p. Um esquema gerado costuma vir em uma linha só: contar desde o começo dela a cada
+// posição levaria minutos.
+func (d *schemaDoc) before(p int) int {
+	i := p / markEvery
+	return d.marks[i] + letters(d.src[i*markEvery:p])
+}
+
+func letters(b []byte) (n int) {
+	for _, c := range b {
+		if c&0xC0 != 0x80 { // os outros bytes continuam uma letra
+			n++
+		}
+	}
+	return
 }
 
 func (n node) pos() Pos { return n.at(n.from) }
@@ -85,24 +108,39 @@ func (n node) members() (out []member) {
 	if n.kind() != '{' {
 		return nil
 	}
-	if n.to-n.from < 32<<10 {
+	if n.to-n.from < bigObject {
 		return n.fields()
 	}
-	n.doc.mu.Lock()
-	defer n.doc.mu.Unlock()
-	l, ok := n.doc.long[n.from]
-	if !ok {
-		l = n.fields()
-		if n.doc.long == nil {
-			n.doc.long = map[int][]member{}
-		}
-		n.doc.long[n.from] = l
-	}
-	out = slices.Clone(l)
+	out = slices.Clone(n.big().l)
 	for i := range out {
 		out[i].val.res = n.res
 	}
 	return out
+}
+
+const bigObject = 32 << 10
+
+// bigMembers são os campos de um objeto grande, com o lugar de cada nome: cada $ref procura em $defs.
+type bigMembers struct {
+	l  []member
+	at map[string]int
+}
+
+func (n node) big() *bigMembers {
+	n.doc.mu.Lock()
+	defer n.doc.mu.Unlock()
+	b := n.doc.long[n.from]
+	if b == nil {
+		b = &bigMembers{n.fields(), map[string]int{}}
+		for i, m := range b.l {
+			b.at[m.name] = i
+		}
+		if n.doc.long == nil {
+			n.doc.long = map[int]*bigMembers{}
+		}
+		n.doc.long[n.from] = b
+	}
+	return b
 }
 
 func (n node) fields() (out []member) {
@@ -152,6 +190,16 @@ func (n node) items() (out []node) {
 }
 
 func (n node) get(name string) (member, bool) {
+	if n.kind() == '{' && n.to-n.from >= bigObject {
+		b := n.big()
+		i, ok := b.at[name]
+		if !ok {
+			return member{}, false
+		}
+		m := b.l[i]
+		m.val.res = n.res
+		return m, true
+	}
 	for _, m := range n.members() {
 		if m.name == name {
 			return m, true
@@ -322,18 +370,15 @@ func (d *schemaDoc) id(n node) string {
 	if d.draft <= 4 {
 		key = "id"
 	}
-	ms := n.members()
-	for _, m := range ms {
-		if d.draft <= 7 && m.name == "$ref" { // ali, o $ref apaga o que está em volta
-			return ""
-		}
+	m, ok := n.get(key)
+	if !ok {
+		return ""
 	}
-	for _, m := range ms {
-		if m.name == key {
-			if s, ok := m.val.str(); ok && !strings.HasPrefix(s, "#") {
-				return s
-			}
-		}
+	if _, ref := n.get("$ref"); ref && d.draft <= 7 { // ali, o $ref apaga o que está em volta
+		return ""
+	}
+	if s, ok := m.val.str(); ok && !strings.HasPrefix(s, "#") {
+		return s
 	}
 	return ""
 }

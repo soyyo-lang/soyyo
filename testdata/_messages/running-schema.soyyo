@@ -11,3 +11,13 @@ scenario "an order" {
 scenario "one definition" {
   check ["book"] is [...order.Item]
 }
+
+scenario "conditions and alternatives" {
+  let r = fake(order, { address: exact({ country: "BR" }), payment: exact({ type: "card", number: "12" }), discount: 3 })
+  check r is order
+}
+
+scenario "free names, repeated items" {
+  let r = fake(order, { address: absent, totals: exact({ BRL: 1.005, real: 2 }), tags: ["new", "a", "a", "new"] })
+  check r is order
+}

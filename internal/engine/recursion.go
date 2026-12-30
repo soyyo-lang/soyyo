@@ -97,6 +97,18 @@ func recursive(s any) bool {
 		return recursive(x.x)
 	case secretC:
 		return recursive(x.x)
+	case checked:
+		return recursive(x.Shape)
+	case condC:
+		return recursive(x.cond) || recursive(x.yes) || recursive(x.no)
+	case oneC:
+		return slices.ContainsFunc(x.alts, recursive)
+	case mapC:
+		return recursive(x.rest) || slices.ContainsFunc(x.patterns, func(p patternC) bool { return recursive(p.x) })
+	case countC:
+		return recursive(x.x)
+	case itemsC:
+		return recursive(x.rest) || slices.ContainsFunc(x.head, recursive)
 	case containsC:
 		return recursive(x.x)
 	case openList:
@@ -124,6 +136,12 @@ func ends(s any) bool {
 		return ends(x.a) || ends(x.b)
 	case oneOfC:
 		return slices.ContainsFunc(x.items, ends)
+	case oneC:
+		return slices.ContainsFunc(x.alts, ends)
+	case condC:
+		return ends(x.yes) || ends(x.no)
+	case countC:
+		return x.min == 0 || ends(x.x)
 	case containsC:
 		return ends(x.x)
 	case openList:

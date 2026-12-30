@@ -372,6 +372,23 @@ func countErr(ps []lang.Problem) (n int) {
 	return
 }
 
+// leftovers são os avisos de esquemas quebrados que ninguém usa, um por lugar, sem repetir o que já é erro.
+func leftovers(files []*lang.File, probs []lang.Problem) (out []lang.Problem) {
+	seen := map[lang.Pos]bool{}
+	for _, p := range probs {
+		seen[p.Pos] = true
+	}
+	for _, f := range files {
+		for _, p := range f.Leftovers(os.ReadFile) {
+			if !seen[p.Pos] {
+				seen[p.Pos] = true
+				out = append(out, p)
+			}
+		}
+	}
+	return
+}
+
 func cmdCheck(args []string) int {
 	f := flag.NewFlagSet("check", flag.ContinueOnError)
 	out := f.String("output", "text", "")
@@ -383,6 +400,7 @@ func cmdCheck(args []string) int {
 	if err != nil {
 		return die(err)
 	}
+	probs = append(probs, leftovers(files, probs)...)
 	n := countErr(probs)
 	if *out == "json" {
 		if probs == nil {

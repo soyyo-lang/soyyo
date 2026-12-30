@@ -283,6 +283,10 @@
     "message": "`oneOf` is only checked in part: at least one of the shapes has to match, but not that just one does ({count})",
     "hint": "in most schemas that is enough; if two could match at once and that matters, check it with check"
   },
+  "schema.unused_broken": {
+    "message": "{count} with an error, which these tests do not use: {why}",
+    "hint": "nothing stops now, but a test that uses it will"
+  },
   "schema.typo": {
     "message": "`{rule}` is not a JSON Schema rule, so it does nothing",
     "hint": "see the name of the rule"

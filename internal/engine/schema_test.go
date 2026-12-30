@@ -185,7 +185,8 @@ func TestSchemaProblems(t *testing.T) {
 		{`{ "type": "string", "$defs": { "A": { "type": "strng" } } }`, "s", ""}, {`{ "$defs": { "email": { "type": "integer" } } }`, "s.email", ""}, {`{ "$defs": { "s": { "type": "integer" } }, "type": "string" }`, "[s, s.s]", ""},
 		{`{ "type": "object", "properties": { "a": {} } }`, "s", "schema.nothing_required"}, {`{ "type": "object", "properties": { "total": {} }, "required": ["totl"] }`, "s", "schema.required_name"},
 		{`{ "type": "string", "maxLenght": 1 }`, "s", "schema.typo"}, {`{ "type": "string", "pattern": "^(?!a)" }`, "s", "schema.unchecked"}, {`{ "type": "string", "format": "hostname" }`, "s", "schema.unchecked"},
-		{`{ "oneOf": [{ "type": "string" }, { "type": "integer" }] }`, "s", ""}, {`{ "oneOf": [{ "minimum": 1 }, { "maximum": 5 }] }`, "s", "schema.one_of"}, {`{ "type": "array", "uniqueItems": false }`, "s", ""},
+		{`{ "oneOf": [{ "type": "string" }, { "type": "integer" }] }`, "s", ""}, {`{ "oneOf": [{ "minimum": 1 }, { "maximum": 5 }] }`, "s", ""}, {`{ "oneOf": [{ "pattern": "^(?!a)" }, { "maxLength": 5 }] }`, "s", "schema.one_of schema.unchecked"}, {`{ "not": { "$ref": "#/$defs/A" }, "$defs": { "A": { "pattern": "^(?!a)" } } }`, "s", "schema.unchecked schema.unchecked"},
+		{`{ "type": "number", "multipleOf": 0 }`, "s", "schema.value"}, {`{ "type": "object", "patternProperties": { "[a": {} } }`, "s", "schema.pattern"}, {`{ "dependencies": { "a": ["b"] } }`, "s", "schema.not_a_schema"}, {`{ "type": "object", "dependencies": { "a": ["b"] } }`, "s", "schema.unchecked"}, {`{ "type": "array", "uniqueItems": false }`, "s", ""},
 		{`{ "$defs": { "A": { "type": "string" } } }`, "s", "schema.root_open"}, {`{ "$schema": "http://json-schema.org/draft-07/schema#", "$ref": "#/definitions/A", "type": "string", "definitions": { "A": {} } }`, "s", "schema.ref_alone"},
 	} {
 		_, warns, err := schemaShape(map[string]string{"t.soyyo": "use \"s.json\" as s\nlet x = " + c.expr, "s.json": c.schema})
@@ -261,4 +262,64 @@ func FuzzSchema(f *testing.F) {
 			t.Errorf("%s: fake criou %s", src, Repr(v))
 		}
 	})
+}
+
+func TestSchemaLeftovers(t *testing.T) {
+	read := func(p string) ([]byte, error) {
+		if p == "t.soyyo" {
+			return []byte("use \"s.json\" as s\nlet x = s.A"), nil
+		}
+		return []byte(`{ "$defs": { "A": { "type": "string" }, "B": { "type": "strng" }, "C": { "$ref": "#/$defs/X" }, "D": { "$ref": "#/$defs/A" } } }`), nil
+	}
+	f, err := lang.LoadWith("t.soyyo", read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := f.Leftovers(read); len(l) != 1 || l[0].Code != "schema.unused_broken" || !strings.HasPrefix(l[0].Msg, "2 ") || l[0].Severity != "warning" {
+		t.Errorf("deu %+v", l)
+	}
+}
+
+// O que fake faz com nomes livres, condições e listas sem repetição.
+func TestSchemaFake(t *testing.T) {
+	const src = `{ "$defs": {
+		"Saldos": { "type": "object", "propertyNames": { "pattern": "^[A-Z]{3}$" }, "additionalProperties": { "type": "number", "multipleOf": 0.01 } },
+		"Misto": { "type": "object", "required": ["id"], "properties": { "id": { "type": "integer" } }, "additionalProperties": { "type": "string" } },
+		"Dois": { "type": "object", "minProperties": 5, "maxProperties": 5, "additionalProperties": { "type": "boolean" } },
+		"X": { "type": "object", "patternProperties": { "^x-[a-z]{2}$": { "type": "integer" } }, "additionalProperties": false },
+		"Pais": { "type": "object", "required": ["c"], "properties": { "c": { "enum": ["BR", "US"] } }, "if": { "properties": { "c": { "const": "BR" } } }, "then": { "required": ["uf"], "properties": { "uf": { "type": "string" } } } },
+		"Tags": { "type": "array", "items": { "enum": ["a", "b", "c"] }, "uniqueItems": true, "minItems": 3 },
+		"Cinco": { "type": "integer", "multipleOf": 5, "minimum": 12, "maximum": 17 },
+		"Pasta": { "type": "object", "additionalProperties": { "$ref": "#/$defs/Pasta" } }
+	} }`
+	for expr, want := range map[string]string{
+		"fake(s.Saldos)": "s.Saldos & len(>=1 & <=3)", "fake(s.Saldos, { BRL: 10 })": "exact({ BRL: 10 })", "fake(s.Saldos, { BRL: number })": "exact({ BRL: number })", "fake(s.Misto)": "exact({ id: int })",
+		"fake(s.Misto, { nota: \"a\" })": "exact({ id: int, nota: \"a\" })", "fake(s.Dois)": "len(5)", "fake(s.X)": "s.X & len(>=1)", "fake(s.Pais, { c: \"BR\" })": "{ uf: string }", "fake(s.Pais, { uf: \"PE\", c: \"BR\" })": "{ uf: \"PE\" }",
+		"fake(s.Tags)": "len(3)", "fake(s.Cinco)": "15", "fake(s.Pasta)": "s.Pasta & len(>=1)",
+	} {
+		for seed := range 30 {
+			shape, warns, err := schemaShape(map[string]string{"t.soyyo": fmt.Sprintf("use \"s.json\" as s\nlet a%d = %s\nlet x = [a%d, %s]", seed, expr, seed, want), "s.json": src})
+			if err != nil || len(warns) > 0 {
+				t.Errorf("%s: %v %v", expr, warns, err)
+				break
+			}
+			if l := shape.([]any); !accepts(l[1], l[0]) {
+				t.Errorf("%s: gerou %s, fora de %s", expr, Repr(l[0]), want)
+				break
+			}
+		}
+	}
+	if _, _, err := schemaShape(map[string]string{"t.soyyo": "use \"s.json\" as s\nlet x = fake(s.X, { outro: 1 })", "s.json": src}); err == nil {
+		t.Error("um nome que o esquema não aceita devia dar erro")
+	}
+}
+
+// Um esquema gerado costuma vir em uma linha só: a coluna conta letras, e não bytes.
+func TestSchemaOneLine(t *testing.T) {
+	src := `{ "description": "` + strings.Repeat("ação ", 3000) + `", "type": "object", "required": ["a"], "properties": { "a": { "type": "strng" } } }`
+	_, _, err := schemaShape(map[string]string{"t.soyyo": "use \"s.json\" as s\nlet x = s", "s.json": src})
+	var d *lang.Diag
+	if want := len([]rune(src[:strings.Index(src, `"strng"`)])) + 1; !errors.As(err, &d) || d.Pos.Line != 1 || d.Pos.Col != want {
+		t.Errorf("deu %v, e devia ser a coluna %d", err, want)
+	}
 }

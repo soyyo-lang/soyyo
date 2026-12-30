@@ -6,7 +6,24 @@
     "id": { "type": "integer" },
     "status": { "enum": ["NEW", "PAID"] },
     "items": { "type": "array", "items": { "$ref": "#/$defs/Item" } },
-    "customer": { "$ref": "customer.json" }
+    "customer": { "$ref": "customer.json" },
+    "address": {
+      "type": "object",
+      "required": ["country"],
+      "properties": { "country": { "type": "string" } },
+      "if": { "properties": { "country": { "const": "BR" } } },
+      "then": { "required": ["state"] },
+      "else": { "required": ["zip"] }
+    },
+    "payment": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "number"], "properties": { "type": { "const": "card" }, "number": { "type": "string", "minLength": 16 } } },
+        { "type": "object", "required": ["type", "key"], "properties": { "type": { "const": "pix" }, "key": { "type": "string" } } }
+      ]
+    },
+    "discount": { "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "integer", "maximum": 5 }] },
+    "totals": { "type": "object", "propertyNames": { "pattern": "^[A-Z]{3}$" }, "additionalProperties": { "type": "number", "multipleOf": 0.01 } },
+    "tags": { "type": "array", "uniqueItems": true, "contains": { "const": "new" }, "maxContains": 1 }
   },
   "$defs": {
     "Item": {

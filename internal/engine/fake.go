@@ -3,6 +3,7 @@ package engine
 import (
 	"errors"
 	"math"
+	"reflect"
 	"regexp/syntax"
 	"slices"
 	"strings"
@@ -95,12 +96,11 @@ func split(s any) []any {
 	return []any{s}
 }
 
-// distinct tira os objetos e tipos repetidos. Em No & No, eles dobrariam a cada nível.
+// distinct tira as partes repetidas. Em No & No, elas dobrariam a cada nível.
 func distinct(parts []any) []any {
 	seen, out := map[any]bool{}, make([]any, 0, len(parts))
 	for _, p := range parts {
-		switch p.(type) {
-		case *Object, typeC:
+		if p != nil && reflect.ValueOf(p).Comparable() {
 			if seen[p] {
 				continue
 			}
@@ -110,6 +110,8 @@ func distinct(parts []any) []any {
 	}
 	return out
 }
+
+const fakeParts = 512 // de a & b & c em uma forma que se cita, em que elas podem dobrar a cada nível
 
 func and(l ...any) any {
 	s := l[0]
@@ -164,12 +166,22 @@ func (f *faker) gen(s any, at string) (any, error) {
 		}
 	}
 	if f.level > 0 {
-		parts = distinct(parts)
+		if parts = distinct(parts); len(parts) > fakeParts {
+			f.redo = fakeRedo + 1
+			return nil, impossible(s, "")
+		}
 		s = and(parts...)
 	}
 	for i, p := range parts {
 		if o := alternatives(p); o != nil {
 			return f.pick(s, o, without(parts, i), at)
+		}
+		if x := unfold(p); x != nil { // a regra continua ali, para o que foi gerado passar por ela
+			rest := append(without(parts, i), checked{p.(Shape)})
+			if o := alternatives(x); o != nil {
+				return f.pick(s, o, rest, at)
+			}
+			return f.gen(and(append([]any{x}, rest...)...), at)
 		}
 	}
 	if v, ok := written(parts); ok {
@@ -409,6 +421,12 @@ func kindOf(parts []any) string {
 			g = "list"
 		case digitsC, formatC:
 			typed = "made"
+		case mapC:
+			g = "object"
+		case uniqueC, countC:
+			g = "list"
+		case multipleC:
+			g = "whole"
 		case containsC:
 			if g = "list"; typeName(x.x) == "string" && typed == "" && guess != "list" {
 				g = "string"
@@ -560,6 +578,9 @@ func (f *faker) steps(b bounds, openLo, openHi bool, scale float64) (int64, bool
 
 func (f *faker) int(parts []any) any {
 	b, ol, oh := limits(parts, num)
+	if v, ok := f.multiple(parts, b, ol, oh); ok {
+		return v
+	}
 	b.close(fakeSpan)
 	if v, ok := f.steps(b, ol, oh, 1); ok {
 		return v
@@ -576,6 +597,9 @@ func whole(x float64) any {
 
 func (f *faker) number(parts []any) any {
 	b, ol, oh := limits(parts, num)
+	if v, ok := f.multiple(parts, b, ol, oh); ok {
+		return v
+	}
 	b.close(fakeSpan)
 	for scale := 100.0; scale <= 1e12; scale *= 100 { // 2 casas, ou mais em uma faixa estreita
 		if v, ok := f.steps(b, ol, oh, scale); ok {
@@ -881,8 +905,13 @@ func (f *faker) list(s any, parts []any, at string) (any, error) {
 			}
 		case containsC:
 			inside = append(inside, x.x)
+		case countC:
+			for range min(x.min, 1000) {
+				inside = append(inside, x.x)
+			}
 		}
 	}
+	unique := has[uniqueC](parts)
 	n := max(len(head), len(inside))
 	lo, hi := n, n
 	if len(rest) > 0 && !(f.level >= fakeDeep && recursive(rest)) {
@@ -921,6 +950,9 @@ func (f *faker) list(s any, parts []any, at string) (any, error) {
 				return nil, vague(s, at)
 			}
 			v, e := f.gen(and(want...), at+"["+Text(int64(i))+"]")
+			for try := 0; unique && e == nil && try < 50 && slices.ContainsFunc(l, func(x any) bool { return equal(x, v) }); try++ {
+				v, e = f.gen(and(want...), at+"["+Text(int64(i))+"]")
+			}
 			if e != nil {
 				return nil, e
 			}
@@ -973,6 +1005,9 @@ func merge(parts []any) (o *Object, rest []any) {
 
 func (f *faker) object(s any, parts []any, at string) (any, error) {
 	shape, rest := merge(parts)
+	if shape == nil {
+		shape = NewObj()
+	}
 	for range 100 {
 		o := NewObj()
 		for _, k := range shape.Keys {
@@ -989,6 +1024,11 @@ func (f *faker) object(s any, parts []any, at string) (any, error) {
 			}
 			if _, gone := v.(missing); !gone {
 				o.Set(k, v)
+			}
+		}
+		if len(rest) > 0 {
+			if err := f.extra(o, rest, len(shape.Keys) > 0, at); err != nil {
+				return nil, err
 			}
 		}
 		if len(rest) == 0 || accepts(s, o) {
@@ -1055,6 +1095,17 @@ func override(s any, set *Object, at string) (any, error) {
 	for _, k := range set.Keys {
 		v := set.M[k]
 		old, ok := o.M[k]
+		if free := loose(rest, k); !ok && free != nil {
+			if x, isObj := v.(*Object); isObj && !x.Exact && hasObject(free) {
+				n, err := override(free, x, join(at, k))
+				if err != nil {
+					return nil, err
+				}
+				v = n
+			}
+			o.Set(k, v)
+			continue
+		}
 		if !ok {
 			e := i18n.E("fake.unknown_field", "field", join(at, k), "fields", clip(strings.Join(o.Keys, ", "), 200))
 			if n := lang.Nearest(k, o.Keys); n != "" {

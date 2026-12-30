@@ -42,7 +42,7 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 		return nil, bad
 	}
 	t := &translator{read: read, names: map[string]string{}, taken: map[string]bool{}, unsure: map[string]*unsure{}, weak: map[string]bool{}}
-	t.out = &File{Path: up, Name: u.As, Root: u.As}
+	t.out = &File{Path: up, Name: u.As, Root: u.As, doc: doc}
 	root := doc.root()
 	if d := t.sniff(u, root); d != nil {
 		return nil, d
@@ -80,6 +80,38 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 		return nil, t.errs
 	}
 	return t.out, nil
+}
+
+// Leftovers avisa das definições com erro que o arquivo não usa: não atrapalham este teste, mas vão atrapalhar o próximo.
+// Lê o esquema inteiro, então só serve para soyyo check, e não para o editor.
+func (f *File) Leftovers(read func(string) ([]byte, error)) (out []Problem) {
+	for _, u := range f.Uses {
+		if u.Mod == nil || u.Mod.doc == nil {
+			continue
+		}
+		t := &translator{read: read, names: map[string]string{}, taken: map[string]bool{}, unsure: map[string]*unsure{}, weak: map[string]bool{}}
+		t.out = &File{Path: u.Mod.Path, Name: u.As, Root: u.Mod.Root}
+		root := u.Mod.doc.root()
+		bad := map[string]bool{}
+		var first *Diag
+		for _, m := range definitions(root) {
+			before := len(t.errs)
+			t.define(m.val, m.name)
+			t.drain()
+			if len(t.errs) > before {
+				bad[m.name] = true
+				if first == nil {
+					first = t.errs[before]
+				}
+			}
+		}
+		if first == nil {
+			continue
+		}
+		d := NewDiag(first.Pos, "schema.unused_broken", "count", i18n.N("definitions", len(bad)), "why", first.Msg)
+		out = append(out, Problem{d, "warning"})
+	}
+	return
 }
 
 var (
@@ -188,15 +220,33 @@ type translator struct {
 	unsure map[string]*unsure
 	order  []string
 	weak   map[string]bool // definições em que alguma regra ficou de fora
-	nots   []notNode
+	guards []*guard
+	assume string // o tipo que o esquema em volta já exige, e que vale para allOf, if e not
 }
 
-// notNode é um not: se o que está dentro aceita mais do que devia, ele recusaria o que é válido.
-type notNode struct {
-	in   string
-	e    *Unary
-	weak bool
-	at   Pos
+// guard é uma regra que inverte ou conta: not, if, oneOf. Se o que está dentro aceita mais do que devia, por ter uma regra que
+// não conferimos, ela recusaria um valor válido. Então deixa de valer, com aviso.
+type guard struct {
+	in, rule string
+	parts    []Expr
+	first    int // os guards de dentro são guards[first:i]
+	weak     bool
+	at       Pos
+	drop     func()
+	dropped  bool
+}
+
+// guarded traduz com fn e anota o guard de rule, que build cria a partir do que fn devolveu.
+func (t *translator) guarded(rule string, at Pos, fn func() []Expr, build func(parts []Expr) (e Expr, drop func())) Expr {
+	first, was := len(t.guards), t.weak[t.now]
+	t.weak[t.now] = false
+	parts := fn()
+	g := &guard{in: t.now, rule: rule, parts: parts, first: first, weak: t.weak[t.now], at: at}
+	t.weak[t.now] = was || t.weak[t.now]
+	var e Expr
+	e, g.drop = build(parts)
+	t.guards = append(t.guards, g)
+	return e
 }
 
 func (t *translator) err(p Pos, code string, kv ...any) *Diag {
@@ -278,23 +328,25 @@ func (t *translator) open(n node) {
 }
 
 func (t *translator) finish() {
-	// Um not em volta de algo que aceita mais do que devia deixa de valer, e isso se espalha para quem cita a definição.
+	// Uma regra que deixa de valer enfraquece a definição, e isso pode derrubar outras, em quem a cita.
 	for again := true; again; {
 		again = false
 		for _, v := range t.out.Vars {
-			if t.weak[v.Name] || v.Val == nil {
+			if !t.weak[v.Name] && v.Val != nil && t.cites(v.Val) {
+				t.weak[v.Name], again = true, true
+			}
+		}
+		for i, g := range t.guards {
+			if g.dropped {
 				continue
 			}
-			cites(v.Val, cite{}, func(c cite) { t.weak[v.Name] = t.weak[v.Name] || !c.id.Type && t.weak[c.id.Name] })
-			again = again || t.weak[v.Name]
-		}
-	}
-	for _, x := range t.nots {
-		bad := x.weak
-		cites(x.e.X, cite{}, func(c cite) { bad = bad || !c.id.Type && t.weak[c.id.Name] })
-		if bad {
-			x.e.X = never(x.at)
-			t.skip(x.at, "not")
+			weak := g.weak || slices.ContainsFunc(g.parts, t.cites) || slices.ContainsFunc(t.guards[g.first:i], func(x *guard) bool { return x.dropped })
+			if weak {
+				g.dropped, again = true, true
+				g.drop()
+				t.now = g.in
+				t.skip(g.at, g.rule)
+			}
 		}
 	}
 	for _, k := range t.order {
@@ -320,17 +372,22 @@ func (t *translator) finish() {
 	}
 }
 
+// cites diz se uma forma usa uma definição enfraquecida.
+func (t *translator) cites(e Expr) (weak bool) {
+	cites(e, cite{}, func(c cite) { weak = weak || t.weak[c.id.Name] })
+	return
+}
+
 var schemaTypes = []string{"object", "array", "string", "integer", "number", "boolean", "null"}
 
 var (
-	numRules  = []string{"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"}
+	numRules  = []string{"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf"}
 	strRules  = []string{"minLength", "maxLength", "pattern", "format"}
-	listRules = []string{"items", "prefixItems", "additionalItems", "contains", "minItems", "maxItems"}
-	objRules  = []string{"properties", "required", "additionalProperties", "minProperties", "maxProperties"}
+	listRules = []string{"items", "prefixItems", "additionalItems", "contains", "minItems", "maxItems", "uniqueItems"}
+	objRules  = []string{"properties", "required", "additionalProperties", "minProperties", "maxProperties", "patternProperties", "propertyNames"}
 	// Ainda sem forma equivalente.
-	laterRules = []string{"multipleOf", "uniqueItems", "patternProperties", "propertyNames", "if", "dependentRequired", "dependentSchemas", "dependencies", "minContains", "maxContains",
-		"unevaluatedProperties", "unevaluatedItems", "$dynamicRef", "$recursiveRef", "extends", "disallow", "divisibleBy"}
-	otherRules = []string{"type", "enum", "const", "allOf", "anyOf", "oneOf", "not", "then", "else", "$ref", "$defs", "definitions", "$id", "id", "$schema", "$anchor", "$dynamicAnchor", "$recursiveAnchor",
+	laterRules = []string{"unevaluatedProperties", "unevaluatedItems", "$dynamicRef", "$recursiveRef", "extends", "disallow", "divisibleBy"}
+	otherRules = []string{"type", "enum", "const", "allOf", "anyOf", "oneOf", "not", "if", "then", "else", "dependentRequired", "dependentSchemas", "dependencies", "minContains", "maxContains", "$ref", "$defs", "definitions", "$id", "id", "$schema", "$anchor", "$dynamicAnchor", "$recursiveAnchor",
 		"$vocabulary", "$comment", "title", "description", "default", "examples", "example", "deprecated", "readOnly", "writeOnly", "contentEncoding", "contentMediaType", "contentSchema", "nullable", "discriminator", "xml", "externalDocs"}
 	allRules = slices.Concat(numRules, strRules, listRules, objRules, laterRules, otherRules)
 )
@@ -343,7 +400,7 @@ var looseFormats = []string{"int32", "int64", "float", "double", "password", "by
 // sorts são as palavras de um esquema que conferem algo.
 func (t *translator) sorts(n node) (out []string) {
 	for _, m := range n.members() {
-		if slices.Contains([]string{"type", "enum", "const", "allOf", "anyOf", "oneOf", "not", "$ref"}, m.name) ||
+		if slices.Contains([]string{"type", "enum", "const", "allOf", "anyOf", "oneOf", "not", "$ref", "if", "dependentRequired", "dependentSchemas", "dependencies"}, m.name) ||
 			slices.Contains(numRules, m.name) || slices.Contains(strRules, m.name) || slices.Contains(listRules, m.name) || slices.Contains(objRules, m.name) || slices.Contains(laterRules, m.name) {
 			out = append(out, m.name)
 		}
@@ -372,6 +429,14 @@ func join(p Pos, op string, l []Expr) Expr {
 
 // shape traduz um esquema.
 func (t *translator) shape(n node) Expr {
+	assume := t.assume
+	t.assume = ""
+	defer func() { t.assume = assume }()
+	return t.same(n)
+}
+
+// same traduz um esquema sobre o mesmo valor do que está em volta, como os de allOf.
+func (t *translator) same(n node) Expr {
 	p := n.pos()
 	switch n.kind() {
 	case 't':
@@ -425,20 +490,10 @@ func (t *translator) shape(n node) Expr {
 	return typ(p, "any")
 }
 
-// harmless diz se a regra não confere nada, como uniqueItems: false.
+// harmless diz se a regra não confere nada, como unevaluatedProperties: true.
 func harmless(m member) bool {
 	s := string(m.val.raw())
-	switch m.name {
-	case "uniqueItems":
-		return s == "false"
-	case "unevaluatedProperties", "unevaluatedItems", "propertyNames":
-		return s == "true" || s == "{}"
-	case "patternProperties", "dependentRequired", "dependentSchemas", "dependencies":
-		return s == "{}"
-	case "minContains":
-		return s == "1"
-	}
-	return false
+	return s == "true" || s == "{}"
 }
 
 // rules traduz as regras de um esquema, sem o $ref. nil quando não há nenhuma.
@@ -458,6 +513,8 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 		"null":    func() Expr { return lit(p, nil) },
 	}
 	types, typed := t.types(has)
+	assume := t.assume
+	defer func() { t.assume = assume }()
 	values, kinds := t.values(n, has)
 	switch {
 	case typed:
@@ -477,6 +534,12 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 		if len(alts) > 0 {
 			parts = append(parts, join(p, "|", alts))
 		}
+	case t.assume != "": // o tipo já foi exigido em volta
+		for k, rules := range map[string][]string{"number": numRules, "string": strRules, "array": listRules, "object": objRules} {
+			if k == t.assume && in(rules) {
+				parts = append(parts, build[k]())
+			}
+		}
 	default: // cada regra só vale para o seu tipo: minLength aceita um número
 		for _, g := range []struct {
 			rules      []string
@@ -489,6 +552,12 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 			if e := build[g.kind](); len(t.errs) > before || !t.plain(e, g.base) {
 				parts = append(parts, &Binary{Pos: p, Op: "|", L: e, R: not(p, typ(p, g.base))})
 			}
+		}
+	}
+	if typed {
+		t.assume = ""
+		if len(types) == 1 && slices.Contains([]string{"integer", "number", "string", "array", "object"}, types[0]) {
+			t.assume = strings.Replace(types[0], "integer", "number", 1)
 		}
 	}
 	if values != nil {
@@ -504,34 +573,90 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 			t.err(at, "schema.value", "got", m.val.short(), "rule", k, "want", i18n.T("schema.want.schemas"))
 			continue
 		}
-		var l []Expr
-		for _, x := range m.val.items() {
-			l = append(l, t.shape(x))
+		each := func() (l []Expr) {
+			for _, x := range m.val.items() {
+				l = append(l, t.same(x))
+			}
+			return
 		}
-		if k == "allOf" {
-			parts = append(parts, l...)
-			continue
+		switch {
+		case k == "allOf":
+			parts = append(parts, each()...)
+		case k == "oneOf" && len(m.val.items()) > 1 && !t.apart(m.val.items()):
+			parts = append(parts, t.guarded("oneOf", at, each, func(l []Expr) (Expr, func()) {
+				r := &Rule{Pos: at, Kind: "one", Args: l}
+				return r, func() { r.Kind = "any" }
+			}))
+		default:
+			parts = append(parts, join(at, "|", each()))
 		}
-		if k == "oneOf" && len(l) > 1 && !t.apart(m.val.items()) {
-			t.skip(at, "oneOf")
-		}
-		parts = append(parts, join(at, "|", l))
 	}
 	if m, ok := has["not"]; ok {
 		at := n.at(m.key)
-		was := t.weak[t.now]
-		t.weak[t.now] = false
-		// & any: em not: { const: true }, ! trocaria true por false em vez de criar uma forma.
-		e := not(at, &Binary{Pos: at, Op: "&", L: t.shape(m.val), R: typ(at, "any")})
-		if b := e.X.(*Binary); !isLit(b.L) {
-			e.X = b.L
-			if id, ok := b.L.(*Ident); ok && !id.Type {
-				e.X = b
+		parts = append(parts, t.guarded("not", at, func() []Expr { return []Expr{t.same(m.val)} }, func(l []Expr) (Expr, func()) {
+			e := not(at, l[0])
+			if id, ok := l[0].(*Ident); isLit(l[0]) || ok && !id.Type { // & any: em not: { const: true }, ! trocaria true por false
+				e.X = &Binary{Pos: at, Op: "&", L: l[0], R: typ(at, "any")}
 			}
+			return e, func() { e.X = never(at) }
+		}))
+	}
+	when := func(rule string, at Pos, l func() []Expr) {
+		parts = append(parts, t.guarded(rule, at, func() []Expr { return l() }, func(l []Expr) (Expr, func()) {
+			r := &Rule{Pos: at, Kind: "if", Args: l}
+			return r, func() { r.Kind = "any" }
+		}))
+	}
+	if m, ok := has["if"]; ok && n.doc.draft >= 7 {
+		yes, hasThen := has["then"]
+		no, hasElse := has["else"]
+		if hasThen || hasElse {
+			when("if", n.at(m.key), func() []Expr {
+				l := []Expr{t.same(m.val), typ(p, "any"), typ(p, "any")}
+				if hasThen {
+					l[1] = t.same(yes.val)
+				}
+				if hasElse {
+					l[2] = t.same(no.val)
+				}
+				return l
+			})
 		}
-		t.nots = append(t.nots, notNode{t.now, e, t.weak[t.now], at})
-		t.weak[t.now] = was || t.weak[t.now]
-		parts = append(parts, e)
+	}
+	for _, k := range []string{"dependentRequired", "dependentSchemas", "dependencies"} {
+		m, ok := has[k]
+		if !ok {
+			continue
+		}
+		if k == "dependencies" && n.doc.draft > 7 { // nesta versão, virou dependentRequired e dependentSchemas
+			t.skip(n.at(m.key), k)
+			continue
+		}
+		if m.val.kind() != '{' {
+			t.err(n.at(m.key), "schema.value", "got", m.val.short(), "rule", k, "want", i18n.T("kind.object"))
+			continue
+		}
+		for _, d := range m.val.members() {
+			at := n.at(d.key)
+			when(k, at, func() []Expr {
+				var then Expr
+				if d.val.kind() == '[' {
+					o := &Object{Pos: at}
+					for _, x := range d.val.items() {
+						if s, ok := x.str(); ok {
+							o.Fields = append(o.Fields, &Field{Pos: x.pos(), Path: []string{s}, Parts: []Pos{x.pos()}, Val: typ(x.pos(), "any")})
+						} else {
+							t.err(x.pos(), "schema.value", "got", x.short(), "rule", k, "want", i18n.T("schema.want.names"))
+						}
+					}
+					then = o
+				} else {
+					then = t.same(d.val)
+				}
+				has := &Object{Pos: at, Fields: []*Field{{Pos: at, Path: []string{d.name}, Parts: []Pos{at}, Val: typ(at, "any")}}}
+				return []Expr{&Binary{Pos: at, Op: "&", L: typ(at, "object"), R: has}, then, typ(at, "any")}
+			})
+		}
 	}
 	return join(p, "&", parts)
 }
@@ -690,6 +815,15 @@ func (t *translator) number(n node, has map[string]member, base string) Expr {
 	limit("exclusiveMinimum", ">")
 	limit("maximum", "<=")
 	limit("exclusiveMaximum", "<")
+	if m, ok := has["multipleOf"]; ok {
+		at := n.at(m.key)
+		v, isNum := m.val.num()
+		if f, isF := v.(float64); !isNum || isF && f <= 0 || v == int64(0) || strings.HasPrefix(m.val.short(), "-") {
+			t.err(at, "schema.value", "got", m.val.short(), "rule", "multipleOf", "want", i18n.T("schema.want.positive"))
+		} else if v != int64(1) || base != "int" {
+			parts = append(parts, &Rule{Pos: at, Kind: "multiple", Args: []Expr{lit(m.val.pos(), v)}})
+		}
+	}
 	return join(n.pos(), "&", parts)
 }
 
@@ -703,12 +837,8 @@ func (t *translator) size(n node, has map[string]member, what string) Expr {
 			continue
 		}
 		at = n.at(m.key)
-		v, ok := m.val.num()
-		if f, isF := v.(float64); isF && f == float64(int64(f)) {
-			v = int64(f)
-		}
-		i, whole := v.(int64)
-		if !ok || !whole || i < 0 {
+		i, whole := count(m.val)
+		if !whole {
 			t.err(at, "schema.value", "got", m.val.short(), "rule", x[0]+what, "want", i18n.T("schema.want.count"))
 			continue
 		}
@@ -808,26 +938,12 @@ func (t *translator) list(n node, has map[string]member) Expr {
 	var parts []Expr
 	size := t.size(n, has, "Items")
 	switch {
-	case len(head) > 0: // uma lista curta também vale: só confere os itens que vierem
-		var alts []Expr
-		if len(head) <= 12 {
-			for i := range head {
-				alts = append(alts, &List{Pos: p, Elems: head[:i:i]})
-			}
-		} else {
-			t.skip(p, "prefixItems")
-			head = nil
+	case len(head) > 0:
+		if minOf(has, "minItems") >= int64(len(head)) {
+			parts = append(parts, &List{Pos: p, Elems: head, Open: !closed, Rest: rest})
+		} else { // uma lista curta também vale: só confere os itens que vierem
+			parts = append(parts, &Rule{Pos: p, Kind: "items", Args: head, Rest: rest, Closed: closed})
 		}
-		whole := &List{Pos: p, Elems: head, Open: !closed || head == nil, Rest: rest}
-		if head == nil {
-			whole.Rest = nil
-		}
-		alts = append([]Expr{whole}, alts...)
-		if min := minOf(has, "minItems"); min > 0 {
-			alts = slices.DeleteFunc(alts[1:], func(e Expr) bool { return int64(len(e.(*List).Elems)) < min })
-			alts = append([]Expr{whole}, alts...)
-		}
-		parts = append(parts, join(p, "|", alts))
 	case closed:
 		parts = append(parts, &List{Pos: p})
 	case rest != nil:
@@ -836,16 +952,51 @@ func (t *translator) list(n node, has map[string]member) Expr {
 		parts = append(parts, typ(p, "list"))
 	}
 	if m, ok := has["contains"]; ok && n.doc.draft >= 6 {
-		if min, ok := has["minContains"]; ok && string(min.val.raw()) == "0" {
-			t.shape(m.val) // contém zero ou mais: não pede nada
-		} else {
-			parts = append(parts, call(n.at(m.key), "contains", t.shape(m.val)))
+		at := n.at(m.key)
+		min, max := int64(1), int64(-1)
+		if n.doc.draft >= 2019 {
+			for k, v := range map[string]*int64{"minContains": &min, "maxContains": &max} {
+				if x, ok := has[k]; ok {
+					i, whole := count(x.val)
+					if !whole {
+						t.err(n.at(x.key), "schema.value", "got", x.val.short(), "rule", k, "want", i18n.T("schema.want.count"))
+						continue
+					}
+					*v = i
+				}
+			}
 		}
+		switch {
+		case max >= 0:
+			parts = append(parts, t.guarded("maxContains", at, func() []Expr { return []Expr{t.shape(m.val)} }, func(l []Expr) (Expr, func()) {
+				r := &Rule{Pos: at, Kind: "contains", Args: l, Min: min, Max: max}
+				return r, func() { r.Max = -1 }
+			}))
+		case min > 1:
+			parts = append(parts, &Rule{Pos: at, Kind: "contains", Args: []Expr{t.shape(m.val)}, Min: min, Max: -1})
+		case min == 1:
+			parts = append(parts, call(at, "contains", t.shape(m.val)))
+		default:
+			t.shape(m.val) // zero ou mais: não pede nada, mas pode ter erros
+		}
+	}
+	if m, ok := has["uniqueItems"]; ok && m.val.kind() == 't' {
+		parts = append(parts, &Rule{Pos: n.at(m.key), Kind: "unique"})
 	}
 	if size != nil {
 		parts = append(parts, size)
 	}
 	return join(p, "&", parts)
+}
+
+// count lê um número inteiro que não é negativo. 2.0 também é inteiro.
+func count(n node) (int64, bool) {
+	v, _ := n.num()
+	if f, isF := v.(float64); isF && f == float64(int64(f)) {
+		v = int64(f)
+	}
+	i, whole := v.(int64)
+	return i, whole && i >= 0
 }
 
 func minOf(has map[string]member, k string) int64 {
@@ -910,26 +1061,80 @@ func (t *translator) object(n node, has map[string]member) Expr {
 		add(k, need[k].pos(), false, typ(need[k].pos(), "any"))
 	}
 	var e Expr = o
-	if m, ok := has["additionalProperties"]; ok {
-		_, patterns := has["patternProperties"]
-		switch c := m.val.kind(); {
-		case c == 't' || string(m.val.raw()) == "{}":
-		case c == 'f' && !patterns:
-			e = call(p, "exact", o)
-		case c == 'f' || c == '{':
-			t.skip(n.at(m.key), "additionalProperties")
-		default:
-			t.err(n.at(m.key), "schema.value", "got", m.val.short(), "rule", "additionalProperties", "want", i18n.T("schema.want.schema"))
-		}
+	m := t.free(n, has, names)
+	if m != nil && m.Closed && len(m.Patterns) == 0 && m.Key == nil && len(names) == len(o.Fields) {
+		e, m = call(p, "exact", o), nil
 	}
-	// { "0": ... } também casaria com uma lista, pela posição.
 	if len(o.Fields) > 0 && !slices.ContainsFunc(o.Fields, func(f *Field) bool { _, err := strconv.Atoi(f.Path[0]); return err != nil }) {
+		// { "0": ... } também casaria com uma lista, pela posição.
 		e = &Binary{Pos: p, Op: "&", L: typ(p, "object"), R: e}
+	}
+	if m != nil {
+		e = &Binary{Pos: p, Op: "&", L: e, R: m}
 	}
 	if s := t.size(n, has, "Properties"); s != nil {
 		e = &Binary{Pos: p, Op: "&", L: e, R: s}
 	}
 	return e
+}
+
+// free são as regras dos campos que não estão em properties: os de nome livre. nil se qualquer um serve.
+func (t *translator) free(n node, has map[string]member, names []string) *Rule {
+	r := &Rule{Pos: n.pos(), Kind: "map", Names: names}
+	if m, ok := has["additionalProperties"]; ok {
+		r.Pos = n.at(m.key)
+		switch c := m.val.kind(); {
+		case c == 'f':
+			r.Closed = true
+		case c != '{' && c != 't':
+			t.err(n.at(m.key), "schema.value", "got", m.val.short(), "rule", "additionalProperties", "want", i18n.T("schema.want.schema"))
+		default:
+			if r.Rest = t.shape(m.val); t.plain(r.Rest, "any") {
+				r.Rest = nil
+			}
+		}
+	}
+	if m, ok := has["patternProperties"]; ok {
+		if r.Rest == nil && !r.Closed {
+			r.Pos = n.at(m.key)
+		}
+		if m.val.kind() != '{' {
+			t.err(n.at(m.key), "schema.value", "got", m.val.short(), "rule", "patternProperties", "want", i18n.T("kind.object"))
+		}
+		for _, x := range m.val.members() {
+			at := n.at(x.key)
+			re, err := ecmaRE(x.name)
+			val := t.shape(x.val)
+			switch {
+			case err == nil:
+				r.Patterns = append(r.Patterns, Pattern{at, re, val})
+			case beyondRE2.MatchString(x.name): // sem saber quais campos ela pega, nem os outros dá para conferir
+				t.skip(at, "patternProperties")
+				r.Closed, r.Rest = false, nil
+				return r.orNil()
+			default:
+				t.err(at, "schema.pattern", "why", strings.TrimPrefix(err.Error(), "error parsing regexp: "))
+			}
+		}
+	}
+	if m, ok := has["propertyNames"]; ok && n.doc.draft >= 6 {
+		t.assume = "string"
+		if r.Key = t.same(m.val); t.plain(r.Key, "any") {
+			r.Key = nil
+		}
+		t.assume = ""
+		if r.Rest == nil && !r.Closed && len(r.Patterns) == 0 {
+			r.Pos = n.at(m.key)
+		}
+	}
+	return r.orNil()
+}
+
+func (r *Rule) orNil() *Rule {
+	if r.Rest == nil && r.Key == nil && !r.Closed && len(r.Patterns) == 0 {
+		return nil
+	}
+	return r
 }
 
 // ---- $ref ----

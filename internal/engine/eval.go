@@ -218,6 +218,8 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 		return l, nil
 	case *lang.Object:
 		return e.object(x.Fields)
+	case *lang.Rule:
+		return e.rule(x)
 	}
 	return nil, fmt.Errorf("unknown expression %T", x)
 }

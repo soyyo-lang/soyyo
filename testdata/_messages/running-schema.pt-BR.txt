@@ -6,10 +6,10 @@
       r.status  testdata/_messages/schemas/order.json:7
         esperado  "NEW" | "PAID"
         obtido    "OPEN"
-      r.items[0].sku  testdata/_messages/schemas/order.json:16
+      r.items[0].sku  testdata/_messages/schemas/order.json:33
         esperado  =~'^[A-Z]{3}-\d{4}$'
         obtido    "ab"
-      r.items[0].price  testdata/_messages/schemas/order.json:17
+      r.items[0].price  testdata/_messages/schemas/order.json:34
         esperado  >0
         obtido    0
       r.items[0].color  testdata/_messages/schemas/order.json:8
@@ -25,3 +25,32 @@
         esperado  um objeto como { sku: string & =~'^[A-Z]{3}-\d{4}$', price: number & >0 }
         obtido    "book"
     <...>
+✗ Schema › conditions and alternatives <...>
+    check r is order  testdata/_messages/running-schema.soyyo:17
+      r.address.state  testdata/_messages/schemas/order.json:15
+        esperado  o campo, com qualquer valor
+        obtido    (campo ausente; existem: country)
+        dica      esta regra vale porque `country` é "BR"
+      r.payment.number  testdata/_messages/schemas/order.json:20
+        esperado  len(>=16)
+        obtido    tamanho 2: "12"
+      r.discount  testdata/_messages/schemas/order.json:24
+        esperado  só uma das alternativas
+        obtido    2 valem:
+                  int & >=1
+                  int & <=5
+    <...>
+    os mesmos dados de novo: soyyo run testdata/_messages/running-schema.soyyo:15 --seed <...>
+✗ Schema › free names, repeated items <...>
+    check r is order  testdata/_messages/running-schema.soyyo:22
+      r.totals.BRL  testdata/_messages/schemas/order.json:25
+        esperado  um múltiplo de 0.01
+        obtido    1.005
+      r.totals.real  testdata/_messages/schemas/order.json:25
+        esperado  nomes de campo: string & =~'^[A-Z]{3}$'
+        obtido    o nome `real`
+      r.tags  testdata/_messages/schemas/order.json:26
+        esperado  itens como "new": exatamente 1
+        obtido    2 em ["new", "a", "a", "new"]
+    <...>
+    os mesmos dados de novo: soyyo run testdata/_messages/running-schema.soyyo:20 --seed <...>

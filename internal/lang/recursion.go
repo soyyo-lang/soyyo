@@ -1,5 +1,7 @@
 package lang
 
+import "slices"
+
 // Uma forma pode citar a si mesma, direto ou por meio de outra: let No = { nome: string, filhos: [...No] }.
 // Só dentro de { } ou [ ], e sem usar o valor, que ainda não existe quando a forma é calculada.
 
@@ -71,6 +73,13 @@ func cites(e Expr, c cite, emit func(cite)) {
 			each(citeShape, x.Args...)
 		default:
 			each(citeValue, x.Args...)
+		}
+	case *Rule:
+		c.in = c.in || x.Kind != "if" && x.Kind != "one"
+		each(citeShape, x.Args...)
+		each(citeShape, x.Rest, x.Key)
+		for _, p := range x.Patterns {
+			each(citeShape, p.Val)
 		}
 	case *Interp:
 		each(citeValue, x.Parts...)
@@ -269,6 +278,13 @@ func finite(e Expr, g *Group, ends map[string]bool) bool {
 			return finite(x.L, g, ends) || finite(x.R, g, ends)
 		case "+": // o lado direito pode trocar o campo que não terminava
 			return finite(x.R, g, ends)
+		}
+	case *Rule:
+		switch x.Kind {
+		case "one":
+			return slices.ContainsFunc(x.Args, func(y Expr) bool { return finite(y, g, ends) })
+		case "contains":
+			return x.Min == 0 || all(x.Args)
 		}
 	case *Call:
 		if x.Fn == "exact" || x.Fn == "contains" {

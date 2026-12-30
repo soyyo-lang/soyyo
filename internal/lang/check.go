@@ -201,6 +201,19 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 		if x.Fn == "exact" && len(x.Args) == 1 {
 			return shapeFields(x.Args[0], f, s, depth+1)
 		}
+	case *Rule:
+		switch x.Kind {
+		case "if": // um campo pode aparecer só em then
+			var o []shapeField
+			for _, y := range x.Args[1:] {
+				l, _ := shapeFields(y, f, s, depth+1)
+				o = append(o, l...)
+			}
+			return o, true
+		case "map":
+			return nil, x.Closed && len(x.Patterns) == 0
+		}
+		return nil, x.Kind != "one"
 	case *Select:
 		if id, ok := x.X.(*Ident); ok && !s.shadows(id.Name) {
 			for _, u := range f.Uses {

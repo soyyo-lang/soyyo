@@ -283,6 +283,10 @@
     "message": "`oneOf` só é conferido em parte: alguma alternativa precisa valer, mas não que seja só uma ({count})",
     "hint": "na maioria dos esquemas isso basta; se duas puderem valer ao mesmo tempo e isso importar, confira com check"
   },
+  "schema.unused_broken": {
+    "message": "{count} com erro, que estes testes não usam: {why}",
+    "hint": "por enquanto nada para, mas um teste que a use vai parar"
+  },
   "schema.typo": {
     "message": "`{rule}` não é uma regra do JSON Schema, então não faz nada",
     "hint": "veja o nome da regra"

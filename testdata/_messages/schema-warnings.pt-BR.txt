@@ -13,14 +13,19 @@ testdata/_messages/schemas/loose.json:5:3: aviso: nenhum campo de `loose` é obr
        |   ^
   dica: liste os que precisam existir: "required": [...]
 
-testdata/_messages/schemas/loose.json:7:63: aviso: `uniqueItems` não será conferido (2 lugares)  [schema.unchecked]
-     7 |     "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+testdata/_messages/schemas/loose.json:7:63: aviso: `unevaluatedItems` não será conferido (2 lugares)  [schema.unchecked]
+     7 |     "tags": { "type": "array", "items": { "type": "string" }, "unevaluatedItems": false },
        |                                                               ^
   dica: o resto do esquema é conferido; se esta regra importa para o teste, confira com check
 
 testdata/_messages/schemas/loose.json:9:18: aviso: `oneOf` só é conferido em parte: alguma alternativa precisa valer, mas não que seja só uma (1 lugar)  [schema.one_of]
-     9 |     "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "type": "object" }] }
+     9 |     "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "maxLength": 9 }] }
        |                  ^
   dica: na maioria dos esquemas isso basta; se duas puderem valer ao mesmo tempo e isso importar, confira com check
+
+testdata/_messages/schemas/loose.json:11:42: aviso: `pattern` não será conferido (1 lugar)  [schema.unchecked]
+    11 |   "$defs": { "Item": { "type": "string", "pattern": "^(?!x)" } }
+       |                                          ^
+  dica: o resto do esquema é conferido; se esta regra importa para o teste, confira com check
 
 1 erro

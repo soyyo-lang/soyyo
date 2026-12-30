@@ -1,6 +1,6 @@
 # Plano: JSON Schema e OpenAPI
 
-Situação: etapa 0 pronta, e a primeira das três entregas da etapa 1; o resto está planejado. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: etapa 0 pronta, e duas das três entregas da etapa 1; o resto está planejado. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 ## Objetivo
 
@@ -174,7 +174,7 @@ Medidas com contratos sintéticos, em uma máquina modesta na nuvem:
 ### Entregas
 
 1. **O básico (pronta):** leitor, `use`, tipos, campos, listas, `allOf`, `anyOf`, `not`, `$ref` e recursão, com os erros na linha do esquema. O que ainda não vira forma gera aviso.
-2. **As formas internas:** `if`, `oneOf` exato, mapas, `uniqueItems`, `multipleOf` e `dependentRequired`. Também o aviso, no `soyyo check`, de definições quebradas que ninguém usa.
+2. **As formas internas (pronta):** `if`, `oneOf` exato, mapas, `uniqueItems`, `multipleOf`, `contains` com limites e `dependentRequired`. Também o aviso, no `soyyo check`, de definições quebradas que ninguém usa.
 3. **Editor, guia, exemplo e site.** Até lá, o editor mostra os erros, mas não sugere nomes nem vai até a definição.
 
 Diferenças em relação ao planejado:
@@ -182,6 +182,8 @@ Diferenças em relação ao planejado:
 - `format: uri` aceita também `mailto:`, `tel:` e `urn:`, que são endereços válidos.
 - Os formatos seguem os tipos do Soyyo. Um e-mail com aspas ou um segundo bissexto, raros, são recusados.
 - A cada uso, o arquivo é lido e comparado com o que está na memória, em vez de conferir data e tamanho: o editor pode ter uma versão ainda não salva. Com 10 MB, leva 5 ms.
+- Uma regra que nega ou escolhe (`not`, `if`, `oneOf`) deixa de valer, com aviso, quando algo dentro dela não é conferido: pela metade, recusaria valores certos.
+- Continuam só com aviso: `unevaluated*`, `$dynamicRef`, regex com `(?!…)` e o que só existe na versão 3.
 - A suíte oficial fica em `internal/engine/testdata/jsonschema`, com a licença dela.
 
 ### Ordem do trabalho

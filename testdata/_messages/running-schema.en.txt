@@ -6,10 +6,10 @@
       r.status  testdata/_messages/schemas/order.json:7
         expected  "NEW" | "PAID"
         got       "OPEN"
-      r.items[0].sku  testdata/_messages/schemas/order.json:16
+      r.items[0].sku  testdata/_messages/schemas/order.json:33
         expected  =~'^[A-Z]{3}-\d{4}$'
         got       "ab"
-      r.items[0].price  testdata/_messages/schemas/order.json:17
+      r.items[0].price  testdata/_messages/schemas/order.json:34
         expected  >0
         got       0
       r.items[0].color  testdata/_messages/schemas/order.json:8
@@ -25,3 +25,32 @@
         expected  an object like { sku: string & =~'^[A-Z]{3}-\d{4}$', price: number & >0 }
         got       "book"
     <...>
+✗ Schema › conditions and alternatives <...>
+    check r is order  testdata/_messages/running-schema.soyyo:17
+      r.address.state  testdata/_messages/schemas/order.json:15
+        expected  the field, with any value
+        got       (no such field; there is: country)
+        hint      this rule applies because `country` is "BR"
+      r.payment.number  testdata/_messages/schemas/order.json:20
+        expected  len(>=16)
+        got       size 2: "12"
+      r.discount  testdata/_messages/schemas/order.json:24
+        expected  just one of the alternatives
+        got       2 match:
+                  int & >=1
+                  int & <=5
+    <...>
+    same data again: soyyo run testdata/_messages/running-schema.soyyo:15 --seed <...>
+✗ Schema › free names, repeated items <...>
+    check r is order  testdata/_messages/running-schema.soyyo:22
+      r.totals.BRL  testdata/_messages/schemas/order.json:25
+        expected  a multiple of 0.01
+        got       1.005
+      r.totals.real  testdata/_messages/schemas/order.json:25
+        expected  field names: string & =~'^[A-Z]{3}$'
+        got       the name `real`
+      r.tags  testdata/_messages/schemas/order.json:26
+        expected  items like "new": exactly 1
+        got       2 in ["new", "a", "a", "new"]
+    <...>
+    same data again: soyyo run testdata/_messages/running-schema.soyyo:20 --seed <...>

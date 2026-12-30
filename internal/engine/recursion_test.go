@@ -3,6 +3,7 @@ package engine
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/soyyo-lang/soyyo/internal/lang"
 )
@@ -52,6 +53,20 @@ let Q = P | [...{ f: [...P], g?: { h: P } }]`} {
 	}
 	if _, err := value(t, cyclic+"fake(Dois)", 1); err == nil || explain(err).Code != "fake.endless" {
 		t.Errorf("Dois não termina, e deu %v", err)
+	}
+}
+
+// As partes desta forma dobravam a cada nível, até acabar a memória.
+func TestFakeRecursiveParts(t *testing.T) {
+	const src = `let A = (C & "x")
+let B = [[D]]
+let C = { f0: { f0?: { f0?: (string & C), f1: [...B], f2?: ({ g: D } + { f0: A }) }, f1?: { f0: { f0?: 1, f1?: C, f2: D } } }, f1?: { f0: [!bool], f1: { f0: (bool | C), f1: [D] }, f2?: [{ f0: D, f1?: null, f2: 1 }] } }
+let D = ((contains(!bool) | [...(D | int)]) & ((C | (B & B)) | { f0?: { f0: "x", f1?: bool, f2?: C }, f1: { f0?: string, f1?: null, f2?: bool }, f2: { f0: C, f1: B, f2?: D } }))
+let x = `
+	start := time.Now()
+	value(t, "1\n"+src+"fake(D)", 1) // pode não achar um valor, mas tem de parar
+	if d := time.Since(start); d > 20*time.Second {
+		t.Errorf("levou %v", d)
 	}
 }
 
