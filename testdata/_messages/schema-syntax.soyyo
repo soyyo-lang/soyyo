@@ -1,0 +1,3 @@
+use "schemas/syntax.json" as order
+
+scenario "an order" { check { id: 1 } is order }

@@ -134,7 +134,12 @@ func load(path string, read func(string) ([]byte, error), cache map[string]*File
 				return nil, NewDiag(u.Pos, "module.cycle", "path", u.Path)
 			}
 		}
-		if u.Mod, err = load(up, read, cache, stack); err != nil {
+		if IsSchema(up) {
+			u.Mod, err = f.schema(u, up, read)
+		} else {
+			u.Mod, err = load(up, read, cache, stack)
+		}
+		if err != nil {
 			if st, e := os.Stat(up); os.IsNotExist(err) || e == nil && st.IsDir() {
 				return nil, u.missing(up, e == nil)
 			}
@@ -838,7 +843,7 @@ func (p *parser) primary() Expr {
 			p.closed(last, comma, false)
 			return c
 		}
-		return &Ident{t.Pos, t.Text}
+		return &Ident{Pos: t.Pos, Name: t.Text}
 	case OP:
 		switch t.Text {
 		case "(":

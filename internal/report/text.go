@@ -116,7 +116,7 @@ func (c *Console) failsIn(l []*engine.Step, ind string, callers []*engine.Step) 
 			fmt.Fprintf(c.W, "%s  %s\n", ind, c.p("2", i18n.T("run.called_by", "action", callers[i].Action, "at", fmt.Sprintf("%s:%d", callers[i].File, callers[i].Line))))
 		}
 		for _, f := range s.Failures {
-			c.fail(f, ind+"  ")
+			c.fail(f, s.File, ind+"  ")
 		}
 		if s.Request != "" {
 			c.block(ind+"  ", "→", s.Request, 12)
@@ -128,7 +128,7 @@ func (c *Console) failsIn(l []*engine.Step, ind string, callers []*engine.Step) 
 }
 
 // fail mostra uma falha: o que houve, os dois valores alinhados e o que fazer.
-func (c *Console) fail(f engine.Failure, ind string) {
+func (c *Console) fail(f engine.Failure, file, ind string) {
 	put := func(label, text, color string, w int) {
 		pad := strings.Repeat(" ", max(0, w-utf8.RuneCountInString(label)))
 		for i, l := range strings.Split(text, "\n") {
@@ -146,7 +146,11 @@ func (c *Console) fail(f engine.Failure, ind string) {
 	exp, act, hint := "  "+i18n.T("run.expected"), "  "+i18n.T("run.actual"), "  "+i18n.T("hint")
 	w := max(utf8.RuneCountInString(exp), utf8.RuneCountInString(act), utf8.RuneCountInString(hint))
 	if f.Expected != "" || f.Actual != "" {
-		fmt.Fprintf(c.W, "%s%s\n", ind, strings.TrimLeft(f.Path+"  "+c.p("2", i18n.T("run.line", "line", f.Line)), " "))
+		at := i18n.T("run.line", "line", f.Line)
+		if f.File != "" && f.File != file { // a forma veio de outro arquivo, como um esquema
+			at = fmt.Sprintf("%s:%d", f.File, f.Line)
+		}
+		fmt.Fprintf(c.W, "%s%s\n", ind, strings.TrimLeft(f.Path+"  "+c.p("2", at), " "))
 		put(exp, f.Expected, "32", w)
 		put(act, f.Actual, "31", w)
 	}
@@ -193,7 +197,7 @@ func (c *Console) Summary(r *engine.Result) {
 			s := p.Stats
 			fmt.Fprintf(c.W, "%s %s %s\n", m, su.Name+" › "+p.Group+" [perf]", c.p("2", i18n.T("run.perf_line", "n", s.Count, "p50", Dur(s.P50), "p95", Dur(s.P95), "p99", Dur(s.P99), "errors", fmt.Sprintf("%.1f%%", s.ErrorRate*100))))
 			for _, f := range p.Failures {
-				c.fail(f, "    ")
+				c.fail(f, f.File, "    ")
 			}
 		}
 	}

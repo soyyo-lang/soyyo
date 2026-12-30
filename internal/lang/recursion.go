@@ -33,8 +33,10 @@ func cites(e Expr, c cite, emit func(cite)) {
 	}
 	switch x := e.(type) {
 	case *Ident:
-		c.id = x
-		emit(c)
+		if !x.Type {
+			c.id = x
+			emit(c)
+		}
 	case *Object:
 		c.in = true
 		for _, f := range x.Fields {
@@ -157,6 +159,14 @@ func Groups(vars []*VarDecl, isType func(string) bool) []*Group {
 	return out
 }
 
+// code escolhe entre os erros de let e os de um esquema, em que a dica precisa falar de JSON.
+func (c *checker) code(let, schema string) string {
+	if c.schema {
+		return schema
+	}
+	return let
+}
+
 // recursion confere um grupo que se cita: a forma não pode depender do próprio valor, e algum dado precisa caber nela.
 func (c *checker) recursion(g *Group) {
 	bad := false
@@ -174,7 +184,7 @@ func (c *checker) recursion(g *Group) {
 			}
 			if x.mode == citeValue || x.mode == citeBare && to >= i || v.Override || g.Vars[to].Override {
 				bad = true
-				c.err(x.id.Pos, "let.own_value", "name", x.id.Name)
+				c.err(x.id.Pos, c.code("let.own_value", "schema.own_value"), "name", x.id.Name)
 			} else if !x.in {
 				direct[v.Name] = append(direct[v.Name], x)
 			}
@@ -201,7 +211,7 @@ func (c *checker) recursion(g *Group) {
 			return false
 		}
 		if back(v.Name) {
-			c.err(v.Pos, "let.own_value", "name", v.Name)
+			c.err(v.Pos, c.code("let.own_value", "schema.own_value"), "name", v.Name)
 			return
 		}
 	}
@@ -222,9 +232,9 @@ func (c *checker) recursion(g *Group) {
 			}
 		})
 		if why.id == nil { // [No], sem um campo para mostrar
-			c.err(v.Pos, "let.endless_list", "name", v.Name)
+			c.err(v.Pos, c.code("let.endless_list", "schema.endless_list"), "name", v.Name)
 		} else {
-			c.err(why.id.Pos, "let.endless", "name", v.Name, "field", why.field, "to", why.id.Name)
+			c.err(why.id.Pos, c.code("let.endless", "schema.endless"), "name", v.Name, "field", why.field, "to", why.id.Name)
 		}
 		return
 	}
@@ -242,7 +252,7 @@ func finite(e Expr, g *Group, ends map[string]bool) bool {
 	}
 	switch x := e.(type) {
 	case *Ident:
-		return !g.has(x.Name) || ends[x.Name]
+		return x.Type || !g.has(x.Name) || ends[x.Name]
 	case *Object:
 		for _, f := range x.Fields {
 			if !f.Optional && !finite(f.Val, g, ends) {

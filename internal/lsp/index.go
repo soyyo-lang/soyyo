@@ -126,6 +126,9 @@ func (x *index) file(path string) *lang.File {
 		return f
 	}
 	x.files[path] = nil
+	if lang.IsSchema(path) {
+		return nil
+	}
 	b, err := x.read(path)
 	if err != nil {
 		return nil

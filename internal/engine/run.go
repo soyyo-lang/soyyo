@@ -209,7 +209,11 @@ func (e *Engine) module(f *lang.File) (*Module, error) {
 		m.uses[u.As] = d
 	}
 	env := &Env{vars: map[string]any{}, mod: m, eng: e}
-	for _, g := range lang.Groups(f.Vars, isTypeName) {
+	known := isTypeName
+	if f.Root != "" { // em um esquema, uma definição pode se chamar email
+		known = func(string) bool { return false }
+	}
+	for _, g := range lang.Groups(f.Vars, known) {
 		err := define(g, func(n string, v any) { m.vars[n] = v }, func(v *lang.VarDecl) (any, error) {
 			if v.Override {
 				if o, ok := e.opt.Vars[v.Name]; ok {

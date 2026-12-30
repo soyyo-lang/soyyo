@@ -1,0 +1,27 @@
+✗ Schema › an order <...>
+    check r is order  testdata/_messages/running-schema.soyyo:8
+      r.id  testdata/_messages/schemas/order.json:6
+        expected  int
+        got       "7"
+      r.status  testdata/_messages/schemas/order.json:7
+        expected  "NEW" | "PAID"
+        got       "OPEN"
+      r.items[0].sku  testdata/_messages/schemas/order.json:16
+        expected  =~'^[A-Z]{3}-\d{4}$'
+        got       "ab"
+      r.items[0].price  testdata/_messages/schemas/order.json:17
+        expected  >0
+        got       0
+      r.items[0].color  testdata/_messages/schemas/order.json:8
+        expected  no extra field
+        got       "red"
+      r.customer.name  testdata/_messages/schemas/customer.json:1
+        expected  len(>=1)
+        got       size 0: ""
+    <...>
+✗ Schema › one definition <...>
+    check ["book"] is [...order.Item]  testdata/_messages/running-schema.soyyo:12
+      [0]  line 12
+        expected  an object like { sku: string & =~'^[A-Z]{3}-\d{4}$', price: number & >0 }
+        got       "book"
+    <...>

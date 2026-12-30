@@ -1,0 +1,4 @@
+# Mistakes in a JSON Schema: what is wrong is there, and who reads it is here.
+use "schemas/broken.json" as broken
+
+scenario "wrong rules" { check { id: 1 } is broken }

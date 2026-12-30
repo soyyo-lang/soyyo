@@ -1,0 +1,26 @@
+testdata/_messages/schema-warnings.soyyo:5:60: erro: o módulo `loose` não tem `Itm`  [module.no_member]
+     5 | scenario "a name that does not exist" { check "a" is loose.Itm }
+       |                                                            ^^^
+  dica: você quis dizer `Item`?
+
+testdata/_messages/schemas/loose.json:4:3: aviso: `requried` não é uma regra do JSON Schema, então não faz nada  [schema.typo]
+     4 |   "requried": ["id"],
+       |   ^
+  dica: você quis dizer `required`?
+
+testdata/_messages/schemas/loose.json:5:3: aviso: nenhum campo de `loose` é obrigatório, então {} passa  [schema.nothing_required]
+     5 |   "properties": {
+       |   ^
+  dica: liste os que precisam existir: "required": [...]
+
+testdata/_messages/schemas/loose.json:7:63: aviso: `uniqueItems` não será conferido (2 lugares)  [schema.unchecked]
+     7 |     "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+       |                                                               ^
+  dica: o resto do esquema é conferido; se esta regra importa para o teste, confira com check
+
+testdata/_messages/schemas/loose.json:9:18: aviso: `oneOf` só é conferido em parte: alguma alternativa precisa valer, mas não que seja só uma (1 lugar)  [schema.one_of]
+     9 |     "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "type": "object" }] }
+       |                  ^
+  dica: na maioria dos esquemas isso basta; se duas puderem valer ao mesmo tempo e isso importar, confira com check
+
+1 erro

@@ -1,0 +1,4 @@
+# A file with data, and not with a schema.
+use "schemas/data.json" as customer
+
+scenario "a customer" { check { name: "Ana" } is customer }

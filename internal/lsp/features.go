@@ -26,6 +26,9 @@ func label(k string) string {
 // module acha o arquivo por trás de um nome de módulo.
 func (s *server) module(d *doc, v *sym) (*lang.File, string) {
 	p := filepath.Join(filepath.Dir(d.path), filepath.FromSlash(v.path))
+	if lang.IsSchema(p) {
+		return nil, p
+	}
 	return s.file(p), p
 }
 

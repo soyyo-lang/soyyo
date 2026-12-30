@@ -195,6 +195,114 @@
     "message": "`{name}` never ends: every `{name}` would need another one inside it",
     "hint": "let the list be empty: [...{name}]"
   },
+  "schema.not_json": {
+    "message": "this is not valid JSON",
+    "hint": "see if a comma, a quote or a bracket is missing or left over just before this point; JSON has no comments and no comma after the last item"
+  },
+  "schema.empty": {
+    "message": "the file is empty",
+    "hint": "it needs a JSON Schema, such as { \"type\": \"object\" }"
+  },
+  "schema.too_big": {
+    "message": "the schema is larger than {max}",
+    "hint": "split it into smaller files and join them with $ref"
+  },
+  "schema.twice": {
+    "message": "`{name}` appears twice in the same object, and the first one is on line {line}",
+    "hint": "keep only one: programs disagree about which one counts"
+  },
+  "schema.yaml": {
+    "message": "schemas in YAML are not supported yet",
+    "hint": "convert the file to JSON and use the .json"
+  },
+  "schema.needs_as": {
+    "message": "the name of this file can't be used as a name here",
+    "hint": "choose one: use \"{path}\" as {name}"
+  },
+  "schema.not_a_schema": {
+    "message": "`{path}` is not a JSON Schema",
+    "hint": "to use the data in the file: let {name} = json(file(\"{path}\"))"
+  },
+  "schema.anything": {
+    "message": "`{path}` accepts any value, so it would check nothing",
+    "hint": "describe the data in the schema, with type and properties"
+  },
+  "schema.contract": {
+    "message": "`{path}` is {kind}, which is not supported yet",
+    "hint": "only JSON Schema files work for now"
+  },
+  "schema.type": {
+    "message": "there is no type `{type}` in JSON Schema",
+    "hint": "the types are: {types}"
+  },
+  "schema.value": {
+    "message": "`{rule}` needs {want}",
+    "hint": "it is {got} now"
+  },
+  "schema.items_list": {
+    "message": "in this version of JSON Schema, `items` takes one schema, not a list",
+    "hint": "for one schema per position, write prefixItems; if the file is from an older version, say which one in $schema"
+  },
+  "schema.pattern": {
+    "message": "the regex in `pattern` is not valid: {why}",
+    "hint": "in JSON, each backslash is written twice: \"^\\\\d+$\""
+  },
+  "schema.ref_not_found": {
+    "message": "the schema has no `{ref}`, which this $ref points to",
+    "hint": "see the path after #: definitions usually are in #/$defs/Name"
+  },
+  "schema.ref_remote": {
+    "message": "this $ref points to the internet: {ref}",
+    "hint": "download the file, keep it with the tests and point to it, as in \"item.json\"; a test must not depend on the network"
+  },
+  "schema.ref_file": {
+    "message": "this $ref points to `{path}`, and the file does not exist",
+    "hint": "looked for it in {full}"
+  },
+  "schema.own_value": {
+    "message": "`{name}` points only to itself, so nothing says what it is",
+    "hint": "describe the data, with type and properties, instead of a $ref back to the same place"
+  },
+  "schema.endless": {
+    "message": "`{name}` never ends: every `{name}` would need a `{to}` in `{field}`",
+    "hint": "take `{field}` out of required, or accept null in it"
+  },
+  "schema.endless_list": {
+    "message": "`{name}` never ends: every `{name}` would need another one inside it",
+    "hint": "let the list be empty: take out minItems"
+  },
+  "schema.no_definitions": {
+    "message": "`{module}` has no definitions, so there is no `{module}.{name}`",
+    "hint": "for the whole schema, write just {module}"
+  },
+  "schema.unchecked": {
+    "message": "`{rule}` will not be checked ({count})",
+    "hint": "everything else in the schema is; if this rule matters to the test, check it with check"
+  },
+  "schema.one_of": {
+    "message": "`oneOf` is only checked in part: at least one of the shapes has to match, but not that just one does ({count})",
+    "hint": "in most schemas that is enough; if two could match at once and that matters, check it with check"
+  },
+  "schema.typo": {
+    "message": "`{rule}` is not a JSON Schema rule, so it does nothing",
+    "hint": "see the name of the rule"
+  },
+  "schema.required_name": {
+    "message": "`{name}` is required, but it is not in properties",
+    "hint": "see the name of the field"
+  },
+  "schema.nothing_required": {
+    "message": "no field of `{name}` is required, so {} passes",
+    "hint": "list the ones that must exist: \"required\": [...]"
+  },
+  "schema.root_open": {
+    "message": "`{name}` has definitions, but nothing about the whole data, so it accepts anything",
+    "hint": "use one of the definitions, as in {name}.Item"
+  },
+  "schema.ref_alone": {
+    "message": "`{rule}` next to a $ref does nothing in this version of JSON Schema",
+    "hint": "put both in allOf, or use version 2019-09 or later in $schema"
+  },
   "function.unknown": {
     "message": "there is no function `{name}`",
     "hint": "`soyyo docs` lists the functions; an action like http is called with { }, not ( )"

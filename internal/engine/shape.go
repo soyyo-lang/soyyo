@@ -268,6 +268,11 @@ func (t typeC) match(v any, at string, m *matcher) {
 			u, err := url.Parse(s)
 			ok = err == nil && u.Scheme != "" && u.Host != ""
 		}
+	case "uri": // só nos esquemas: aceita também mailto: e urn:
+		if isStr {
+			u, err := url.Parse(s)
+			ok = err == nil && u.Scheme != ""
+		}
 	case "datetime":
 		_, err := time.Parse(time.RFC3339Nano, s)
 		ok = isStr && err == nil

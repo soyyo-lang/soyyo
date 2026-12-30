@@ -1,0 +1,5 @@
+# Valid schemas that check less than they seem to.
+use "schemas/loose.json" as loose
+
+scenario "an order" { check { id: 1 } is loose }
+scenario "a name that does not exist" { check "a" is loose.Itm }

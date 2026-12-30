@@ -1,0 +1,6 @@
+testdata/_messages/schemas/syntax.json:5:3: erro: isto não é um JSON válido  [schema.not_json]
+     5 |   }
+       |   ^
+  dica: veja se falta ou sobra uma vírgula, aspas ou um colchete logo antes deste ponto; JSON não tem comentários nem vírgula depois do último item
+
+1 erro

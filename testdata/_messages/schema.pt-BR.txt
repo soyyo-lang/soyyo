@@ -1,0 +1,49 @@
+testdata/_messages/schemas/broken.json:6:21: erro: não existe o tipo `strng` no JSON Schema  [schema.type]
+     6 |     "id": { "type": "strng" },
+       |                     ^
+  dica: você quis dizer `string`?
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:7:33: erro: `required` precisa de uma lista com os nomes dos campos  [schema.value]
+     7 |     "name": { "type": "string", "required": true },
+       |                                 ^
+  dica: ele vai no objeto que tem o campo, com os nomes: "required": ["id"]
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:8:44: erro: a regex de `pattern` não é válida: missing closing ]: `[A-Z{3}$`  [schema.pattern]
+     8 |     "code": { "type": "string", "pattern": "^[A-Z{3}$" },
+       |                                            ^
+  dica: em JSON, cada barra invertida é escrita duas vezes: "^\\d+$"
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:9:34: erro: `minimum` precisa de um número  [schema.value]
+     9 |     "total": { "type": "number", "minimum": "0" },
+       |                                  ^
+  dica: agora está "0"
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:10:26: erro: o esquema não tem `Adress`, para onde este $ref aponta  [schema.ref_not_found]
+    10 |     "address": { "$ref": "#/$defs/Adress" },
+       |                          ^
+  dica: você quis dizer `Address`?
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:11:27: erro: este $ref aponta para `custmer.json`, e o arquivo não existe  [schema.ref_file]
+    11 |     "customer": { "$ref": "custmer.json" },
+       |                           ^
+  dica: procurei em testdata/_messages/schemas/custmer.json
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:12:23: erro: este $ref aponta para a internet: https://example.com/item.json  [schema.ref_remote]
+    12 |     "item": { "$ref": "https://example.com/item.json" },
+       |                       ^
+  dica: baixe o arquivo, deixe-o junto com os testes e aponte para ele, como em "item.json"; um teste não deve depender da rede
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+testdata/_messages/schemas/broken.json:13:13: erro: `tags` precisa de um esquema, como { "type": "string" }  [schema.value]
+    13 |     "tags": "string"
+       |             ^
+  dica: agora está "string"
+    usado em testdata/_messages/schema.soyyo:4, por broken
+
+8 erros

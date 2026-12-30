@@ -1,0 +1,6 @@
+testdata/_messages/schemas/syntax.json:5:3: error: this is not valid JSON  [schema.not_json]
+     5 |   }
+       |   ^
+  hint: see if a comma, a quote or a bracket is missing or left over just before this point; JSON has no comments and no comma after the last item
+
+1 error

@@ -15,6 +15,7 @@ type (
 	Ident struct {
 		Pos
 		Name string
+		Type bool // um tipo da linguagem, mesmo que exista algo com este nome
 	}
 	Select struct {
 		Pos
@@ -162,6 +163,11 @@ type File struct {
 	Components                           []*Component
 	Before, BeforeEach, After, AfterEach []Stmt
 	Scenarios                            []*Scenario
+
+	// Quando o módulo é um esquema: o let da raiz, todas as definições (Vars só tem as usadas) e o que não será conferido.
+	Root     string
+	Members  []string
+	Warnings Diags
 }
 
 func FindField(fs []*Field, name string) *Field {

@@ -1,0 +1,13 @@
+# The failure points to the line of the schema.
+suite "Schema" { serial: true }
+
+use "schemas/order.json" as order
+
+scenario "an order" {
+  let r = { id: "7", status: "OPEN", items: [{ sku: "ab", price: 0, color: "red" }], customer: { name: "" } }
+  check r is order
+}
+
+scenario "one definition" {
+  check ["book"] is [...order.Item]
+}

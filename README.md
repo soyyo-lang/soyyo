@@ -102,7 +102,7 @@ mise run install      # updates the soyyo in your PATH, the one editors use
 mise tasks            # every task
 ```
 
-Without mise, Go 1.26 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the clients for databases (MongoDB included), Redis, Kafka and RabbitMQ, and the protobuf libraries for gRPC, all in pure Go, so the binary needs nothing installed.
+Without mise, Go 1.27 or newer is enough: `go build -o soyyo .` and `go test ./...`. The only dependencies are the clients for databases (MongoDB included), Redis, Kafka and RabbitMQ, and the protobuf libraries for gRPC, all in pure Go, so the binary needs nothing installed.
 
 To publish a version, push a tag such as `v0.7.0`: GitHub Actions builds for every platform and creates the release.
 

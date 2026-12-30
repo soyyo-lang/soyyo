@@ -188,10 +188,19 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 		}
 		return o, true
 	case *Ident:
-		if s.shadows(x.Name) {
+		if x.Type || s.shadows(x.Name) {
 			return nil, false
 		}
+		for _, u := range f.Uses {
+			if u.As == x.Name && u.Mod != nil && u.Mod.Root != "" {
+				return top(u.Mod, u.Mod.Root)
+			}
+		}
 		return top(f, x.Name)
+	case *Call:
+		if x.Fn == "exact" && len(x.Args) == 1 {
+			return shapeFields(x.Args[0], f, s, depth+1)
+		}
 	case *Select:
 		if id, ok := x.X.(*Ident); ok && !s.shadows(id.Name) {
 			for _, u := range f.Uses {
@@ -287,8 +296,9 @@ type checker struct {
 	seen map[*File]bool
 	out  []Problem
 
-	group *Group         // as definições que podem se citar neste ponto
-	later map[string]Pos // as que só aparecem depois
+	schema bool           // o grupo veio de um esquema, e as dicas falam dele
+	group  *Group         // as definições que podem se citar neste ponto
+	later  map[string]Pos // as que só aparecem depois
 }
 
 // CheckFile encontra erros sem executar nada: nomes, ações, campos e parâmetros inexistentes.
@@ -321,6 +331,12 @@ func (c *checker) file(f *File) {
 		return
 	}
 	c.seen[f] = true
+	if f.Root != "" { // um esquema: a tradução já o conferiu
+		for _, d := range f.Warnings {
+			c.out = append(c.out, Problem{d, "warning"})
+		}
+		return
+	}
 	for _, u := range f.Uses {
 		if u.Mod != nil {
 			c.file(u.Mod)
@@ -635,7 +651,7 @@ func (c *checker) expr(e Expr, s *scope) {
 		}
 	case *Ident:
 		sym, ok := s.find(x.Name)
-		if ok && sym.mod != nil {
+		if ok && sym.mod != nil && sym.mod.Root == "" {
 			c.err(x.Pos, "module.as_value", "name", x.Name)
 		}
 		if ok || c.isType(x.Name) || c.group != nil && c.group.Recursive && c.group.has(x.Name) {
@@ -658,6 +674,13 @@ func (c *checker) expr(e Expr, s *scope) {
 					var opts []string
 					for _, v := range sym.mod.Vars {
 						opts = append(opts, v.Name)
+					}
+					if sym.mod.Root != "" {
+						opts = sym.mod.Members
+						if len(opts) == 0 {
+							c.err(x.Pos, "schema.no_definitions", "module", id.Name, "name", x.Name)
+							return
+						}
 					}
 					if !slices.Contains(opts, x.Name) {
 						if slices.ContainsFunc(sym.mod.Components, func(k *Component) bool { return k.Name == x.Name }) {

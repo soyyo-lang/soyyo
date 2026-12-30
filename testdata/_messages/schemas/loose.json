@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "requried": ["id"],
+  "properties": {
+    "id": { "type": "integer" },
+    "tags": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "codes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "type": "object" }] }
+  },
+  "$defs": { "Item": { "type": "string" } }
+}

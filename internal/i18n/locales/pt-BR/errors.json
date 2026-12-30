@@ -195,6 +195,114 @@
     "message": "`{name}` nunca termina: todo `{name}` precisaria de outro dentro dele",
     "hint": "deixe a lista ser vazia: [...{name}]"
   },
+  "schema.not_json": {
+    "message": "isto não é um JSON válido",
+    "hint": "veja se falta ou sobra uma vírgula, aspas ou um colchete logo antes deste ponto; JSON não tem comentários nem vírgula depois do último item"
+  },
+  "schema.empty": {
+    "message": "o arquivo está vazio",
+    "hint": "ele precisa de um JSON Schema, como { \"type\": \"object\" }"
+  },
+  "schema.too_big": {
+    "message": "o esquema passa de {max}",
+    "hint": "divida em arquivos menores e junte com $ref"
+  },
+  "schema.twice": {
+    "message": "`{name}` aparece duas vezes no mesmo objeto, e a primeira está na linha {line}",
+    "hint": "deixe só um: cada programa escolhe um deles"
+  },
+  "schema.yaml": {
+    "message": "esquemas em YAML ainda não são aceitos",
+    "hint": "converta o arquivo para JSON e use o .json"
+  },
+  "schema.needs_as": {
+    "message": "o nome deste arquivo não serve como nome aqui",
+    "hint": "escolha um: use \"{path}\" as {name}"
+  },
+  "schema.not_a_schema": {
+    "message": "`{path}` não é um JSON Schema",
+    "hint": "para usar os dados do arquivo: let {name} = json(file(\"{path}\"))"
+  },
+  "schema.anything": {
+    "message": "`{path}` aceita qualquer valor, então não conferiria nada",
+    "hint": "descreva os dados no esquema, com type e properties"
+  },
+  "schema.contract": {
+    "message": "`{path}` é {kind}, que ainda não é aceito",
+    "hint": "por enquanto, só arquivos JSON Schema funcionam"
+  },
+  "schema.type": {
+    "message": "não existe o tipo `{type}` no JSON Schema",
+    "hint": "os tipos são: {types}"
+  },
+  "schema.value": {
+    "message": "`{rule}` precisa de {want}",
+    "hint": "agora está {got}"
+  },
+  "schema.items_list": {
+    "message": "nesta versão do JSON Schema, `items` recebe um esquema, não uma lista",
+    "hint": "para um esquema por posição, escreva prefixItems; se o arquivo é de uma versão mais antiga, diga qual em $schema"
+  },
+  "schema.pattern": {
+    "message": "a regex de `pattern` não é válida: {why}",
+    "hint": "em JSON, cada barra invertida é escrita duas vezes: \"^\\\\d+$\""
+  },
+  "schema.ref_not_found": {
+    "message": "o esquema não tem `{ref}`, para onde este $ref aponta",
+    "hint": "veja o caminho depois de #: as definições costumam ficar em #/$defs/Nome"
+  },
+  "schema.ref_remote": {
+    "message": "este $ref aponta para a internet: {ref}",
+    "hint": "baixe o arquivo, deixe-o junto com os testes e aponte para ele, como em \"item.json\"; um teste não deve depender da rede"
+  },
+  "schema.ref_file": {
+    "message": "este $ref aponta para `{path}`, e o arquivo não existe",
+    "hint": "procurei em {full}"
+  },
+  "schema.own_value": {
+    "message": "`{name}` só aponta para si mesmo, e nada diz o que ele é",
+    "hint": "descreva os dados, com type e properties, em vez de um $ref que volta ao mesmo lugar"
+  },
+  "schema.endless": {
+    "message": "`{name}` nunca termina: todo `{name}` precisaria de um `{to}` em `{field}`",
+    "hint": "tire `{field}` de required, ou aceite null nele"
+  },
+  "schema.endless_list": {
+    "message": "`{name}` nunca termina: todo `{name}` precisaria de outro dentro dele",
+    "hint": "deixe a lista ser vazia: tire o minItems"
+  },
+  "schema.no_definitions": {
+    "message": "`{module}` não tem definições, então não existe `{module}.{name}`",
+    "hint": "para o esquema inteiro, escreva só {module}"
+  },
+  "schema.unchecked": {
+    "message": "`{rule}` não será conferido ({count})",
+    "hint": "o resto do esquema é conferido; se esta regra importa para o teste, confira com check"
+  },
+  "schema.one_of": {
+    "message": "`oneOf` só é conferido em parte: alguma alternativa precisa valer, mas não que seja só uma ({count})",
+    "hint": "na maioria dos esquemas isso basta; se duas puderem valer ao mesmo tempo e isso importar, confira com check"
+  },
+  "schema.typo": {
+    "message": "`{rule}` não é uma regra do JSON Schema, então não faz nada",
+    "hint": "veja o nome da regra"
+  },
+  "schema.required_name": {
+    "message": "`{name}` é obrigatório, mas não está em properties",
+    "hint": "veja o nome do campo"
+  },
+  "schema.nothing_required": {
+    "message": "nenhum campo de `{name}` é obrigatório, então {} passa",
+    "hint": "liste os que precisam existir: \"required\": [...]"
+  },
+  "schema.root_open": {
+    "message": "`{name}` tem definições, mas nada sobre o dado inteiro, então aceita qualquer coisa",
+    "hint": "use uma das definições, como em {name}.Item"
+  },
+  "schema.ref_alone": {
+    "message": "`{rule}` ao lado de um $ref não faz nada nesta versão do JSON Schema",
+    "hint": "ponha os dois em allOf, ou use a versão 2019-09 ou mais nova em $schema"
+  },
   "function.unknown": {
     "message": "não existe a função `{name}`",
     "hint": "`soyyo docs` lista as funções; uma ação como http é chamada com { }, não com ( )"

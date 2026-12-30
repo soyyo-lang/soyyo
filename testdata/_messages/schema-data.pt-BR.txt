@@ -1,0 +1,6 @@
+testdata/_messages/schema-data.soyyo:2:5: erro: `schemas/data.json` não é um JSON Schema  [schema.not_a_schema]
+     2 | use "schemas/data.json" as customer
+       |     ^
+  dica: para usar os dados do arquivo: let customer = json(file("schemas/data.json"))
+
+1 erro

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id"],
+  "properties": {
+    "id": { "type": "strng" },
+    "name": { "type": "string", "required": true },
+    "code": { "type": "string", "pattern": "^[A-Z{3}$" },
+    "total": { "type": "number", "minimum": "0" },
+    "address": { "$ref": "#/$defs/Adress" },
+    "customer": { "$ref": "custmer.json" },
+    "item": { "$ref": "https://example.com/item.json" },
+    "tags": "string"
+  },
+  "$defs": { "Address": { "type": "object" } }
+}

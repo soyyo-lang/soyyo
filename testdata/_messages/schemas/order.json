@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["id", "status", "items", "customer"],
+  "properties": {
+    "id": { "type": "integer" },
+    "status": { "enum": ["NEW", "PAID"] },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/Item" } },
+    "customer": { "$ref": "customer.json" }
+  },
+  "$defs": {
+    "Item": {
+      "type": "object",
+      "required": ["sku", "price"],
+      "properties": {
+        "sku": { "type": "string", "pattern": "^[A-Z]{3}-\\d{4}$" },
+        "price": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    }
+  }
+}

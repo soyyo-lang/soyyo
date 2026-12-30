@@ -95,7 +95,13 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 		}
 		return b.String(), nil
 	case *lang.Ident:
+		if x.Type {
+			return typeC(x.Name), nil
+		}
 		if v, ok := e.lookup(x.Name); ok {
+			if m, ok := v.(*Module); ok && m.File.Root != "" { // expect { body: pedido }: a raiz do esquema
+				return m.vars[m.File.Root], nil
+			}
 			return v, nil
 		}
 		if slices.Contains(typeNames, x.Name) {
@@ -103,6 +109,13 @@ func (e *Env) eval(x lang.Expr) (any, error) {
 		}
 		return nil, fail(x.Pos, "name.undefined", "name", x.Name)
 	case *lang.Select:
+		if id, ok := x.X.(*lang.Ident); ok {
+			if v, ok := e.lookup(id.Name); ok {
+				if m, ok := v.(*Module); ok {
+					return get(x.Pos, m, x.Name)
+				}
+			}
+		}
 		v, err := e.eval(x.X)
 		if err != nil {
 			return nil, err

@@ -737,9 +737,9 @@ func (f *faker) text(k string, parts []any, at string) (func(int) (any, error), 
 		switch k {
 		case "uuid":
 			return f.d.uuid(), nil
-		case "email", "url":
+		case "email", "url", "uri":
 			before, after := "", "@example.com"
-			if k == "url" {
+			if k != "email" {
 				before, after = "https://example.com/", ""
 			}
 			c := common
