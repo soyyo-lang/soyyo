@@ -190,54 +190,9 @@ Medidas com contratos sintéticos, em uma máquina modesta na nuvem:
 
 Pronto quando `mise run check` e `mise run fuzz` passarem e dois ou três esquemas reais funcionarem sem aviso inesperado.
 
-## Etapa 2: esquemas do OpenAPI e YAML
+## Etapas 2 e 3: OpenAPI
 
-- `api.Order` vem de `components/schemas`, ou de `definitions` no Swagger 2.0.
-- Adaptar o 3.0: `nullable`, `exclusiveMinimum` booleano e irmãos de `$ref` ignorados.
-- Usar o `discriminator` nas mensagens de `oneOf`.
-- `$ref` entre arquivos JSON e YAML.
-
-O YAML é convertido em JSON na entrada, e o tradutor não sabe a diferença. A árvore é descartada: ocupa umas 11 vezes o arquivo. Para mostrar um erro, o texto original é lido de novo e a linha fica guardada (cerca de 50 ms em 1,4 MB).
-
-Cuidados na conversão:
-
-- **Âncoras:** a leitura da árvore aceita um arquivo pequeno que se expande para gigabytes. O limite é nosso.
-- **Campo repetido:** a árvore não acusa. Conferir e mostrar as duas linhas.
-- **Status sem aspas:** `200:` é lido como número e precisa virar `"200"`.
-- **Datas e versões:** `2020-01-01` continua texto. `1.10` em um `enum` de textos merece aviso, porque vira `1.1`.
-
-## Etapa 3: operações do OpenAPI
-
-```soyyo
-use "api/openapi.yaml" as api
-
-scenario "cria e busca um pedido" {
-  let r = api.createOrder {
-    url: base
-    body: fake(api.createOrder.request, { quantity: 2 })
-    expect { status: 201, body.status: "NEW" }
-  }
-  api.getOrder { url: base, path: { id: r.body.id } }
-}
-```
-
-- É um passo `http` com método e caminho preenchidos. Devolve a resposta inteira.
-- `url` é obrigatória: o `servers` do contrato pode ser produção.
-- Sem `expect.status`, um status 400 ou maior falha, como no `http`.
-- O pedido não é conferido, para permitir testes com dados inválidos. Nomes errados em `path` e `query` são erro no `check`.
-- Em `path`, cada nome é o do contrato: `path: { "account-id": 42, id: 7 }`. O valor é codificado; vazio ou `null` é erro.
-- `:id` não é parâmetro no OpenAPI: aviso, com a dica `{id}`.
-- `.request` omite os campos `readOnly`; `.response.201` omite os `writeOnly`.
-- Um nome nunca é inventado para uma operação sem `operationId`.
-
-## Em aberto
-
-| Decisão | Sugestão | Etapa |
-|---|---|---|
-| Conferir a resposta sempre, e falhar com status não documentado | sim; quem não quer usa `http` | 3 |
-| Chamar por `api."GET /orders/{id}"` quando não há `operationId` (sintaxe nova) | sim | 3 |
-| Campo `path` separado, em vez de parâmetros soltos | sim, para não colidir com `url`, `body` e `timeout` | 3 |
-| `.request` e `.response.201` como formas | sim | 3 |
+Estão em [openapi.md](openapi.md), com as decisões em aberto: os esquemas do contrato e o YAML na etapa 2, as operações como passos na etapa 3.
 
 ## Descartado
 
