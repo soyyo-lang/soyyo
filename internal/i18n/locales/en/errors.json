@@ -179,6 +179,22 @@
     "message": "`{name}` is not defined",
     "hint": "define it with let, or put it in quotes if it is text"
   },
+  "name.later": {
+    "message": "`{name}` is only defined later, on line {line}",
+    "hint": "move it above this point; only shapes that mention each other can come in any order"
+  },
+  "let.own_value": {
+    "message": "`{name}` has no value yet: it is still being defined here",
+    "hint": "use another name for the new value; only a shape can mention itself, inside { } or [ ]"
+  },
+  "let.endless": {
+    "message": "`{name}` never ends: every `{name}` would need a `{to}` in `{field}`",
+    "hint": "let it stop: {field}?: {to}, {field}: {to} | null or {field}: [...{to}]"
+  },
+  "let.endless_list": {
+    "message": "`{name}` never ends: every `{name}` would need another one inside it",
+    "hint": "let the list be empty: [...{name}]"
+  },
   "function.unknown": {
     "message": "there is no function `{name}`",
     "hint": "`soyyo docs` lists the functions; an action like http is called with { }, not ( )"
@@ -366,6 +382,10 @@
   "fake.not_object": {
     "message": "`{shape}`{where} is not an object, so it has no fields to set",
     "hint": "to give a fixed value, write the value itself in place of fake(...)"
+  },
+  "fake.endless": {
+    "message": "`{shape}` never stops: every value asks for another one inside it",
+    "hint": "let it end: accept an empty list, null or a missing field, or set the value: fake(Shape, { field: value })"
   },
   "fake.too_big": {
     "message": "the size asked for{where} is more than {max}",

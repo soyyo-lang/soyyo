@@ -37,6 +37,10 @@ func fake(shape any, set *Object, d *dice, day time.Time) (any, error) {
 const (
 	fakeTries = 1000
 	fakeFails = 1000    // alternativas que podem falhar em uma mesma escolha: as combinações crescem sem parar
+	fakeDeep  = 2       // a partir deste nível, uma forma que se cita para assim que pode
+	fakeLevel = 50      // e neste desiste: [...No] & len(2) não acaba nunca
+	fakeNodes = 5000    // ou aqui, quando cada uma pede várias
+	fakeRedo  = 1000    // repetir em cada nível multiplicaria as tentativas
 	fakeSpan  = 1000    // com um limite só, o outro fica a esta distância
 	fakeMax   = 1 << 20 // o mesmo teto de random_string
 )
@@ -45,7 +49,18 @@ type faker struct {
 	d     *dice
 	day   time.Time
 	depth int // escolhas em andamento, uma dentro da outra
+	level int // quantas vezes a geração passou por uma forma que se cita
 	fails int // alternativas que falharam desde a escolha mais de fora
+	nodes int // formas que se citam já geradas
+	redo  int // tentativas perdidas dentro de uma forma que se cita
+}
+
+// wasted conta uma tentativa perdida, e diz se já foram demais.
+func (f *faker) wasted() bool {
+	if f.level > 0 {
+		f.redo++
+	}
+	return f.redo > fakeRedo
 }
 
 func where(at string) string {
@@ -63,12 +78,37 @@ func impossible(s any, at string) error {
 	return i18n.E("fake.impossible", "shape", clip(Repr(s), 200), "where", where(at))
 }
 
-// conj separa a & b & c em partes.
+// conj separa a & b & c em partes, e entra em uma forma que se cita.
 func conj(s any) []any {
+	s = unref(s)
 	if a, ok := s.(andC); ok {
 		return append(conj(a.a), conj(a.b)...)
 	}
 	return []any{s}
+}
+
+// split é conj sem entrar: para quem percorre a forma sem um valor que a limite.
+func split(s any) []any {
+	if a, ok := s.(andC); ok {
+		return append(split(a.a), split(a.b)...)
+	}
+	return []any{s}
+}
+
+// distinct tira os objetos e tipos repetidos. Em No & No, eles dobrariam a cada nível.
+func distinct(parts []any) []any {
+	seen, out := map[any]bool{}, make([]any, 0, len(parts))
+	for _, p := range parts {
+		switch p.(type) {
+		case *Object, typeC:
+			if seen[p] {
+				continue
+			}
+			seen[p] = true
+		}
+		out = append(out, p)
+	}
+	return out
 }
 
 func and(l ...any) any {
@@ -81,11 +121,13 @@ func and(l ...any) any {
 
 // alternatives são as alternativas de a | b | c, todas no mesmo nível: o sorteio tem de ser igual entre elas.
 func alternatives(s any) []any {
-	switch x := s.(type) {
+	switch x := unref(s).(type) {
 	case orC:
 		var o []any
 		for _, y := range []any{x.a, x.b} {
-			if l := alternatives(y); l != nil {
+			if _, ref := y.(refC); ref { // fica como está, para gen contar o nível
+				o = append(o, y)
+			} else if l := alternatives(y); l != nil {
 				o = append(o, l...)
 			} else {
 				o = append(o, y)
@@ -100,15 +142,30 @@ func alternatives(s any) []any {
 
 func without(l []any, i int) []any { return append(append([]any{}, l[:i]...), l[i+1:]...) }
 
-func accepts(s, v any) bool { x, _ := Match(s, v, "", lang.Pos{}); return len(x) == 0 }
+func accepts(s, v any) bool { return len((&matcher{first: true}).try(s, v, "")) == 0 }
 
 func (f *faker) gen(s any, at string) (any, error) {
+	if slices.ContainsFunc(split(s), func(p any) bool { _, ok := p.(refC); return ok }) {
+		if f.redo > fakeRedo {
+			return nil, impossible(s, "")
+		}
+		f.nodes++
+		if f.level >= fakeLevel || f.nodes > fakeNodes {
+			return nil, i18n.E("fake.endless", "shape", clip(Repr(s), 200))
+		}
+		f.level++
+		defer func() { f.level-- }()
+	}
 	parts := conj(s)
 	for i := 0; i < len(parts); i++ {
 		if c, ok := parts[i].(secretC); ok {
 			parts = append(conj(c.x), without(parts, i)...)
 			i = -1
 		}
+	}
+	if f.level > 0 {
+		parts = distinct(parts)
+		s = and(parts...)
 	}
 	for i, p := range parts {
 		if o := alternatives(p); o != nil {
@@ -131,6 +188,9 @@ func (f *faker) gen(s any, at string) (any, error) {
 		return f.object(s, parts, at)
 	case "list":
 		return f.list(s, parts, at)
+	}
+	if has[*Object](parts) || has[[]any](parts) || has[openList](parts) { // bool & { a: int }: mil tentativas não mudariam nada
+		return nil, impossible(s, at)
 	}
 	make, err := f.scalar(k, parts, at)
 	if err != nil {
@@ -176,7 +236,7 @@ func clash(parts []any) bool {
 	}
 	left := map[string][]any{} // os valores que ainda servem para cada campo
 	for _, k := range o.Keys {
-		in := conj(o.M[k])
+		in := split(o.M[k])
 		if l, ok := values(in); ok {
 			if len(l) == 0 {
 				return true
@@ -199,7 +259,7 @@ func clash(parts []any) bool {
 				if l, ok := left[k]; ok && !slices.ContainsFunc(l, func(v any) bool { return !accepts(x.M[k], v) }) {
 					continue
 				}
-				if y, ok := o.M[k]; !ok || !sure(x.M[k], conj(y)) {
+				if y, ok := o.M[k]; !ok || !sure(x.M[k], split(y)) {
 					open = append(open, k)
 				}
 			}
@@ -265,7 +325,7 @@ func sure(x any, parts []any) bool {
 		return false
 	}
 	for _, k := range w.Keys {
-		if y, ok := o.M[k]; !ok || !sure(w.M[k], conj(y)) {
+		if y, ok := o.M[k]; !ok || !sure(w.M[k], split(y)) {
 			return false
 		}
 	}
@@ -279,28 +339,31 @@ func (f *faker) pick(s any, opts, rest []any, at string) (any, error) {
 	}
 	f.depth++
 	defer func() { f.depth-- }()
-	var good, last []any
+	var good, last, deep []any
 	for _, o := range opts {
 		if t, ok := o.(typeC); o == nil || ok && t == "absent" {
 			last = append(last, o)
+		} else if f.level >= fakeDeep && !ends(o) {
+			deep = append(deep, o)
 		} else {
 			good = append(good, o)
 		}
 	}
 	var first error
-	for _, l := range [][]any{good, last} {
+	for _, l := range [][]any{good, last, deep} {
 		if len(l) == 0 {
 			continue
 		}
 		try := func(i int) (any, bool) {
 			parts := conj(l[i])
 			parts = append(parts, rest...)
-			if f.fails >= fakeFails || len(rest) > 0 && clash(parts) {
+			if f.fails >= fakeFails || f.redo > fakeRedo || len(rest) > 0 && clash(parts) {
 				return nil, false
 			}
 			v, err := f.gen(and(append([]any{l[i]}, rest...)...), at)
 			if err != nil {
 				f.fails++
+				f.wasted()
 				if first == nil {
 					first = err
 				}
@@ -822,7 +885,7 @@ func (f *faker) list(s any, parts []any, at string) (any, error) {
 	}
 	n := max(len(head), len(inside))
 	lo, hi := n, n
-	if len(rest) > 0 {
+	if len(rest) > 0 && !(f.level >= fakeDeep && recursive(rest)) {
 		lo, hi = max(len(head)+1, n), max(len(head)+3, n)
 	}
 	if fixed >= 0 {
@@ -867,6 +930,9 @@ func (f *faker) list(s any, parts []any, at string) (any, error) {
 			return l, nil
 		}
 		err = impossible(s, at)
+		if f.wasted() {
+			break
+		}
 	}
 	return nil, err
 }
@@ -910,6 +976,9 @@ func (f *faker) object(s any, parts []any, at string) (any, error) {
 	for range 100 {
 		o := NewObj()
 		for _, k := range shape.Keys {
+			if shape.Opt[k] && f.level >= fakeDeep && recursive(shape.M[k]) {
+				continue
+			}
 			v, err := f.gen(shape.M[k], join(at, k))
 			if err != nil {
 				var x *i18n.Error
@@ -924,6 +993,9 @@ func (f *faker) object(s any, parts []any, at string) (any, error) {
 		}
 		if len(rest) == 0 || accepts(s, o) {
 			return o, nil
+		}
+		if f.wasted() {
+			break
 		}
 	}
 	return nil, impossible(s, at)

@@ -1,0 +1,31 @@
+testdata/_messages/recursion.soyyo:2:20: erro: `Node` nunca termina: todo `Node` precisaria de um `Node` em `next`  [let.endless]
+     2 | let Node = { next: Node }
+       |                    ^^^^
+  dica: deixe parar: next?: Node, next: Node | null ou next: [...Node]
+
+testdata/_messages/recursion.soyyo:3:25: erro: `Order` nunca termina: todo `Order` precisaria de um `Customer` em `customer`  [let.endless]
+     3 | let Order = { customer: Customer }
+       |                         ^^^^^^^^
+  dica: deixe parar: customer?: Customer, customer: Customer | null ou customer: [...Customer]
+
+testdata/_messages/recursion.soyyo:5:5: erro: `Rows` nunca termina: todo `Rows` precisaria de outro dentro dele  [let.endless_list]
+     5 | let Rows = [Rows]
+       |     ^^^^
+  dica: deixe a lista ser vazia: [...Rows]
+
+testdata/_messages/recursion.soyyo:6:13: erro: `total` ainda não tem valor: está sendo definido aqui  [let.own_value]
+     6 | let total = total + 1
+       |             ^^^^^
+  dica: use outro nome para o novo valor; só uma forma pode citar a si mesma, dentro de { } ou [ ]
+
+testdata/_messages/recursion.soyyo:7:5: erro: `Any` ainda não tem valor: está sendo definido aqui  [let.own_value]
+     7 | let Any = Any | int
+       |     ^^^
+  dica: use outro nome para o novo valor; só uma forma pode citar a si mesma, dentro de { } ou [ ]
+
+testdata/_messages/recursion.soyyo:8:21: erro: `Price` só é definido depois, na linha 9  [name.later]
+     8 | let Item = { price: Price }
+       |                     ^^^^^
+  dica: passe a definição para antes deste ponto; só formas que se citam podem vir em qualquer ordem
+
+6 erros

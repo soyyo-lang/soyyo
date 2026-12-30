@@ -199,11 +199,19 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 				return &targetInfo{md: "```\n" + x + "\n```"}
 			}
 		}
-		if v := p.find(w); v != nil {
+		x := s.reg.Types[w]
+		if v := p.find(w); v != nil && !(v.self && x != "") { // em let date = { d: date }, o de dentro é o tipo
 			return s.symTarget(d, v)
 		}
-		if x := s.reg.Types[w]; x != "" {
+		if x != "" {
 			return &targetInfo{md: "**" + w + "**: " + x}
+		}
+		if m := s.file(d.path); m != nil && f.kind != "top" && p.frames[0].stmt != nil { // formas que se citam vêm em qualquer ordem
+			for _, v := range m.Vars {
+				if v.Name == w && !p.keyPos() && isID(p.frames[0].stmt[0], "let") {
+					return &targetInfo{codeLine(d.text, v.Line), d.path, v.Pos}
+				}
+			}
 		}
 		if f.kind == "top" || f.kind == "body" {
 			if st := f.stmt; len(st) == 1 && isID(st[0], "component") {

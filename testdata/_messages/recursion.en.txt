@@ -1,0 +1,31 @@
+testdata/_messages/recursion.soyyo:2:20: error: `Node` never ends: every `Node` would need a `Node` in `next`  [let.endless]
+     2 | let Node = { next: Node }
+       |                    ^^^^
+  hint: let it stop: next?: Node, next: Node | null or next: [...Node]
+
+testdata/_messages/recursion.soyyo:3:25: error: `Order` never ends: every `Order` would need a `Customer` in `customer`  [let.endless]
+     3 | let Order = { customer: Customer }
+       |                         ^^^^^^^^
+  hint: let it stop: customer?: Customer, customer: Customer | null or customer: [...Customer]
+
+testdata/_messages/recursion.soyyo:5:5: error: `Rows` never ends: every `Rows` would need another one inside it  [let.endless_list]
+     5 | let Rows = [Rows]
+       |     ^^^^
+  hint: let the list be empty: [...Rows]
+
+testdata/_messages/recursion.soyyo:6:13: error: `total` has no value yet: it is still being defined here  [let.own_value]
+     6 | let total = total + 1
+       |             ^^^^^
+  hint: use another name for the new value; only a shape can mention itself, inside { } or [ ]
+
+testdata/_messages/recursion.soyyo:7:5: error: `Any` has no value yet: it is still being defined here  [let.own_value]
+     7 | let Any = Any | int
+       |     ^^^
+  hint: use another name for the new value; only a shape can mention itself, inside { } or [ ]
+
+testdata/_messages/recursion.soyyo:8:21: error: `Price` is only defined later, on line 9  [name.later]
+     8 | let Item = { price: Price }
+       |                     ^^^^^
+  hint: move it above this point; only shapes that mention each other can come in any order
+
+6 errors

@@ -394,6 +394,9 @@ func (x *index) stmts(b []lang.Stmt, e *env, f *lang.File, k *comp) {
 			if s.Step != nil {
 				v = x.step(s.Step, e, f)
 			} else {
+				if e.find(s.Name) == nil && lang.Cites(s.Val, s.Name) && x.reg.Types[s.Name] == "" { // let No = { filhos: [...No] }
+					x.define(e, s.Pos, s.Name)
+				}
 				v = x.eval(s.Val, e)
 			}
 			x.add(x.define(e, s.Pos, s.Name).val, v)

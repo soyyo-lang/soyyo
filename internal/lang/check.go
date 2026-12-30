@@ -286,6 +286,9 @@ type checker struct {
 	f    *File
 	seen map[*File]bool
 	out  []Problem
+
+	group *Group         // as definições que podem se citar neste ponto
+	later map[string]Pos // as que só aparecem depois
 }
 
 // CheckFile encontra erros sem executar nada: nomes, ações, campos e parâmetros inexistentes.
@@ -343,10 +346,25 @@ func (c *checker) file(f *File) {
 	for _, v := range f.Plugins {
 		c.expr(v.Val, top)
 	}
+	of := map[*VarDecl]*Group{}
+	for _, g := range Groups(f.Vars, c.isType) {
+		if g.Recursive {
+			c.recursion(g)
+		}
+		for _, v := range g.Vars {
+			of[v] = g
+		}
+	}
+	c.later = map[string]Pos{}
 	for _, v := range f.Vars {
+		c.later[v.Name] = v.Pos
+	}
+	for _, v := range f.Vars {
+		c.group = of[v]
 		c.expr(v.Val, top)
 		def(v.Pos, v.Name, symbol{})
 	}
+	c.group, c.later = nil, nil
 	c.meta(f.SuiteMeta, SuiteMeta, i18n.T("where.suite"), top)
 	names := map[string]bool{}
 	for _, k := range f.Components {
@@ -445,7 +463,12 @@ func (c *checker) stmts(b []Stmt, s *scope, inComp bool) {
 					sym.outputs = nil
 				}
 			} else {
+				if _, old := s.find(x.Name); !old && !c.isType(x.Name) && Cites(x.Val, x.Name) {
+					c.group = &Group{Vars: []*VarDecl{{Pos: x.Pos, Name: x.Name, Val: x.Val}}, Recursive: true}
+					c.recursion(c.group)
+				}
 				c.expr(x.Val, s)
+				c.group = nil
 			}
 			s.vars[x.Name] = sym
 		case *Step:
@@ -593,6 +616,8 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 	return outputs
 }
 
+func (c *checker) isType(name string) bool { return c.reg.Types[name] != "" }
+
 func (c *checker) expr(e Expr, s *scope) {
 	switch x := e.(type) {
 	case *Lit:
@@ -613,7 +638,11 @@ func (c *checker) expr(e Expr, s *scope) {
 		if ok && sym.mod != nil {
 			c.err(x.Pos, "module.as_value", "name", x.Name)
 		}
-		if ok || c.reg.Types[x.Name] != "" {
+		if ok || c.isType(x.Name) || c.group != nil && c.group.Recursive && c.group.has(x.Name) {
+			return
+		}
+		if p, ok := c.later[x.Name]; ok {
+			c.err(x.Pos, "name.later", "name", x.Name, "line", p.Line)
 			return
 		}
 		opts := s.names()

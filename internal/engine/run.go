@@ -209,19 +209,20 @@ func (e *Engine) module(f *lang.File) (*Module, error) {
 		m.uses[u.As] = d
 	}
 	env := &Env{vars: map[string]any{}, mod: m, eng: e}
-	for _, v := range f.Vars {
-		if v.Override {
-			if o, ok := e.opt.Vars[v.Name]; ok {
-				e.used[v.Name] = true
-				m.vars[v.Name] = o
-				continue
+	for _, g := range lang.Groups(f.Vars, isTypeName) {
+		err := define(g, func(n string, v any) { m.vars[n] = v }, func(v *lang.VarDecl) (any, error) {
+			if v.Override {
+				if o, ok := e.opt.Vars[v.Name]; ok {
+					e.used[v.Name] = true
+					return o, nil
+				}
 			}
-		}
-		x, err := env.with(newDice(&e.modRandom, e.seed, "let", place(f.Path), v.Name)).eval(v.Val)
+			x, err := env.with(newDice(&e.modRandom, e.seed, "let", place(f.Path), v.Name)).eval(v.Val)
+			return x, wrap(v.Pos, err)
+		})
 		if err != nil {
-			return nil, wrap(v.Pos, err)
+			return nil, err
 		}
-		m.vars[v.Name] = x
 	}
 	e.mods[f] = m
 	return m, nil
@@ -811,12 +812,12 @@ func (x *run) stmts(b []lang.Stmt, env *Env, n *node) (ret any, returned bool, e
 				env.vars[s.Name] = v
 				continue
 			}
-			v, err := env.eval(s.Val)
-			if err != nil {
+			_, old := env.lookup(s.Name)
+			g := &lang.Group{Vars: []*lang.VarDecl{{Pos: s.Pos, Name: s.Name, Val: s.Val}}, Recursive: !old && !isTypeName(s.Name) && lang.Cites(s.Val, s.Name)}
+			if err := define(g, func(n string, v any) { env.vars[n] = v }, func(v *lang.VarDecl) (any, error) { return env.eval(v.Val) }); err != nil {
 				inline("let", s.Name, []Failure{toFailure(s.Pos, err)}, 0)
 				return nil, false, errStop
 			}
-			env.vars[s.Name] = v
 		case *lang.Step:
 			if _, err := x.step(s, env, n); err != nil {
 				return nil, false, err

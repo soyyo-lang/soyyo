@@ -16,6 +16,7 @@ type sym struct {
 	action []string
 	path   string // módulo: caminho do use
 	pos    lang.Pos
+	self   bool // ainda está sendo definido: só uma forma pode citar a si mesma
 }
 
 // frame é um bloco aberto. O contexto do cursor é a pilha de frames mais a instrução em andamento.
@@ -189,6 +190,9 @@ func (s *scan) visible() (o []sym) {
 		for j := len(s.frames[i].vars) - 1; j >= 0; j-- {
 			o = append(o, s.frames[i].vars[j])
 		}
+		if v := s.own(i); v != nil {
+			o = append(o, *v)
+		}
 	}
 	if len(s.frames) > 1 && s.frames[1].name != "component" {
 		o = append(o, s.suite...)
@@ -196,7 +200,22 @@ func (s *scan) visible() (o []sym) {
 	for j := len(s.frames[0].vars) - 1; j >= 0; j-- {
 		o = append(o, s.frames[0].vars[j])
 	}
+	if v := s.own(0); v != nil {
+		o = append(o, *v)
+	}
 	return
+}
+
+// own é o nome que está sendo definido, visto de dentro de { } ou [ ]: let No = { filhos: [...| ] }.
+func (s *scan) own(i int) *sym {
+	f := s.frames[i]
+	if i+1 >= len(s.frames) || f.kind != "top" && f.kind != "body" || len(f.stmt) < 3 || !isID(f.stmt[0], "let") || !isID(f.stmt[1]) || !isOp(f.stmt[2], "=") {
+		return nil
+	}
+	if k := s.frames[i+1].kind; k != "object" && k != "list" {
+		return nil
+	}
+	return &sym{name: f.stmt[1].Text, kind: "let", pos: f.stmt[1].Pos, self: true}
 }
 
 func (s *scan) find(n string) *sym {
@@ -238,7 +257,7 @@ func at(src string, off int, whole bool) *point {
 		p.idx = len(p.chain) - 1
 		p.start = end - len(p.chain[p.idx])
 	}
-	p.dotted = begin > 0 && src[begin-1] == '.'
+	p.dotted = begin > 0 && src[begin-1] == '.' && !strings.HasSuffix(src[:begin], "...")
 	p.call = strings.HasPrefix(src[end:], "(")
 	head := src[:begin]
 	toks, open := lang.LexTolerant(head, lang.Pos{Line: 1, Col: 1})

@@ -28,7 +28,7 @@ func (c oneOfC) String() string {
 
 func (c oneOfC) match(v any, at string, m *matcher) {
 	for _, x := range c.items {
-		if accepts(x, v) {
+		if len(m.try(x, v, at)) == 0 {
 			return
 		}
 	}

@@ -20,7 +20,7 @@ type secretC struct {
 func (c secretC) String() string { return "secret(" + Repr(c.x) + ")" }
 
 func (c secretC) match(v any, at string, m *matcher) {
-	if d, _ := Match(c.x, v, at, m.pos); len(d) > 0 { // as dicas de d podem conter o valor
+	if len(m.try(c.x, v, at)) > 0 { // as dicas de d podem conter o valor
 		m.fail(at, c.String(), i18n.T("got.secret", "what", describe(v)))
 	}
 }
@@ -97,6 +97,8 @@ func hasSecret(s any) bool {
 	switch x := s.(type) {
 	case secretC:
 		return true
+	case refC:
+		return x.to.secret
 	case andC:
 		return hasSecret(x.a) || hasSecret(x.b)
 	case orC:
@@ -139,6 +141,8 @@ func reveal(s, v any) (lost bool) {
 	switch x := s.(type) {
 	case secretC:
 		return x.mark(v)
+	case refC:
+		return reveal(x.to.v, v)
 	case andC:
 		a, b := reveal(x.a, v), reveal(x.b, v)
 		return a || b

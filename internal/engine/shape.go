@@ -33,6 +33,26 @@ type matcher struct {
 	pos lang.Pos
 	out []Mismatch
 	n   int // comparações feitas
+	// O que cada forma que se cita já disse de cada valor. Sem isso, em Soma | Conta, as duas desceriam até o fim em cada
+	// nível, e o trabalho dobraria a cada um.
+	seen  map[seenKey][]Mismatch
+	first bool // só interessa se o valor serve: para na primeira diferença
+}
+
+type seenKey struct {
+	to *refTo
+	at string
+	v  uintptr
+}
+
+// try compara à parte, sem juntar as diferenças às de m.
+func (m *matcher) try(shape, v any, at string) []Mismatch {
+	if m.seen == nil {
+		m.seen = map[seenKey][]Mismatch{}
+	}
+	x := &matcher{pos: m.pos, seen: m.seen, first: m.first}
+	x.match(shape, v, at)
+	return x.out
 }
 
 func (m *matcher) fail(at, want string, got string) {
@@ -73,6 +93,9 @@ func clip(s string, n int) string {
 }
 
 func (m *matcher) match(shape, v any, at string) {
+	if m.first && len(m.out) > 0 {
+		return
+	}
 	n := len(m.out)
 	m.compare(shape, v, at)
 	for i := n; i < len(m.out); i++ { // quem está mais dentro já marcou o seu
@@ -298,20 +321,45 @@ type orC struct{ a, b any }
 
 func (c orC) String() string { return Repr(c.a) + " | " + Repr(c.b) }
 func (c orC) match(v any, at string, m *matcher) {
-	if x, _ := Match(c.a, v, at, m.pos); len(x) == 0 {
+	a := m.try(c.a, v, at)
+	if len(a) == 0 {
 		return
 	}
-	if x, _ := Match(c.b, v, at, m.pos); len(x) == 0 {
+	b := m.try(c.b, v, at)
+	if len(b) == 0 {
 		return
 	}
-	m.fail(at, c.String(), got(v))
+	// Em No | null, um objeto só podia ser No: o que importa é o campo errado lá dentro.
+	switch x, y := sameKind(c.a, v), sameKind(c.b, v); {
+	case x && !y && c.b == nil:
+		m.out = append(m.out, a...)
+	case y && !x && c.a == nil:
+		m.out = append(m.out, b...)
+	default:
+		m.fail(at, c.String(), got(v))
+	}
+}
+
+// sameKind diz se a forma e o valor são os dois objetos, ou as duas listas.
+func sameKind(s, v any) bool {
+	for _, p := range conj(s) {
+		switch p.(type) {
+		case *Object:
+			_, ok := v.(*Object)
+			return ok
+		case []any, openList:
+			_, ok := v.([]any)
+			return ok
+		}
+	}
+	return false
 }
 
 type notC struct{ x any }
 
 func (c notC) String() string { return "!" + Repr(c.x) }
 func (c notC) match(v any, at string, m *matcher) {
-	if x, _ := Match(c.x, v, at, m.pos); len(x) == 0 {
+	if x := m.try(c.x, v, at); len(x) == 0 {
 		m.fail(at, c.String(), got(v))
 	}
 }
@@ -363,7 +411,7 @@ func (c lenC) match(v any, at string, m *matcher) {
 		m.fail(at, c.String(), got(v))
 		return
 	}
-	if x, _ := Match(c.x, n, at, m.pos); len(x) > 0 {
+	if x := m.try(c.x, n, at); len(x) > 0 {
 		m.fail(at, c.String(), i18n.T("got.size", "n", n, "value", got(v)))
 	}
 }
@@ -372,19 +420,21 @@ type containsC struct{ x any }
 
 func (c containsC) String() string { return "contains(" + Repr(c.x) + ")" }
 func (c containsC) match(v any, at string, m *matcher) {
-	if !containsVal(v, c.x) {
+	if !m.contains(v, c.x) {
 		m.fail(at, c.String(), got(v))
 	}
 }
 
-func containsVal(v, x any) bool {
+func containsVal(v, x any) bool { return (&matcher{}).contains(v, x) }
+
+func (m *matcher) contains(v, x any) bool {
 	switch h := v.(type) {
 	case string:
 		s, ok := x.(string)
 		return ok && strings.Contains(h, s)
 	case []any:
 		for _, e := range h {
-			if d, _ := Match(x, e, "", lang.Pos{}); len(d) == 0 {
+			if len(m.try(x, e, "")) == 0 {
 				return true
 			}
 		}

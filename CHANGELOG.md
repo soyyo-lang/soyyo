@@ -2,8 +2,15 @@
 
 ## Não lançado
 
+**Novidades:**
+
+- Uma forma pode citar a si mesma, como em `let Categoria = { nome: string, filhas: [...Categoria] }`, para categorias, comentários, menus e pastas. Duas formas também podem citar uma à outra, em qualquer ordem. A falha mostra o caminho inteiro, `fake` para depois de poucos níveis, e `soyyo check` acusa uma forma que nunca terminaria
+- Um nome usado antes da sua definição diz em que linha ela está, em vez de "não foi definido"
+- Em `Endereco | null`, a falha mostra o campo errado dentro do endereço, e não a forma e o valor inteiros
+
 **Correções:**
 
+- Editores: depois de `...`, como em `[...Pedido]`, voltam as sugestões, a ajuda e o "ir até a definição"
 - `fake` podia travar em uma forma com muitas alternativas que se contradizem, como uma condição para cada valor de `type`. Agora descarta cedo as combinações que não servem e, se não achar um valor, dá erro. Nessas formas, uma semente guardada da versão anterior pode criar outros dados
 
 ## 0.7.0 (2026-12-29)

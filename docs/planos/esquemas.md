@@ -1,6 +1,6 @@
 # Plano: JSON Schema e OpenAPI
 
-Situação: planejado, nada implementado. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: etapa 0 pronta; o resto está planejado. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 ## Objetivo
 
@@ -42,14 +42,15 @@ Cada uma é útil sozinha e pode sair em uma versão própria.
 let Categoria = { nome: string, filhas: [...Categoria] }
 ```
 
-- Sem sintaxe nova. Hoje é erro: o nome ainda não existe quando o valor é calculado.
+- Sem sintaxe nova. Antes era erro: o nome ainda não existia quando o valor era calculado.
 - Só para formas. `let x = x + 1` continua sendo erro.
 - Duas formas podem citar uma à outra.
 - A falha mostra o caminho inteiro: `filhas[0].filhas[2].nome`.
 - `fake` limita a profundidade e termina com listas vazias, campos opcionais ausentes ou `null`.
 - Recursão sem saída, como `let No = { proximo: No }`, é erro no `check`, com a dica de usar `proximo?: No` ou `No | null`.
 - Mensagens e `log` mostram o nome da forma, e não o conteúdo, para não repetir sem fim.
-- Conferir também o verificador (`shapeFields`), o rename (`index.eval`) e `reveal`, que percorrem formas.
+- Vale também para um `let` dentro de um cenário, que só pode citar a si mesmo.
+- Quem percorre uma forma não entra em `refC` sem um valor que acompanhe a descida, ou não termina. A etapa 1 usa a mesma peça para `$ref`.
 
 ## Etapa 1: JSON Schema
 

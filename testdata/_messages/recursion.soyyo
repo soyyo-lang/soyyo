@@ -1,0 +1,9 @@
+# Shapes that mention themselves in ways that cannot work.
+let Node = { next: Node }
+let Order = { customer: Customer }
+let Customer = { orders: [Order] }
+let Rows = [Rows]
+let total = total + 1
+let Any = Any | int
+let Item = { price: Price }
+let Price = number

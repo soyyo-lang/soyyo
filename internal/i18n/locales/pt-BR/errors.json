@@ -179,6 +179,22 @@
     "message": "`{name}` não foi definido",
     "hint": "defina com let, ou coloque entre aspas se for texto"
   },
+  "name.later": {
+    "message": "`{name}` só é definido depois, na linha {line}",
+    "hint": "passe a definição para antes deste ponto; só formas que se citam podem vir em qualquer ordem"
+  },
+  "let.own_value": {
+    "message": "`{name}` ainda não tem valor: está sendo definido aqui",
+    "hint": "use outro nome para o novo valor; só uma forma pode citar a si mesma, dentro de { } ou [ ]"
+  },
+  "let.endless": {
+    "message": "`{name}` nunca termina: todo `{name}` precisaria de um `{to}` em `{field}`",
+    "hint": "deixe parar: {field}?: {to}, {field}: {to} | null ou {field}: [...{to}]"
+  },
+  "let.endless_list": {
+    "message": "`{name}` nunca termina: todo `{name}` precisaria de outro dentro dele",
+    "hint": "deixe a lista ser vazia: [...{name}]"
+  },
   "function.unknown": {
     "message": "não existe a função `{name}`",
     "hint": "`soyyo docs` lista as funções; uma ação como http é chamada com { }, não com ( )"
@@ -366,6 +382,10 @@
   "fake.not_object": {
     "message": "`{shape}`{where} não é um objeto, então não tem campos para fixar",
     "hint": "para usar um valor fixo, escreva o próprio valor no lugar de fake(...)"
+  },
+  "fake.endless": {
+    "message": "`{shape}` nunca termina: todo valor pede outro dentro dele",
+    "hint": "deixe parar: aceite uma lista vazia, null ou um campo ausente, ou fixe o valor: fake(Forma, { campo: valor })"
   },
   "fake.too_big": {
     "message": "o tamanho pedido{where} passa de {max}",

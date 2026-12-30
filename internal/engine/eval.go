@@ -253,6 +253,11 @@ func (e *Env) object(fs []*lang.Field) (*Object, error) {
 }
 
 func get(p lang.Pos, v any, k string) (any, error) {
+	r, err := member(p, v, k)
+	return unref(r), err
+}
+
+func member(p lang.Pos, v any, k string) (any, error) {
 	miss := func(code string, kv ...any) *evalErr { return &evalErr{p, i18n.E(code, kv...), true} }
 	switch x := v.(type) {
 	case *Module:

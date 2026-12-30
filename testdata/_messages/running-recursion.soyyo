@@ -1,0 +1,19 @@
+# Failures deep inside a shape that mentions itself.
+suite "Recursion" { serial: true }
+
+let Category = { name: string, children: [...Category] }
+let Comment = { text: string, reply: Comment | null }
+let Pair = { items: [...Pair] & len(2) }
+
+scenario "in a list" {
+  let books = { name: "Books", children: [{ name: "Fiction", children: [{ name: 7, children: "none" }] }] }
+  check books is Category
+}
+
+scenario "in a chain" {
+  check { text: "a", reply: { text: "b", reply: { txt: "c", reply: null } } } is Comment
+}
+
+scenario "never ends" {
+  log fake(Pair)
+}

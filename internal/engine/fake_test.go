@@ -33,14 +33,12 @@ func value(t testing.TB, src string, seed int) (any, error) {
 	e := New(Options{Seed: fmt.Sprint(seed, "@2026-12-29")})
 	m := &Module{File: f, vars: map[string]any{}, uses: map[string]*Module{}}
 	env := &Env{vars: map[string]any{}, mod: m, eng: e, dice: newDice(&atomic.Bool{}, src, fmt.Sprint(seed))}
-	var v any
-	for _, l := range f.Vars {
-		if v, err = env.eval(l.Val); err != nil {
+	for _, g := range lang.Groups(f.Vars, isTypeName) {
+		if err := define(g, func(n string, v any) { m.vars[n] = v }, func(l *lang.VarDecl) (any, error) { return env.eval(l.Val) }); err != nil {
 			return nil, err
 		}
-		m.vars[l.Name] = v
 	}
-	return v, nil
+	return m.vars["x"], nil
 }
 
 // O contrato: fake(S) is S, para qualquer forma e semente.

@@ -314,6 +314,21 @@ scenario "formas" {
 }
 ```
 
+Uma forma pode citar a si mesma, para dados que se repetem dentro deles mesmos, em qualquer profundidade. Também pode citar outra que a cite de volta, em qualquer ordem:
+
+```soyyo
+let Categoria = { nome: string, filhas: [...Categoria] }
+let Comentario = { texto: string, resposta: Comentario | null }
+
+scenario "categorias dentro de categorias" {
+  let livros = { nome: "Livros", filhas: [{ nome: "Ficção", filhas: [{ nome: "Terror", filhas: [] }] }] }
+  check livros is Categoria
+  check fake(Comentario) is Comentario
+}
+```
+
+É preciso haver onde parar: uma lista que pode ser vazia, `| null` ou um campo opcional. `fake` cria poucos níveis e para.
+
 ## Dados falsos
 
 `fake(forma)` é o contrário de `is`: cria um valor que a forma aceita. A mesma forma cria o pedido e confere a resposta.

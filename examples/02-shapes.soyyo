@@ -2,6 +2,7 @@
 suite "Shapes"
 
 let Address = { city: string, zip: =~'^\d{5}$' }
+let Category = { name: string, children: [...Category] }  # a shape can mention itself
 let Customer = { id: uuid, name: len(>1), email: email, address: Address }
 
 scenario "types, ranges and alternatives" {
@@ -53,4 +54,11 @@ scenario "shapes are values you can combine" {
 
   check customer is Customer
   check customer is Customer + { name: "Ana", address: { city: "Recife" } }
+}
+
+scenario "data that repeats inside itself" {
+  let books = { name: "Books", children: [{ name: "Fiction", children: [{ name: "Horror", children: [] }] }] }
+
+  check books is Category  # at any depth
+  check fake(Category) is Category
 }

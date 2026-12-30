@@ -314,6 +314,21 @@ scenario "shapes" {
 }
 ```
 
+A shape can mention itself, for data that repeats inside itself at any depth. It can also mention another one that mentions it back, in any order:
+
+```soyyo
+let Category = { name: string, children: [...Category] }
+let Comment = { text: string, reply: Comment | null }
+
+scenario "categories inside categories" {
+  let books = { name: "Books", children: [{ name: "Fiction", children: [{ name: "Horror", children: [] }] }] }
+  check books is Category
+  check fake(Comment) is Comment
+}
+```
+
+It needs somewhere to stop: a list that can be empty, `| null` or an optional field. `fake` creates a few levels and stops.
+
 ## Fake data
 
 `fake(shape)` is the opposite of `is`: it creates a value that the shape accepts. The same shape creates the request and checks the answer.

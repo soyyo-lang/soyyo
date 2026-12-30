@@ -1,0 +1,22 @@
+✗ Recursion › in a list <...>
+    check books is Category  testdata/_messages/running-recursion.soyyo:10
+      books.children[0].children[0].name  line 4
+        expected  string
+        got       7
+      books.children[0].children[0].children  line 4
+        expected  [...Category]
+        got       "none"
+    <...>
+✗ Recursion › in a chain <...>
+    check { text: "a", reply: { text: "b", reply: { txt: "c", reply: null } } } is Comment  testdata/_messages/running-recursion.soyyo:14
+      reply.reply.text  line 5
+        expected  string
+        got       (no such field; there is: txt, reply)
+        hint      did you mean `txt`?
+    <...>
+✗ Recursion › never ends <...>
+    log fake(Pair)  testdata/_messages/running-recursion.soyyo:18
+      `Pair` never stops: every value asks for another one inside it
+        hint      let it end: accept an empty list, null or a missing field, or set the value: fake(Shape, { field: value })
+    <...>
+    same data again: soyyo run testdata/_messages/running-recursion.soyyo:17 --seed <...>
