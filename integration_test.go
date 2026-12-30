@@ -514,3 +514,33 @@ func FuzzLSPContext(f *testing.F) {
 		}
 	})
 }
+
+// O esquema muda fora do editor: os avisos do teste mudam junto. Um erro em um arquivo citado por $ref aparece no use.
+func TestLSPSchemaChanges(t *testing.T) {
+	c, uri := lspClient(t)
+	dir := filepath.Dir(strings.TrimPrefix(uri, "file://"))
+	write := func(name, s string) { os.WriteFile(filepath.Join(dir, name), []byte(s), 0o644) }
+	write("order.json", `{ "$defs": { "Item": { "type": "object", "properties": { "sku": { "$ref": "sku.json" } } } } }`)
+	write("sku.json", `{ "type": "string" }`)
+	_, d := c.open(uri, "use \"order.json\"\nlet o = fake(order.Item, { sku: \"a\" })\n")
+	if len(d) > 0 {
+		t.Fatal(d)
+	}
+	changed := func(name string) []any {
+		c.send(map[string]any{"method": "workspace/didChangeWatchedFiles", "params": obj{"changes": []any{obj{"uri": "file://" + filepath.ToSlash(filepath.Join(dir, name)), "type": 2}}}})
+		m := c.wait(func(m map[string]any) bool { return m["method"] == "textDocument/publishDiagnostics" })
+		return m["params"].(map[string]any)["diagnostics"].([]any)
+	}
+	write("order.json", `{ "$defs": { "Item": { "type": "object", "properties": { "code": { "$ref": "sku.json" } } } } }`)
+	if d := changed("order.json"); len(d) != 1 || d[0].(map[string]any)["code"] != "fake.unknown_field" {
+		t.Error(d)
+	}
+	write("sku.json", `{ "type": "strng" }`)
+	d = changed("sku.json")
+	if len(d) != 1 || d[0].(map[string]any)["code"] != "module.has_error" || !strings.Contains(d[0].(map[string]any)["message"].(string), "sku.json") {
+		t.Fatal(d)
+	}
+	if s := d[0].(map[string]any)["range"].(map[string]any)["start"].(map[string]any); s["character"] != 4. {
+		t.Error(s)
+	}
+}

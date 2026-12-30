@@ -358,6 +358,8 @@
   "lsp.param_required": "Parâmetro obrigatório",
   "lsp.param_optional": "Parâmetro opcional",
   "lsp.module": "módulo `{path}`",
+  "lsp.schema": "JSON Schema `{path}`",
+  "lsp.definitions": "definições",
   "lsp.replace_with": "Trocar por `{name}`",
   "lsp.run_file": "▶ rodar arquivo",
   "lsp.run": "▶ rodar",

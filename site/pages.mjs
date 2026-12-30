@@ -21,6 +21,7 @@ const sections = {
   rabbitmq: 'Messages in RabbitMQ',
   assertions: 'Assertions',
   'fake-data': 'Fake data',
+  'json-schema': 'JSON Schema',
   reuse: 'Reuse',
   'data-driven': 'One scenario, many inputs',
   parallelism: 'Parallelism',

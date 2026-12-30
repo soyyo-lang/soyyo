@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/soyyo-lang/soyyo/internal/i18n"
@@ -30,6 +31,48 @@ func (s *server) module(d *doc, v *sym) (*lang.File, string) {
 		return nil, p
 	}
 	return s.file(p), p
+}
+
+// schema abre o esquema por trás de um nome de módulo. nil quando é um arquivo Soyyo, ou não dá para ler.
+func (s *server) schema(d *doc, v *sym) *lang.Schema {
+	p := filepath.Join(filepath.Dir(d.path), filepath.FromSlash(v.path))
+	if v.kind != "module" || !lang.IsSchema(p) {
+		return nil
+	}
+	return lang.OpenSchema(p, s.read)
+}
+
+func aboutMD(a lang.About) string {
+	name := a.Name
+	if a.Optional {
+		name += "?"
+	}
+	md := "```soyyo\n" + name + ": " + a.Shape + "\n```"
+	if a.Doc != "" {
+		md += "\n" + a.Doc
+	}
+	return md
+}
+
+// shapeFields são os campos do segundo argumento de fake no ponto do cursor.
+func (s *server) shapeFields(d *doc, sc *scan) []lang.About {
+	f := sc.top()
+	if len(f.shape) == 0 || len(f.shape) > 2 {
+		return nil
+	}
+	v := sc.find(f.shape[0])
+	if v == nil || !slices.ContainsFunc(sc.frames[0].vars, func(t sym) bool { return t.name == v.name && t.pos == v.pos }) { // de um cenário, a forma só existe ao rodar
+		return nil
+	}
+	m := s.file(d.path)
+	if m == nil {
+		return nil
+	}
+	var e lang.Expr = &lang.Ident{Name: f.shape[0]}
+	if len(f.shape) == 2 {
+		e = &lang.Select{X: e, Name: f.shape[1]}
+	}
+	return lang.FieldsAt(m, e, f.at)
 }
 
 // component resolve `login` ou `auth.login` e diz em que arquivo está.
@@ -178,6 +221,11 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 			}
 			return t
 		}
+		for _, x := range s.shapeFields(d, p.scan) {
+			if x.Name == w {
+				return &targetInfo{aboutMD(x), x.Pos.File, x.Pos}
+			}
+		}
 		return nil
 	}
 	if p.actionPos() {
@@ -230,6 +278,12 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 		return nil
 	}
 	if v.kind == "module" {
+		if x := s.schema(d, v); x != nil {
+			if a, ok := x.Def(w); ok {
+				return &targetInfo{aboutMD(a), a.Pos.File, a.Pos}
+			}
+			return nil
+		}
 		m, path := s.module(d, v)
 		if m == nil {
 			return nil
@@ -244,6 +298,11 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 	return spec(s.outputs(d, p.scan, v.action), p.chain[0]+".")
 }
 
+const (
+	defsShown = 30
+	docsShown = 300 // em um contrato enorme, só os nomes
+)
+
 func codeLine(src string, n int) string {
 	l := strings.Split(src, "\n")
 	if n < 1 || n > len(l) {
@@ -253,6 +312,23 @@ func codeLine(src string, n int) string {
 }
 
 func (s *server) symTarget(d *doc, v *sym) *targetInfo {
+	if x := s.schema(d, v); x != nil {
+		a := x.Root(v.name)
+		md := i18n.T("lsp.schema", "path", v.path)
+		if a.Shape != "any" {
+			md += "\n" + aboutMD(a)
+		} else if a.Doc != "" {
+			md += "\n\n" + a.Doc
+		}
+		if l := x.Names(); len(l) > 0 {
+			more := ""
+			if len(l) > defsShown {
+				l, more = l[:defsShown], "…"
+			}
+			md += "\n\n" + i18n.T("lsp.definitions") + ": `" + strings.Join(l, "`, `") + "`" + more
+		}
+		return &targetInfo{md, a.Pos.File, lang.Pos{Line: 1, Col: 1}}
+	}
 	if v.kind == "module" {
 		m, path := s.module(d, v)
 		md := i18n.T("lsp.module", "path", v.path)
@@ -291,10 +367,12 @@ func (s *server) complete(d *doc, at0 position) any {
 	off := d.offset(at0)
 	p := at(d.text, off, false)
 	items := []*item{}
+	seen := map[string]bool{}
 	add := func(rank int, label string, kind int, detail, doc, insert string) {
-		if slices.ContainsFunc(items, func(i *item) bool { return i.Label == label }) {
+		if seen[label] {
 			return
 		}
+		seen[label] = true
 		x := &item{Label: label, Kind: kind, Detail: detail, Sort: fmt.Sprintf("%d%s", rank, label), insert: insert}
 		if doc != "" {
 			x.Doc = map[string]string{"kind": "markdown", "value": doc}
@@ -319,6 +397,7 @@ func (s *server) complete(d *doc, at0 position) any {
 	if p.inStr {
 		if f.kind == "top" && len(f.stmt) == 1 && isID(f.stmt[0], "use") {
 			s.completePath(d, p, off, add, 0, ".soyyo")
+			s.completePath(d, p, off, add, 0, ".json")
 		} else if q := strings.LastIndexAny(d.text[:off], "\"'\n") + 1; q > 0 {
 			head, typed := d.text[max(0, q-400):q-1], d.text[q:off]
 			switch {
@@ -358,6 +437,21 @@ func (s *server) complete(d *doc, at0 position) any {
 		if v == nil || p.idx != 1 || p.keyPos() {
 			return done()
 		}
+		if x := s.schema(d, v); x != nil {
+			if len(f.stmt) == 0 && p.actionPos() {
+				return done()
+			}
+			l := x.Names()
+			for _, n := range l {
+				doc := ""
+				if len(l) <= docsShown {
+					a, _ := x.Def(n)
+					doc = aboutMD(a)
+				}
+				add(1, n, kType, "", doc, "")
+			}
+			return done()
+		}
 		if v.kind == "module" {
 			m, _ := s.module(d, v)
 			if p.actionPos() {
@@ -377,7 +471,9 @@ func (s *server) complete(d *doc, at0 position) any {
 	}
 	exprs := func(rank int) {
 		for _, v := range p.visible() {
-			if v.kind == "module" {
+			if v.kind == "module" && lang.IsSchema(v.path) {
+				add(rank, v.name, kType, v.path, "", "")
+			} else if v.kind == "module" {
 				add(rank, v.name, kModule, v.path, "", "")
 			} else if v.kind != "plugin" {
 				kind := v.kind
@@ -414,7 +510,7 @@ func (s *server) complete(d *doc, at0 position) any {
 		}
 		comps("", s.file(d.path))
 		for _, v := range p.visible() {
-			if v.kind == "module" {
+			if v.kind == "module" && !lang.IsSchema(v.path) {
 				m, _ := s.module(d, &v)
 				comps(v.name+".", m)
 				add(2, v.name, kModule, v.path, "", "")
@@ -456,6 +552,11 @@ func (s *server) complete(d *doc, at0 position) any {
 			}
 			add(rank, x.Name, kField, x.Doc, "", ins)
 		}
+		for _, x := range s.shapeFields(d, p.scan) {
+			if !slices.Contains(f.keys, x.Name) {
+				add(1, key(x.Name), kField, "", aboutMD(x), key(x.Name)+": $0")
+			}
+		}
 	case f.kind == "params" || f.kind == "top" && !isID(f.stmt[0], "let", "var", "plugin", "scenario"):
 		if len(f.stmt) == 2 && isID(f.stmt[0], "use") {
 			add(1, "as", kKeyword, "", "", "")
@@ -477,6 +578,14 @@ func (s *server) complete(d *doc, at0 position) any {
 		}
 	}
 	return done()
+}
+
+// key é um nome de campo como se escreve: com aspas quando precisa.
+func key(n string) string {
+	if plainRE.MatchString(n) {
+		return n
+	}
+	return strconv.Quote(n)
 }
 
 var httpVerbs = []string{"get", "post", "put", "patch", "delete", "head", "options"}

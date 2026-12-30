@@ -158,12 +158,13 @@ func (c *checker) known(set *Object, shape Expr, f *File, s *scope) {
 
 type shapeField struct {
 	name string
+	at   *Field
 	val  Expr // nil quando veio de um caminho, como a.b
 	f    *File
 	s    *scope
 }
 
-// shapeFields diz os campos de uma forma quando dá para saber sem rodar.
+// shapeFields diz os campos de uma forma. false quando pode haver outros, que só dá para saber rodando.
 func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 	if depth > 20 {
 		return nil, false
@@ -180,7 +181,7 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 	case *Object:
 		var o []shapeField
 		for _, y := range x.Fields {
-			h := shapeField{y.Path[0], y.Val, f, s}
+			h := shapeField{y.Path[0], y, y.Val, f, s}
 			if len(y.Path) > 1 {
 				h.val = nil
 			}
@@ -205,15 +206,26 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 		switch x.Kind {
 		case "if": // um campo pode aparecer só em then
 			var o []shapeField
+			all := true
 			for _, y := range x.Args[1:] {
+				if id, ok := y.(*Ident); ok && id.Type && id.Name == "any" { // sem then ou sem else
+					continue
+				}
+				l, ok := shapeFields(y, f, s, depth+1)
+				o, all = append(o, l...), all && ok
+			}
+			return o, all
+		case "one":
+			var o []shapeField
+			for _, y := range x.Args {
 				l, _ := shapeFields(y, f, s, depth+1)
 				o = append(o, l...)
 			}
-			return o, true
+			return o, false
 		case "map":
 			return nil, x.Closed && len(x.Patterns) == 0
 		}
-		return nil, x.Kind != "one"
+		return nil, true
 	case *Select:
 		if id, ok := x.X.(*Ident); ok && !s.shadows(id.Name) {
 			for _, u := range f.Uses {
@@ -223,12 +235,12 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 			}
 		}
 	case *Binary:
-		if x.Op != "+" && x.Op != "&" {
+		if x.Op != "+" && x.Op != "&" && x.Op != "|" {
 			return nil, false
 		}
 		a, ok1 := shapeFields(x.L, f, s, depth+1)
 		b, ok2 := shapeFields(x.R, f, s, depth+1)
-		return append(a, b...), ok1 && ok2
+		return append(a, b...), ok1 && ok2 && x.Op != "|"
 	}
 	return nil, false
 }

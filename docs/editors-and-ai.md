@@ -69,6 +69,8 @@ The LSP follows the language of the editor (`locale`). To choose one, set `SOYYO
 
 - errors and warnings while you type, including those from imported modules that are not saved yet
 - completion by context: actions, components, fields, results of steps, variables, types, functions and paths in `use`; it works while the file is incomplete
+- in `fake(Order, { })`, the fields that the shape has
+- from a JSON Schema: names of definitions, fields, descriptions and the line where each one is; the errors in the test change as soon as the file of the schema changes
 - help on hover and go to definition, also across files
 - rename: variables, components, parameters, modules and fields, in every file of the open folder
 - quick fix for "did you mean", formatting and the list of symbols
@@ -83,8 +85,9 @@ Put the cursor on a name and use the rename command of the editor (F2 in VS Code
 - A field changes wherever the same data goes: `id` in `let Order = { id: int }` also changes in `fake(Order).id`, in `{ id: 1 }` given to `fake`, and in `r.body.id` when the `expect` of the step has `body: Order`. A field with the same name in another object stays as it is.
 - A field sent to an API, or received from it, is part of its contract: after the rename, the test only passes if the API uses the new name too.
 - A field that only the API knows can't be renamed: describe it in the `expect` first. The names of Soyyo, such as `status`, can't be renamed either.
+- A name that comes from a JSON Schema can't be renamed either: change it in the schema and in the tests that use it.
 - If the new name would change the meaning of a test or cause an error, nothing changes and the editor says where the problem is.
-- When you rename or move a `.soyyo` file or a folder in the file list of the editor, the paths in `use`, `file(...)`, `proto` and `multipart` are updated. This depends on the editor: VS Code does it. A `mv` in the terminal does not update anything.
+- When you rename or move a `.soyyo` file, a `.json` schema or a folder in the file list of the editor, the paths in `use`, `file(...)`, `proto` and `multipart` are updated. This depends on the editor: VS Code does it. A `mv` in the terminal does not update anything.
 - Renaming a `var` does not change the `--var name=...` in your scripts and in the CI.
 
 ## MCP

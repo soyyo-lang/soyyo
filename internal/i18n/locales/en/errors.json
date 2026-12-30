@@ -1267,6 +1267,10 @@
     "message": "`{name}` is a name that Soyyo or a plugin defines",
     "hint": "only names written in your files can change"
   },
+  "rename.schema": {
+    "message": "`{name}` comes from the schema `{file}`",
+    "hint": "change it there and in the tests that use it"
+  },
   "rename.outside": {
     "message": "`{name}` comes from outside: none of your files defines it",
     "hint": "describe it in the `expect` of the step first"

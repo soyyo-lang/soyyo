@@ -194,6 +194,31 @@ The `after` comes before the step that creates: if a file fails halfway, what it
 
 The three are ready in the example [Fixtures](/examples#fixtures), with a component to reuse in many scenarios.
 
+### Check against a JSON Schema
+
+If you already have the schema, there is no need to write the shape again.
+
+```json [stock.json]
+{
+  "type": "object",
+  "required": ["units"],
+  "properties": { "units": { "type": "integer", "minimum": 0 } }
+}
+```
+
+```soyyo
+use "stock.json" as stock
+
+scenario "the stock follows the schema" {
+  http {
+    get: "http://127.0.0.1:8099/stock"
+    expect { status: 200, body: stock }
+  }
+}
+```
+
+The same schema creates data with `fake(stock)`. More in [JSON Schema](/guide/json-schema).
+
 ### Data that never collides
 
 Scenarios run in parallel, so each one needs its own data.

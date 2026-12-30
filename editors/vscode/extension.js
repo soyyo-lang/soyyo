@@ -16,7 +16,7 @@ async function start() {
   client = new LanguageClient('soyyo', 'Soyyo', { command, args: lang === 'auto' ? ['lsp'] : ['lsp', '--lang', lang] }, {
     documentSelector: [{ language: 'soyyo' }],
     initializationOptions: { codeLens: true },
-    synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.soyyo') },
+    synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{soyyo,json}') },
   });
   try {
     await client.start();

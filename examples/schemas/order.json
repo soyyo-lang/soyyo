@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "NewOrder": {
+      "type": "object",
+      "description": "What the client sends",
+      "required": ["item", "quantity"],
+      "properties": {
+        "item": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "quantity": { "type": "integer", "minimum": 1, "maximum": 10 }
+      }
+    },
+    "Order": {
+      "type": "object",
+      "description": "What the API answers",
+      "required": ["id", "item", "quantity", "total", "status", "created_at"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 1 },
+        "item": { "type": "string", "minLength": 1 },
+        "quantity": { "type": "integer", "minimum": 1 },
+        "total": { "type": "number", "minimum": 0, "multipleOf": 0.01 },
+        "status": { "enum": ["new", "paid"] },
+        "created_at": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "Payment": {
+      "type": "object",
+      "required": ["method"],
+      "properties": { "method": { "enum": ["card", "cash"] }, "installments": { "type": "integer", "minimum": 1, "maximum": 12 } },
+      "if": { "properties": { "method": { "const": "card" } } },
+      "then": { "required": ["installments"] }
+    }
+  }
+}

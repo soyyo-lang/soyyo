@@ -178,6 +178,13 @@ func reason(cond any) string {
 					l = append(l, i18n.T("rule.is", "field", orThis(at), "shape", string(x)))
 				}
 			default:
+				if o, ok := p.(orC); ok { // "minimum" sem type vale para números, e o resto passa: isso não ajuda a entender
+					if n, ok := o.b.(notC); ok {
+						if _, ok := n.x.(typeC); ok {
+							p = o.a
+						}
+					}
+				}
 				l = append(l, i18n.T("rule.is", "field", orThis(at), "shape", clip(Repr(p), 80)))
 			}
 		}

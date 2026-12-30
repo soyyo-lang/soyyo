@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -29,6 +30,8 @@ type frame struct {
 	pend    []sym
 	keys    []string
 	stmt    []lang.Token
+	shape   []string // em fake(shape, { ... }): a forma, como em pedido.Item
+	at      []string // e o objeto dela em que o cursor está
 }
 
 type scan struct {
@@ -92,7 +95,7 @@ func (f *frame) end() {
 		f.vars = append(f.vars, v)
 	case f.kind == "top" && isID(s[0], "use") && len(s) >= 2 && s[1].Kind == lang.STRING:
 		p := strings.Trim(s[1].Text, `"'`)
-		v := sym{name: strings.TrimSuffix(p[strings.LastIndexByte(p, '/')+1:], ".soyyo"), kind: "module", path: p, pos: s[1].Pos}
+		v := sym{name: strings.TrimSuffix(path.Base(p), path.Ext(p)), kind: "module", path: p, pos: s[1].Pos}
 		if len(s) >= 4 && isID(s[2], "as") {
 			v.name, v.pos = s[3].Text, s[3].Pos
 		}
@@ -110,7 +113,17 @@ func (f *frame) open(br string) *frame {
 		if br == "(" && f.kind == "top" && len(s) > 0 && isID(s[0], "component") {
 			n.kind = "params"
 		}
+		if br == "(" && len(s) > 0 && isID(s[len(s)-1], "fake") {
+			n.name = "fake"
+		}
 		return n
+	}
+	switch {
+	case f.shape == nil:
+	case f.kind == "paren" && len(s) == 0:
+		n.shape = f.shape
+	case f.kind == "object" && len(s) == 2 && isOp(s[1], ":"):
+		n.shape, n.at = f.shape, append(slices.Clone(f.at), strings.Trim(s[0].Text, `"'`))
 	}
 	switch f.kind {
 	case "top":
@@ -144,6 +157,18 @@ func (f *frame) open(br string) *frame {
 	return n
 }
 
+// dots lê um nome com pontos, como pedido.Item. nil para qualquer outra coisa.
+func dots(s []lang.Token) (o []string) {
+	for i, t := range s {
+		if i%2 == 0 && t.Kind == lang.IDENT {
+			o = append(o, t.Text)
+		} else if i%2 == 0 || !isOp(t, ".") {
+			return nil
+		}
+	}
+	return
+}
+
 func scanTokens(toks []lang.Token) *scan {
 	sc := &scan{frames: []*frame{{kind: "top"}}}
 	for i, t := range toks {
@@ -156,6 +181,9 @@ func scanTokens(toks []lang.Token) *scan {
 				f.end()
 			}
 		case isOp(t, ","):
+			if f.name == "fake" && f.shape == nil {
+				f.shape = dots(f.stmt)
+			}
 			f.end()
 		case isOp(t, "{", "[", "("):
 			sc.frames = append(sc.frames, f.open(t.Text))

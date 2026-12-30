@@ -42,7 +42,7 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 		return nil, bad
 	}
 	t := &translator{read: read, names: map[string]string{}, taken: map[string]bool{}, unsure: map[string]*unsure{}, weak: map[string]bool{}}
-	t.out = &File{Path: up, Name: u.As, Root: u.As, doc: doc}
+	t.out = &File{Path: up, Name: u.As, Root: u.As, doc: doc, nodes: map[Pos]node{}}
 	root := doc.root()
 	if d := t.sniff(u, root); d != nil {
 		return nil, d
@@ -90,7 +90,7 @@ func (f *File) Leftovers(read func(string) ([]byte, error)) (out []Problem) {
 			continue
 		}
 		t := &translator{read: read, names: map[string]string{}, taken: map[string]bool{}, unsure: map[string]*unsure{}, weak: map[string]bool{}}
-		t.out = &File{Path: u.Mod.Path, Name: u.As, Root: u.Mod.Root}
+		t.out = &File{Path: u.Mod.Path, Name: u.As, Root: u.Mod.Root, nodes: map[Pos]node{}}
 		root := u.Mod.doc.root()
 		bad := map[string]bool{}
 		var first *Diag
@@ -1047,6 +1047,7 @@ func (t *translator) object(n node, has map[string]member) Expr {
 				add(f.name, n.at(f.key), false, typ(n.at(f.key), "absent"))
 				continue
 			}
+			t.out.nodes[n.at(f.key)] = f.val
 			add(f.name, n.at(f.key), !must, val)
 		}
 	}

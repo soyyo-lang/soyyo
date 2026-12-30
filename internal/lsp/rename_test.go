@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -119,6 +120,69 @@ func TestRename(t *testing.T) {
 	}
 }
 
+const orderSchema = `{
+  "description": "An order",
+  "type": "object",
+  "required": ["id", "status"],
+  "properties": {
+    "id": { "type": "integer", "description": "The number of the order" },
+    "status": { "enum": ["NEW", "PAID"] },
+    "customer": { "type": "object", "properties": { "name": { "type": "string" }, "e-mail": { "type": "string" } } },
+    "items": { "type": "array", "items": { "$ref": "#/$defs/Item" } }
+  },
+  "if": { "properties": { "status": { "const": "PAID" } } },
+  "then": { "required": ["paid_at"], "properties": { "paid_at": { "type": "string", "format": "date-time" } } },
+  "$defs": {
+    "Item": { "type": "object", "description": "One line", "required": ["sku"], "properties": { "sku": { "type": "string" }, "price": { "type": "number", "minimum": 0 } } },
+    "Pay": { "oneOf": [{ "type": "object", "properties": { "card": { "type": "string" } } }, { "type": "object", "properties": { "pix": { "type": "string" } } }] },
+    "not-a-name": {}
+  }
+}`
+
+// O que vem do esquema não pode ser trocado só nos testes: eles passariam a conferir outro campo.
+func TestRenameSchema(t *testing.T) {
+	for src, want := range map[string]string{
+		"let o = fake(order, { i|d: 1 })\n":                      "`id` comes from the schema `order.json`",
+		"let o = fake(order)\nlet i = o.i|d\n":                   "`id` comes",
+		"let o = fake(order.It|em)\n":                            "`Item` comes",
+		"let o = fake(order, { paid|_at: \"x\" })\n":             "`paid_at` comes",
+		"let o = fake(order, { customer: { na|me: \"x\" } })\n":  "`name` comes",
+		"let o = fake(order.Pay, { pi|x: \"x\" })\n":             "`pix` comes",
+		"let o = fake(order).items\nlet s = o[0].sk|u\n":         "`sku` comes",
+		"let P = order & { i|d: >5 }\n":                          "`id` comes",
+		"let o = fake(ord|er)\n":                                 "",
+		"let o|o = fake(order)\n":                                "",
+		"let o = fake(order)\nlet n = { id: 1, ot|her: o.id }\n": "",
+	} {
+		s, dir := project(t, map[string]string{"order.json": orderSchema})
+		src = "use \"order.json\" as order\n" + src
+		i := strings.Index(src, "|")
+		p := filepath.Join(dir, "t.soyyo")
+		d := &doc{uri: toURI(p), path: p, text: src[:i] + src[i+1:]}
+		s.docs[d.uri] = d
+		res, err := s.rename(d, d.pos(i), "novo")
+		if want == "" {
+			if err != nil {
+				t.Errorf("%s: %v", src, explain(err))
+			} else if got := apply(t, s, dir, res); len(got) != 1 {
+				t.Errorf("%s: mudou %v", src, got)
+			}
+		} else if err == nil || !strings.HasPrefix(err.Error(), want) {
+			t.Errorf("%s: %v", src, err)
+		}
+	}
+}
+
+func TestMoveSchema(t *testing.T) {
+	files := map[string]string{"schemas/order.json": orderSchema, "a.soyyo": "use \"schemas/order.json\"\nlet o = fake(order.Item)\n", "b.soyyo": "use \"schemas/order.json\" as x\nlet o = fake(x)\n"}
+	s, dir := project(t, files)
+	got := apply(t, s, dir, s.moveFiles(map[string]string{filepath.Join(dir, "schemas/order.json"): filepath.Join(dir, "api/pedido.json")}))
+	want := map[string]string{"a.soyyo": "use \"api/pedido.json\"\nlet o = fake(pedido.Item)\n", "b.soyyo": "use \"api/pedido.json\" as x\nlet o = fake(x)\n"}
+	if !maps.Equal(got, want) {
+		t.Errorf("deu %q", got)
+	}
+}
+
 func TestMoveFiles(t *testing.T) {
 	files := map[string]string{
 		"lib/auth.soyyo":  "let A = { a: 1 }\ncomponent login() { log 1 }\n",
@@ -183,7 +247,7 @@ func TestRenameEverything(t *testing.T) {
 	done, n := map[*name]bool{}, 0
 	for a, m := range x.names {
 		g := m.root()
-		if done[g] || !g.declared || g.owned {
+		if done[g] || !g.declared || g.owned || slices.ContainsFunc(g.at, func(a site) bool { return lang.IsSchema(a.path) }) {
 			continue
 		}
 		done[g] = true
@@ -196,4 +260,68 @@ func TestRenameEverything(t *testing.T) {
 		t.Errorf("só %d nomes", n)
 	}
 	t.Log(n, "nomes")
+}
+
+func TestSchemaInEditor(t *testing.T) {
+	const use = "use \"schemas/order.json\"\nuse \"lib.soyyo\" as lib\nlet Plain = { id: int, sub?: { x: 1 } }\n"
+	for _, x := range []struct{ src, has, not, hover, def string }{
+		{"let o = fake(order.|)\n", "Item Pay", "not-a-name", "", ""},
+		{"let o = fake(order.It|em)\n", "Item", "", "One line", "order.json:14:5"},
+		{"let o = fake(or|der)\n", "order", "", "An order", "order.json:1:1"},
+		{"let o = fake(order, { | })\n", "id status customer items paid_at", "name", "", ""},
+		{"let o = fake(order, { id: 1, | })\n", "status", "id", "", ""},
+		{"let o = fake(order, { customer: { | } })\n", "name \"e-mail\"", "id", "", ""},
+		{"let o = fake(order, { i|d: 1 })\n", "id", "", "The number of the order", "order.json:6:5"},
+		{"let o = fake(order.Item, { pr|ice: 1 })\n", "price", "", "price?: number & >=0", ""},
+		{"let o = fake(order.Pay, { | })\n", "card pix", "", "", ""},
+		{"let o = fake(Plain, { s|ub: { x: 1 } })\n", "sub", "", "sub?: { x: 1 }", "t.soyyo:3:24"},
+		{"let o = fake(lib.Order, { | })\n", "id", "", "", ""},
+		{"scenario \"a\" {\n  let Plain = { y: 1 }\n  let o = fake(Plain, { | })\n}\n", "", "id", "", ""},
+		{"scenario \"a\" {\n  http { post: \"/\", body: fake(order, { | }) }\n}\n", "id status", "headers", "", ""},
+		{"scenario \"a\" {\n  order.|\n}\n", "", "Item", "", ""},
+		{"scenario \"a\" {\n  |\n}\n", "http", "order", "", ""},
+		{"scenario \"a\" {\n  check 1 is |\n}\n", "order int", "", "", ""},
+	} {
+		s, dir := project(t, map[string]string{"schemas/order.json": orderSchema, "lib.soyyo": "use \"schemas/order.json\" as o\nlet Order = o & { extra: 1 }\n"})
+		src := use + x.src
+		i := strings.Index(src, "|")
+		p := filepath.Join(dir, "t.soyyo")
+		d := &doc{uri: toURI(p), path: p, text: src[:i] + src[i+1:]}
+		s.docs[d.uri] = d
+		var got []string
+		for _, y := range s.complete(d, d.pos(i)).(map[string]any)["items"].([]*item) {
+			got = append(got, y.Label)
+		}
+		for _, w := range strings.Fields(x.has) {
+			if !slices.Contains(got, w) {
+				t.Errorf("%q: faltou %s em %v", x.src, w, got)
+			}
+		}
+		for _, w := range strings.Fields(x.not) {
+			if slices.Contains(got, w) {
+				t.Errorf("%q: não devia ter %s", x.src, w)
+			}
+		}
+		if x.hover == "" {
+			continue
+		}
+		y := s.target(d, d.pos(i))
+		if y == nil || !strings.Contains(y.md, x.hover) {
+			t.Errorf("%q: ajuda %+v", x.src, y)
+			continue
+		}
+		if at := fmt.Sprintf("%s:%d:%d", filepath.Base(y.path), y.pos.Line, y.pos.Col); x.def != "" && at != x.def {
+			t.Errorf("%q: definição em %s, e devia ser %s", x.src, at, x.def)
+		}
+	}
+}
+
+func TestSchemaHover(t *testing.T) {
+	s, dir := project(t, map[string]string{"order.json": orderSchema})
+	d := &doc{uri: "file:///x", path: filepath.Join(dir, "t.soyyo"), text: "use \"order.json\"\nlet o = fake(order)\n"}
+	got := s.target(d, position{1, 14}).md
+	want := "JSON Schema `order.json`\n```soyyo\norder: {\n  id: int\n  status: \"NEW\" | \"PAID\"\n  customer?: object\n  items?: [...Item]\n}\n```\nAn order\n\ndefinitions: `Item`, `Pay`"
+	if got != want {
+		t.Errorf("deu\n%s", got)
+	}
 }

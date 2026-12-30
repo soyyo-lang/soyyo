@@ -1267,6 +1267,10 @@
     "message": "`{name}` é um nome definido pelo Soyyo ou por um plugin",
     "hint": "só dá para trocar nomes escritos nos seus arquivos"
   },
+  "rename.schema": {
+    "message": "`{name}` vem do esquema `{file}`",
+    "hint": "troque lá e nos testes que o usam"
+  },
   "rename.outside": {
     "message": "`{name}` vem de fora: nenhum dos seus arquivos o define",
     "hint": "descreva-o antes no `expect` do passo"

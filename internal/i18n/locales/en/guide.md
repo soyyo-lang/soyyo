@@ -386,6 +386,40 @@ Every run creates new data. When a scenario that uses random data fails, the fai
 
 A `fake` in a `let` outside the scenarios runs once, and every scenario sees the same value.
 
+## JSON Schema
+
+If your team already has a JSON Schema, bring it with `use`. It becomes a shape like any other: the name of the module is the whole schema, and after the dot comes a definition from `$defs` or `definitions`.
+
+```soyyo
+use "schemas/order.json" as order
+
+scenario "creates an order" {
+  let sent = fake(order.New, { quantity: 2 })
+
+  http {
+    post: "http://localhost:8080/orders"
+    body: sent
+    expect { status: 201, body: order & { quantity: 2 } }
+  }
+}
+```
+
+A failure shows the line of the schema and, when the rule depends on another field, why it applies:
+
+```
+body.installments  schemas/order.json:14
+  expected  the field, with any value
+  got       (no such field; there is: id, quantity, payment)
+  hint      this rule applies because `payment` is "card"
+```
+
+- Versions 4 to 2020-12 work, in `.json` files. A `$ref` can point to the same file or to another one on the disk, but nothing is downloaded from the internet.
+- Add what matters to the test with `&`, as in `order & { status: "paid" }`.
+- A field that the schema does not mention is accepted, unless it has `"additionalProperties": false`. One that is not in `required` may be missing.
+- `format` is checked for `uuid`, `email`, `date`, `date-time` and `uri`.
+- `soyyo check` warns about what will not be checked, such as `unevaluatedProperties` and regexes with `(?!...)`, about rules with a wrong name, such as `requried`, and about broken definitions that no test uses.
+- A schema generated from the code of the API changes together with it, mistakes included. It checks the format; what the API should do still goes in `expect` and `check`.
+
 ## Reuse
 
 ```soyyo

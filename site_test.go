@@ -17,6 +17,8 @@ import (
 
 var siteBlock = regexp.MustCompile("(?s)(?:<!-- (check|fails)(?:: (.*?))? -->\n)?```soyyo(?: \\[(.+?)\\])?\n(.*?)\n```")
 
+var siteJSON = regexp.MustCompile("(?s)```json \\[(.+?)\\]\n(.*?)\n```") // um arquivo que o código usa
+
 // O código das lições e receitas do site roda de verdade contra a loja de demonstração: quem copia não pode encontrar erro.
 // Antes de um bloco, <!-- check --> só verifica (precisa de um serviço que não temos aqui), e <!-- fails: texto --> exige a falha.
 func TestSite(t *testing.T) {
@@ -68,6 +70,9 @@ func TestSite(t *testing.T) {
 			}
 			if regexp.MustCompile("`[^`\n]*\\{\\{").Match(src) {
 				t.Errorf("%s: o VitePress apaga {{ }} de `código`; use <code v-pre>", page)
+			}
+			for _, m := range siteJSON.FindAllStringSubmatch(string(src), -1) {
+				os.WriteFile(filepath.Join(dir, m[1]), []byte(m[2]+"\n"), 0o644)
 			}
 			for i, m := range siteBlock.FindAllStringSubmatch(string(src), -1) {
 				b := block{page, m[1], m[2], m[3]}

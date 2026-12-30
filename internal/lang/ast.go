@@ -188,6 +188,7 @@ type File struct {
 	Members  []string
 	Warnings Diags
 	doc      *schemaDoc
+	nodes    map[Pos]node // onde está o esquema de cada campo, para o editor
 }
 
 func FindField(fs []*Field, name string) *Field {

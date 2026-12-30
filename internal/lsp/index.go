@@ -26,6 +26,7 @@ type index struct {
 	changed bool
 	reg     *lang.Registry
 	read    func(string) ([]byte, error)
+	schemas []*lang.File
 }
 
 type site struct {
@@ -110,6 +111,9 @@ func newIndex(paths []string, reg *lang.Registry, read func(string) ([]byte, err
 	// Um componente pode receber dados de um arquivo lido depois: repete até nada mais mudar.
 	for range 100 {
 		x.changed, x.paired = false, map[[2]*object]bool{}
+		for _, f := range x.schemas {
+			x.walk(f)
+		}
 		for _, p := range order {
 			x.walk(x.files[p])
 		}
@@ -141,7 +145,11 @@ func (x *index) file(path string) *lang.File {
 	x.files[path] = f
 	for _, u := range f.Uses {
 		if u.Path != "" {
-			u.Mod = x.file(target(path, u.Path))
+			if p := target(path, u.Path); !lang.IsSchema(p) {
+				u.Mod = x.file(p)
+			} else if u.Mod = f.UseSchema(u, p, x.read); u.Mod != nil {
+				x.schemas = append(x.schemas, u.Mod)
+			}
 		}
 	}
 	return f
@@ -522,15 +530,20 @@ func (x *index) called(st *lang.Step, e *env, f *lang.File) *comp {
 }
 
 // eval percorre uma expressão e devolve os objetos que ela pode valer.
-func (x *index) eval(e lang.Expr, s *env) []*object {
+func (x *index) eval(e lang.Expr, s *env) (out []*object) {
 	switch v := e.(type) {
 	case *lang.Interp:
 		for _, p := range v.Parts {
 			x.eval(p, s)
 		}
 	case *lang.Ident:
-		if b := s.find(v.Name); b != nil {
+		if b := s.find(v.Name); b != nil && !v.Type {
 			x.join(x.at(v.Pos, v.Name), b.name)
+			if b.mod != nil && b.mod.Root != "" {
+				if r := x.top(b.mod).vars[b.mod.Root]; r != nil {
+					return r.val.objs
+				}
+			}
 			return b.val.objs
 		}
 	case *lang.Select:
@@ -599,6 +612,25 @@ func (x *index) eval(e lang.Expr, s *env) []*object {
 			return nil
 		}
 		return append(slices.Clone(l), r...)
+	case *lang.Rule: // de um esquema
+		o := x.object(v)
+		for _, y := range v.Args {
+			r := x.eval(y, s)
+			if v.Kind == "if" || v.Kind == "one" {
+				out = append(out, r...)
+			} else if v.Kind == "items" {
+				x.add(o.items, r)
+			}
+		}
+		rest := x.eval(v.Rest, s)
+		for _, p := range v.Patterns {
+			x.eval(p.Val, s)
+		}
+		if v.Kind == "items" {
+			x.add(o.items, rest)
+			out = append(out, o)
+		}
+		return out
 	case *lang.Call:
 		var a [][]*object
 		for _, y := range v.Args {

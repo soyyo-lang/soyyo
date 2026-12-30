@@ -1,6 +1,6 @@
 # Plano: JSON Schema e OpenAPI
 
-Situação: etapa 0 pronta, e duas das três entregas da etapa 1; o resto está planejado. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: etapas 0 e 1 prontas; o resto está planejado. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 ## Objetivo
 
@@ -175,7 +175,7 @@ Medidas com contratos sintéticos, em uma máquina modesta na nuvem:
 
 1. **O básico (pronta):** leitor, `use`, tipos, campos, listas, `allOf`, `anyOf`, `not`, `$ref` e recursão, com os erros na linha do esquema. O que ainda não vira forma gera aviso.
 2. **As formas internas (pronta):** `if`, `oneOf` exato, mapas, `uniqueItems`, `multipleOf`, `contains` com limites e `dependentRequired`. Também o aviso, no `soyyo check`, de definições quebradas que ninguém usa.
-3. **Editor, guia, exemplo e site.** Até lá, o editor mostra os erros, mas não sugere nomes nem vai até a definição.
+3. **Editor, guia, exemplo e site (pronta):** nomes, campos, descrições e definição, recusa de renomear, e os erros mudam quando o arquivo do esquema muda.
 
 Diferenças em relação ao planejado:
 

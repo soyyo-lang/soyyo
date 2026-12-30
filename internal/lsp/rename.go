@@ -80,6 +80,9 @@ func (s *server) under(d *doc, p position) (*index, *name, rng, error) {
 		if d.text[from] == '"' || d.text[from] == '\'' {
 			r = rng{d.pos(from + 1), d.pos(to - 1)}
 		}
+		if i := slices.IndexFunc(g.at, func(a site) bool { return lang.IsSchema(a.path) }); i >= 0 {
+			return nil, nil, rng{}, i18n.E("rename.schema", "name", g.text, "file", filepath.Base(g.at[i].path))
+		}
 		switch {
 		case g.owned:
 			return nil, nil, rng{}, i18n.E("rename.owned", "name", g.text)

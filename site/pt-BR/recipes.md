@@ -194,6 +194,31 @@ O `after` vem antes do passo que cria: se um arquivo falha no meio, o que ele de
 
 Os três estão prontos no exemplo [Fixtures](/pt-BR/examples#fixtures), com um componente para reaproveitar em vários cenários.
 
+### Conferir com um JSON Schema
+
+Se você já tem o esquema, não precisa escrever a forma de novo.
+
+```json [estoque.json]
+{
+  "type": "object",
+  "required": ["units"],
+  "properties": { "units": { "type": "integer", "minimum": 0 } }
+}
+```
+
+```soyyo
+use "estoque.json" as estoque
+
+scenario "o estoque segue o esquema" {
+  http {
+    get: "http://127.0.0.1:8099/stock"
+    expect { status: 200, body: estoque }
+  }
+}
+```
+
+O mesmo esquema cria dados com `fake(estoque)`. Mais em [JSON Schema](/pt-BR/guide/json-schema).
+
 ### Dados que nunca se misturam
 
 Os cenários rodam em paralelo, então cada um precisa dos próprios dados.

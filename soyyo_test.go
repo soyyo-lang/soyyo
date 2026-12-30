@@ -691,6 +691,9 @@ func TestGuideExamples(t *testing.T) {
 	shop, _ := os.ReadFile("examples/lib/shop.soyyo")
 	os.WriteFile(filepath.Join(dir, "lib/shop.soyyo"), shop, 0o644)
 	os.WriteFile(filepath.Join(dir, "lib/pedidos.soyyo"), []byte("component login(user) { return { token: user } }\ncomponent pedido_temporario(token, qtd = 1) { return token }"), 0o644)
+	os.Mkdir(filepath.Join(dir, "schemas"), 0o755)
+	os.WriteFile(filepath.Join(dir, "schemas/pedido.json"), []byte(`{ "type": "object", "required": ["quantidade"], "properties": { "quantidade": { "type": "integer" } }, "$defs": { "Novo": { "$ref": "#" } } }`), 0o644)
+	os.WriteFile(filepath.Join(dir, "schemas/order.json"), []byte(`{ "type": "object", "required": ["quantity"], "properties": { "quantity": { "type": "integer" } }, "$defs": { "New": { "$ref": "#" } } }`), 0o644)
 	count := map[string]int{}
 	for _, tag := range i18n.Tags() {
 		b, _ := os.ReadFile("internal/i18n/locales/" + tag + "/guide.md")

@@ -1,0 +1,40 @@
+# Shapes from a JSON Schema that you already have: the same file checks the answers and creates the data.
+suite "JSON Schema"
+
+use "lib/server.soyyo" as server
+use "lib/shop.soyyo" as shop
+use "schemas/order.json" as schema
+
+before {
+  let api = server.start {}
+  let session = shop.login { user: "ana", base: api.base }
+}
+
+scenario "sends and checks an order" {
+  let sent = fake(schema.NewOrder)
+
+  let r = http "create" {
+    post: "${api.base}/orders"
+    auth: { bearer: session.token }
+    body: sent
+    # The schema says what every order looks like; the test, what matters here.
+    expect { status: 201, body: schema.Order & { item: sent.item, status: "new" } }
+  }
+  check r.body.total == sent.quantity * 10
+}
+
+scenario "refuses an order without ${field}" for field in ["item", "quantity"] {
+  let missing = { item: { item: absent }, quantity: { quantity: absent } }
+  http {
+    post: "${api.base}/orders"
+    auth: { bearer: session.token }
+    body: fake(schema.NewOrder, missing[field])
+    expect { status: 422 }
+  }
+}
+
+scenario "rules that depend on another field" {
+  check fake(schema.Payment, { method: "card" }) is { installments: int }
+  check { method: "cash" } is schema.Payment
+  check !({ method: "card" } is schema.Payment)
+}

@@ -43,6 +43,11 @@ type server struct {
 	watch    bool     // o editor aceita vigiar arquivos por nós
 }
 
+type fileEvent struct {
+	URI  string `json:"uri"`
+	Type int    `json:"type"` // 3: apagado
+}
+
 type folder struct {
 	URI string `json:"uri"`
 }
@@ -131,12 +136,9 @@ func (s *server) handle(m *rpc.Msg) {
 			URI  string `json:"uri"`
 			Text string `json:"text"`
 		} `json:"textDocument"`
-		NewName string `json:"newName"`
-		Changes []struct {
-			URI  string `json:"uri"`
-			Type int    `json:"type"`
-		} `json:"changes"`
-		Files []struct {
+		NewName string      `json:"newName"`
+		Changes []fileEvent `json:"changes"`
+		Files   []struct {
 			Old string `json:"oldUri"`
 			New string `json:"newUri"`
 		} `json:"files"`
@@ -200,7 +202,7 @@ func (s *server) handle(m *rpc.Msg) {
 			"workspace": map[string]any{
 				"workspaceFolders": map[string]any{"supported": true, "changeNotifications": true},
 				"fileOperations": map[string]any{"willRename": map[string]any{"filters": []any{
-					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**/*.soyyo", "matches": "file"}},
+					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**/*.{soyyo,json}", "matches": "file"}},
 					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**", "matches": "folder"}},
 				}}},
 			},
@@ -223,7 +225,7 @@ func (s *server) handle(m *rpc.Msg) {
 		// Sem isto, só o VS Code avisaria quando um arquivo que não está aberto muda no disco.
 		if s.watch {
 			s.conn.Request("soyyo.watch", "client/registerCapability", map[string]any{"registrations": []any{map[string]any{"id": "soyyo.watch", "method": "workspace/didChangeWatchedFiles",
-				"registerOptions": map[string]any{"watchers": []any{map[string]any{"globPattern": "**/*.soyyo"}}}}}})
+				"registerOptions": map[string]any{"watchers": []any{map[string]any{"globPattern": "**/*.{soyyo,json}"}}}}}})
 		}
 	case "workspace/didChangeWorkspaceFolders":
 		s.folders(p.Event.Added, p.Event.Removed)
@@ -243,6 +245,12 @@ func (s *server) handle(m *rpc.Msg) {
 		}
 		s.diagnose()
 	case "workspace/didChangeWatchedFiles":
+		p.Changes = slices.DeleteFunc(p.Changes, func(c fileEvent) bool { // package.json de uma biblioteca não é um esquema
+			return lang.IsSchema(c.URI) && strings.Contains(c.URI, "/node_modules/")
+		})
+		if len(p.Changes) == 0 {
+			break
+		}
 		for _, c := range p.Changes {
 			if d := s.byPath(toPath(c.URI)); d != nil {
 				// Um agente costuma apagar e gravar de novo: vale o que está no disco agora.
@@ -476,8 +484,15 @@ func (s *server) diagnose() {
 		case bad != nil: // o erro está em um módulo importado
 			at := lang.Pos{Line: 1, Col: 1}
 			toks, _ := lang.LexTolerant(d.text, at)
+			exact := false
 			for i, t := range toks {
-				if isID(t, "use") && i+1 < len(toks) && filepath.Base(strings.Trim(toks[i+1].Text, `"'`)) == filepath.Base(bad.File) {
+				if !isID(t, "use") || i+1 >= len(toks) {
+					continue
+				}
+				p := strings.Trim(toks[i+1].Text, `"'`)
+				if filepath.Base(p) == filepath.Base(bad.File) {
+					at, exact = toks[i+1].Pos, true
+				} else if !exact && lang.IsSchema(p) && lang.IsSchema(bad.File) { // o arquivo com o erro veio de um $ref
 					at = toks[i+1].Pos
 				}
 			}

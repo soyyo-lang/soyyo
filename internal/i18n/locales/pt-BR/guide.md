@@ -386,6 +386,40 @@ Cada execução cria dados novos. Quando um cenário que usa dados sorteados fal
 
 Um `fake` em um `let` fora dos cenários roda uma vez, e todos os cenários veem o mesmo valor.
 
+## JSON Schema
+
+Se a equipe já tem um JSON Schema, traga-o com `use`. Ele vira uma forma como as outras: o nome do módulo é o esquema inteiro, e depois do ponto vem uma definição de `$defs` ou `definitions`.
+
+```soyyo
+use "schemas/pedido.json" as pedido
+
+scenario "cria um pedido" {
+  let novo = fake(pedido.Novo, { quantidade: 2 })
+
+  http {
+    post: "http://localhost:8080/pedidos"
+    body: novo
+    expect { status: 201, body: pedido & { quantidade: 2 } }
+  }
+}
+```
+
+A falha mostra a linha do esquema e, quando a regra depende de outro campo, por que ela vale:
+
+```
+body.parcelas  schemas/pedido.json:14
+  esperado  o campo, com qualquer valor
+  obtido    (campo ausente; existem: id, quantidade, pagamento)
+  dica      esta regra vale porque `pagamento` é "cartao"
+```
+
+- Valem as versões 4 a 2020-12, em arquivos `.json`. Um `$ref` pode apontar para o mesmo arquivo ou para outro no disco, mas nada é baixado da internet.
+- Junte o que importa para o teste com `&`, como em `pedido & { status: "pago" }`.
+- Um campo que o esquema não cita é aceito, a não ser com `"additionalProperties": false`. Um que não está em `required` pode faltar.
+- O `format` é conferido em `uuid`, `email`, `date`, `date-time` e `uri`.
+- `soyyo check` avisa do que não será conferido, como `unevaluatedProperties` e regex com `(?!...)`, de regras com o nome errado, como `requried`, e de definições com erro que nenhum teste usa.
+- Um esquema gerado a partir do código da API muda junto com ela, inclusive com os erros. Ele confere o formato; o que a API devia fazer continua no `expect` e no `check`.
+
 ## Reuso
 
 ```soyyo

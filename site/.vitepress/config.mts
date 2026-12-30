@@ -21,7 +21,7 @@ function sidebar(lang: Lang, t: Record<'learn' | 'tasks' | 'language' | 'service
   return [
     { text: t.learn, items: own('start', ...learn.map((p) => 'learn/' + p)) },
     { text: t.tasks, items: [...own('recipes'), ...made('', 'examples', 'editors'), ...made('guide/', 'good-practices'), ...own('compare')] },
-    { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'fake-data', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
+    { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'fake-data', 'json-schema', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
     { text: t.services, collapsed: false, items: made('guide/', 'https', 'grpc', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'plugins') },
     { text: t.reference, collapsed: false, items: made('reference/', 'actions', 'functions', 'cli') },
   ];
@@ -38,11 +38,11 @@ export default defineConfig({
   ],
   markdown: {
     languages: [{ ...grammar, name: 'soyyo' }],
-    // ```soyyo [pedidos.soyyo] mostra o nome do arquivo acima do código.
+    // ```soyyo [pedidos.soyyo] e ```json [pedido.json] mostram o nome do arquivo acima do código.
     config: (md) => {
       const fence = md.renderer.rules.fence!;
       md.renderer.rules.fence = (tokens, i, ...rest) => {
-        const name = tokens[i].info.match(/^soyyo \[(.+)\]$/)?.[1];
+        const name = tokens[i].info.match(/^(?:soyyo|json) \[(.+)\]$/)?.[1];
         return (name ? `<div class="file-name">${md.utils.escapeHtml(name)}</div>` : '') + fence(tokens, i, ...rest);
       };
     },
