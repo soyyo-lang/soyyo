@@ -68,6 +68,7 @@ scenario "cria e busca um pedido" {
 | `discriminator` | escolhe a alternativa e melhora a mensagem de `oneOf` e `anyOf` |
 | `format: int32`, `int64`, `float`, `double` | `int` ou `number`, com a faixa nos inteiros |
 | `format: byte`, `binary` | `string` |
+| `format: password` | `secret(string)` |
 | `readOnly`, `writeOnly` | sem efeito em `api.Order`, que é a forma completa |
 
 Com `discriminator`, a falha fala só da alternativa certa: "`type` é `"card"`, então vale `CardPayment`: falta `number`".
@@ -255,19 +256,19 @@ Pronto quando `mise run check`, `mise run fuzz` e `mise run examples` passarem e
 
 ---
 
-# Em aberto
+# Decisões tomadas
 
-O plano segue a coluna "sugestão" até a decisão.
+Em 30/12/2026.
 
-| Decisão | Sugestão | Por quê |
-|---|---|---|
-| Conferir a resposta sempre | sim | é o motivo de usar a operação; quem não quer usa `http` |
-| Status não documentado é falha | sim | ou o contrato ou a API está errado |
-| Nome entre aspas (sintaxe nova) | sim | muitos contratos não têm `operationId` |
-| Campo `path` separado | sim | um parâmetro pode se chamar `url`, `body` ou `timeout` |
-| `.request` e `.response.201` | sim | resolve `readOnly` sem regra escondida no `fake` |
-| `format: password` vira `secret(string)` | sim | a senha gerada ou recebida já nasce escondida; o risco é esconder um texto comum, como `admin`, no resto da saída |
-| `soyyo list` para contratos | sim | reaproveita um comando que existe |
+| Decisão | Por quê |
+|---|---|
+| A resposta é sempre conferida | é o motivo de usar a operação; quem não quer usa `http` |
+| Status não documentado é falha | ou o contrato ou a API está errado |
+| Nome entre aspas, `api."GET /orders/{id}"` (sintaxe nova) | muitos contratos não têm `operationId` |
+| Campo `path` separado | um parâmetro pode se chamar `url`, `body` ou `timeout` |
+| `.request` e `.response.201` são formas | resolve `readOnly` sem regra escondida no `fake` |
+| `format: password` vira `secret(string)` | a senha gerada ou recebida já nasce escondida; o risco é esconder um texto comum, como `admin`, no resto da saída |
+| `soyyo list` aceita contratos | reaproveita um comando que existe |
 
 # Depois, se fizer falta
 

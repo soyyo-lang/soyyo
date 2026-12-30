@@ -192,7 +192,7 @@ Pronto quando `mise run check` e `mise run fuzz` passarem e dois ou três esquem
 
 ## Etapas 2 e 3: OpenAPI
 
-Estão em [openapi.md](openapi.md), com as decisões em aberto: os esquemas do contrato e o YAML na etapa 2, as operações como passos na etapa 3.
+Estão em [openapi.md](openapi.md), com as decisões tomadas: os esquemas do contrato e o YAML na etapa 2, as operações como passos na etapa 3.
 
 ## Descartado
 
