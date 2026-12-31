@@ -72,6 +72,7 @@ pre{background:var(--code);border-radius:6px;padding:10px 12px;margin:4px 0 8px;
 const R=/*DATA*/null,X=/*TEXT*/null,LANG=document.documentElement.lang;
 const t=(k,v={})=>(X[k]||k).replace(/\{(\w+)\}/g,(m,n)=>n in v?v[n]:m);
 const dec=x=>LANG.startsWith('pt')?x.replace('.',','):x;
+const short=n=>{let o='',i;while((i=n.indexOf('${'))>=0){let d=0,q='',j=i+2;for(;j<n.length;j++){const c=n[j];if(q){if(c==='\\'&&q==='"')j++;else if(c===q)q=''}else if(c==='"'||c==="'")q=c;else if(c==='{')d++;else if(c==='}'&&!d--)break}if(j>=n.length)break;const w=n.slice(i+2,j).match(/^\s*(?:[\p{L}\p{N}_]+\.)*([\p{L}_][\p{L}\p{N}_]*)\s*$/u);o+=n.slice(0,i)+'<'+(w?w[1]:'…')+'>';n=n.slice(j+1)}return o+n}; // como report.Short
 const $=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;for(const x of k.flat())if(x!=null)e.append(x);return e};
 const ms=v=>v===0?'0':dec(fms(v));
 const fms=v=>v<1?v.toFixed(2)+' ms':v<100?v.toFixed(1)+' ms':v<1000?Math.round(v)+' ms':v<60000?(v/1000).toFixed(2)+' s':Math.floor(v/60000)+' min '+Math.round(v%60000/1000)+' s';
@@ -134,13 +135,13 @@ if(ran.length){const s=$('section','',$('h2','',t('timeline')),
   if(ran.length>3000)s.append($('p','empty',t('capped',{n:nf(ran.length)})));
   app.append(s)}
 
-if((R.baseline_changes||[]).length){const tb=$('tbody');for(const c of R.baseline_changes)tb.append($('tr','',$('td','',c.key),$('td','',c.metric),$('td','',ms(c.before_ms)),$('td','',ms(c.after_ms)),$('td',c.change>0?(c.over_limit?'ko':'wa'):'ok',`${c.change>0?'▲ +':'▼ '}${Math.round(c.change*100)}%${c.over_limit?' '+t('over_limit'):''}`)));
+if((R.baseline_changes||[]).length){const tb=$('tbody');for(const c of R.baseline_changes)tb.append($('tr','',$('td','',short(c.key)),$('td','',c.metric),$('td','',ms(c.before_ms)),$('td','',ms(c.after_ms)),$('td',c.change>0?(c.over_limit?'ko':'wa'):'ok',`${c.change>0?'▲ +':'▼ '}${Math.round(c.change*100)}%${c.over_limit?' '+t('over_limit'):''}`)));
   app.append($('section','',$('h2','',t('baseline')),$('div','scroll',$('table','',$('thead','',$('tr','',...['b.step','b.metric','b.before','b.after','b.change'].map(k=>t(k)).map(x=>$('th','',x)))),tb))))}
 
 const groups=(R.scenario_stats||[]).filter(s=>s.count>1);
 function stats(title,rows,note){if(!rows.length)return;const s=$('section','',$('h2','',title),$('p','legend',note));const mx=Math.max(...rows.map(r=>r.p99_ms))||1;const tb=$('tbody');let lim=20;
   const row=r=>{const g=$('span','rng');const l=$('i');l.style.left=r.min_ms/mx*100+'%';l.style.width=(r.p95_ms-r.min_ms)/mx*100+'%';const m=$('u');m.style.left=r.p50_ms/mx*100+'%';g.append(l,m);hint(g,`${t('min')} ${ms(r.min_ms)}\np50 ${ms(r.p50_ms)}\np95 ${ms(r.p95_ms)}\n${t('max')} ${ms(r.max_ms)}`);
-    return $('tr','',$('td','',r.key),$('td','',g),$('td','',nf(r.count)),$('td','',ms(r.p50_ms)),$('td','',ms(r.p90_ms)),$('td','',ms(r.p95_ms)),$('td','',ms(r.p99_ms)),$('td','',ms(r.max_ms)),$('td',r.errors?'ko':'',r.errors?`${nf(r.errors)} (${dec((r.error_rate*100).toFixed(1))}%)`:'0'))};
+    return $('tr','',$('td','',short(r.key)),$('td','',g),$('td','',nf(r.count)),$('td','',ms(r.p50_ms)),$('td','',ms(r.p90_ms)),$('td','',ms(r.p95_ms)),$('td','',ms(r.p99_ms)),$('td','',ms(r.max_ms)),$('td',r.errors?'ko':'',r.errors?`${nf(r.errors)} (${dec((r.error_rate*100).toFixed(1))}%)`:'0'))};
   const fill=()=>{tb.replaceChildren(...rows.slice(0,lim).map(row))};fill();
   s.append($('div','scroll',$('table','',$('thead','',$('tr','',...['',t('s.range'),t('s.count'),'p50','p90','p95','p99',t('s.max'),t('s.errors')].map(x=>$('th','',x)))),tb)));
   if(rows.length>lim){const b=$('button','',t('show_all',{n:rows.length}));b.onclick=()=>{lim=1e9;fill();b.remove()};const w=$('div','bar',b);w.style.margin='12px 0 0';s.append(w)}

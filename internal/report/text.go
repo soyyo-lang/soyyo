@@ -195,7 +195,7 @@ func (c *Console) Summary(r *engine.Result) {
 				m = c.p("31;1", "✗")
 			}
 			s := p.Stats
-			fmt.Fprintf(c.W, "%s %s %s\n", m, su.Name+" › "+p.Group+" [perf]", c.p("2", i18n.T("run.perf_line", "n", s.Count, "p50", Dur(s.P50), "p95", Dur(s.P95), "p99", Dur(s.P99), "errors", fmt.Sprintf("%.1f%%", s.ErrorRate*100))))
+			fmt.Fprintf(c.W, "%s %s %s\n", m, su.Name+" › "+Short(p.Group)+" [perf]", c.p("2", i18n.T("run.perf_line", "n", s.Count, "p50", Dur(s.P50), "p95", Dur(s.P95), "p99", Dur(s.P99), "errors", fmt.Sprintf("%.1f%%", s.ErrorRate*100))))
 			for _, f := range p.Failures {
 				c.fail(f, f.File, "    ")
 			}
@@ -204,7 +204,7 @@ func (c *Console) Summary(r *engine.Result) {
 	if n := len(r.StepStats); n > 0 && !c.Quiet {
 		fmt.Fprintf(c.W, "\n%s\n", c.p("1", i18n.T("run.slowest")))
 		for _, s := range r.StepStats[:min(5, n)] {
-			fmt.Fprintf(c.W, "  %9s  %s %s\n", Dur(s.P95), s.Key, c.p("2", fmt.Sprintf("×%d", s.Count)))
+			fmt.Fprintf(c.W, "  %9s  %s %s\n", Dur(s.P95), Short(s.Key), c.p("2", fmt.Sprintf("×%d", s.Count)))
 		}
 	}
 	if len(r.Regressions) > 0 {
@@ -216,11 +216,11 @@ func (c *Console) Summary(r *engine.Result) {
 			} else if x.Pct < 0 {
 				col = "32"
 			}
-			fmt.Fprintf(c.W, "  %s  %s  %s\n", c.p(col, fmt.Sprintf("%+6.0f%%", x.Pct*100)), x.Key, c.p("2", fmt.Sprintf("%s %s → %s", x.Metric, Dur(x.Before), Dur(x.After))))
+			fmt.Fprintf(c.W, "  %s  %s  %s\n", c.p(col, fmt.Sprintf("%+6.0f%%", x.Pct*100)), Short(x.Key), c.p("2", fmt.Sprintf("%s %s → %s", x.Metric, Dur(x.Before), Dur(x.After))))
 		}
 	}
 	for _, f := range r.Flaky {
-		fmt.Fprintf(c.W, "%s %s\n", c.p("33", "!"), i18n.T("run.flaky", "name", f))
+		fmt.Fprintf(c.W, "%s %s\n", c.p("33", "!"), i18n.T("run.flaky", "name", Short(f)))
 	}
 	t := r.Totals
 	parts := []string{i18n.N("run.n_passed", t.Passed)}

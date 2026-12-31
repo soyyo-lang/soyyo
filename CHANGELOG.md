@@ -17,6 +17,7 @@
 
 **Correções:**
 
+- No resumo dos passos mais lentos, na comparação com `--baseline` e no relatório HTML, a parte do nome que muda a cada caso de um `for` aparece como `<campo>`, e não como `${campo}`. O nome guardado no JSON não muda
 - Editores: em um arquivo com componentes, a ajuda nas opções de `suite` dava erro
 - Editores: depois de `...`, como em `[...Pedido]`, voltam as sugestões, a ajuda e o "ir até a definição"
 - `fake` podia travar em uma forma com muitas alternativas que se contradizem, como uma condição para cada valor de `type`. Agora descarta cedo as combinações que não servem e, se não achar um valor, dá erro. Nessas formas, uma semente guardada da versão anterior pode criar outros dados

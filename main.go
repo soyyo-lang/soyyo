@@ -826,7 +826,7 @@ func cmdCompare(args []string) int {
 		fmt.Println(i18n.T("run.no_change"))
 	}
 	for _, x := range b.Regressions {
-		fmt.Printf("%+6.0f%%  %s  %s %s → %s\n", x.Pct*100, x.Key, x.Metric, report.Dur(x.Before), report.Dur(x.After))
+		fmt.Printf("%+6.0f%%  %s  %s %s → %s\n", x.Pct*100, report.Short(x.Key), x.Metric, report.Dur(x.Before), report.Dur(x.After))
 	}
 	if over {
 		return 1
