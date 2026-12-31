@@ -1,6 +1,6 @@
 # Test from your OpenAPI contract
 
-If your API has an OpenAPI contract, half of the test is already written: the method, the path, the fields and the status codes are all there. Bring the file in one line and call each operation by its name. **Every answer is checked against the contract, even if you don't write any `expect`.**
+If your API has an OpenAPI contract, or a Swagger 2.0 one, half of the test is already written: the method, the path, the fields and the status codes are all there. Bring the file in one line and call each operation by its name. **Every answer is checked against the contract, even if you don't write any `expect`.**
 
 <!-- check -->
 ```soyyo
@@ -206,7 +206,7 @@ scenario "creates an order" {
                   the contract does not have `body.quantiy`; did you mean `quantity`?
 ```
 
-It also notices the authentication that is missing in a 401, and the prefix, such as `/v1`, that is missing in a 404.
+It also notices the authentication that is missing in a 401, the prefix, such as `/v1`, that is missing in a 404, and a redirect that the contract describes but the step followed.
 
 The request itself is never blocked, so you can send a wrong body on purpose: `body: fake(shop.NewOrder, { quantity: absent })`, with `expect { status: 422 }`.
 

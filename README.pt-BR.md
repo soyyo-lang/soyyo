@@ -19,7 +19,7 @@ scenario "recusa um menor de idade" {
 }
 ```
 
-Se a sua API tem um contrato OpenAPI, chame cada operação pelo nome. O método e o caminho vêm do contrato, e toda resposta é conferida com ele:
+Se a sua API tem um contrato OpenAPI ou Swagger 2.0, chame cada operação pelo nome. O método e o caminho vêm do contrato, e toda resposta é conferida com ele:
 
 ```soyyo
 use "openapi.yaml" as loja

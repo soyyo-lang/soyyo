@@ -287,7 +287,7 @@ scenario "o estoque segue o contrato" {
 }
 ```
 
-O contrato pode ser o arquivo YAML que a equipe já tem. [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi) vai passo a passo.
+O contrato pode ser o arquivo YAML que a equipe já tem, e `soyyo list openapi.yaml` mostra um passo pronto para cada operação. [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi) vai passo a passo.
 
 ### Recusar campos que ninguém descreveu
 

@@ -441,7 +441,7 @@ scenario "pays an order" {
 - A field with `format: password` is a `secret`: its value is hidden in the output and in the reports.
 - `readOnly` and `writeOnly` change nothing in `api.Order`: the shape has every field.
 
-In OpenAPI 3, you can also call each operation by its `operationId`. The method and the path come from the contract, and the answer is always checked against it:
+You can also call each operation by its `operationId`. The method and the path come from the contract, and the answer is always checked against it:
 
 ```soyyo
 use "api/openapi.yaml" as api
@@ -473,7 +473,7 @@ scenario "creates and reads an order" {
 - A status of 400 or more still has to be expected, as in `http`: `expect { status: 404 }`. The body is then checked against what the contract says about 404.
 - Fields that the contract does not mention are accepted. To refuse them, use `exact`: `expect { body: exact(api.Order) }`. It looks only at the first level; in a list, it goes in each item: `[...exact(api.Order)]`. To refuse them in every step, put `additionalProperties: false` in the contract.
 - The request is not checked, so you can send a wrong body on purpose. To call something that the contract does not have, use `http`.
-- If the API refuses a request that the test expected to work, the hint says what the contract knows: a required field that was not sent, a wrong type, authentication that is missing in a 401, or the prefix of `servers` that `url` does not have in a 404.
+- If the API refuses a request that the test expected to work, the hint says what the contract knows: a required field that was not sent, a wrong type, authentication that is missing in a 401, the prefix of `servers` that `url` does not have in a 404, or a redirect that the step followed by mistake.
 
 Each body of an operation is a shape too, even when the contract gives it no name:
 

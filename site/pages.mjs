@@ -40,7 +40,7 @@ const langs = {
     dir: '', editors: 'docs/editors-and-ai.md', examples: 'Examples',
     ref: {
       actions: 'Actions', functions: 'Functions and types', cli: 'Command line', field: 'Field', result: 'Result', what: 'What it is', fn: 'Function', type: 'Type', types: 'Types', fns: 'Functions',
-      actionsIntro: 'Every action, with the fields it accepts and what it returns. Besides these, every action accepts `expect`, `eventually`, `while`, `every`, `timeout` and `when`: see [Steps](/guide/steps).',
+      actionsIntro: 'Every action, with the fields it accepts and what it returns. Besides these, every action accepts `expect`, `eventually`, `while`, `every`, `timeout` and `when`: see [Steps](/guide/steps). The operations of an OpenAPI contract are steps too: see [Test from your OpenAPI contract](/openapi).',
       functionsIntro: 'Use them in any value. The types go where you describe a result: see [Assertions](/guide/assertions).',
       cliIntro: 'This is what `soyyo help` shows.',
     },
@@ -50,7 +50,7 @@ const langs = {
     dir: 'pt-BR/', editors: 'docs/pt-BR/editores-e-ia.md', examples: 'Exemplos',
     ref: {
       actions: 'Ações', functions: 'Funções e tipos', cli: 'Linha de comando', field: 'Campo', result: 'Resultado', what: 'O que é', fn: 'Função', type: 'Tipo', types: 'Tipos', fns: 'Funções',
-      actionsIntro: 'Todas as ações, com os campos que aceitam e o que devolvem. Além deles, toda ação aceita `expect`, `eventually`, `while`, `every`, `timeout` e `when`: veja [Passos](/pt-BR/guide/steps).',
+      actionsIntro: 'Todas as ações, com os campos que aceitam e o que devolvem. Além deles, toda ação aceita `expect`, `eventually`, `while`, `every`, `timeout` e `when`: veja [Passos](/pt-BR/guide/steps). As operações de um contrato OpenAPI também são passos: veja [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi).',
       functionsIntro: 'Use em qualquer valor. Os tipos entram onde você descreve um resultado: veja [Assertions](/pt-BR/guide/assertions).',
       cliIntro: 'É o que o `soyyo help` mostra.',
     },

@@ -30,7 +30,7 @@ scenario "refuses a minor" {
 }
 ```
 
-If your API has an OpenAPI contract, call each operation by its name. The method and the path come from the contract, and every answer is checked against it:
+If your API has an OpenAPI contract, or a Swagger 2.0 one, call each operation by its name. The method and the path come from the contract, and every answer is checked against it:
 
 ```soyyo
 use "openapi.yaml" as shop

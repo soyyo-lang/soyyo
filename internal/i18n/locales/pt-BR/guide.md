@@ -441,7 +441,7 @@ scenario "paga um pedido" {
 - Um campo com `format: password` é um `secret`: o valor não aparece na saída nem nos relatórios.
 - `readOnly` e `writeOnly` não mudam nada em `api.Order`: a forma tem todos os campos.
 
-No OpenAPI 3, também dá para chamar cada operação pelo `operationId`. O método e o caminho vêm do contrato, e a resposta é sempre conferida com ele:
+Também dá para chamar cada operação pelo `operationId`. O método e o caminho vêm do contrato, e a resposta é sempre conferida com ele:
 
 ```soyyo
 use "api/openapi.yaml" as api
@@ -473,7 +473,7 @@ scenario "cria e lê um pedido" {
 - Um status de 400 para cima ainda precisa ser esperado, como em `http`: `expect { status: 404 }`. O corpo é então conferido com o que o contrato diz sobre o 404.
 - Campos que o contrato não cita são aceitos. Para recusá-los, use `exact`: `expect { body: exact(api.Order) }`. Ele só olha o primeiro nível; em uma lista, vai em cada item: `[...exact(api.Order)]`. Para recusá-los em todos os passos, ponha `additionalProperties: false` no contrato.
 - O pedido não é conferido, para você poder mandar um corpo errado de propósito. Para chamar algo que o contrato não tem, use `http`.
-- Se a API recusar um pedido que o teste esperava dar certo, a dica diz o que o contrato sabe: um campo obrigatório que não foi enviado, um tipo errado, a autenticação que falta em um 401 ou o prefixo de `servers` que o `url` não tem em um 404.
+- Se a API recusar um pedido que o teste esperava dar certo, a dica diz o que o contrato sabe: um campo obrigatório que não foi enviado, um tipo errado, a autenticação que falta em um 401, o prefixo de `servers` que o `url` não tem em um 404 ou um redirecionamento que o passo seguiu sem querer.
 
 Cada corpo de uma operação também é uma forma, mesmo que o contrato não dê um nome a ele:
 

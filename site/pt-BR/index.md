@@ -48,7 +48,7 @@ scenario "cria um pedido" {
 
 ## Comece pelo contrato que você já tem
 
-Se a API tem um contrato OpenAPI, você não precisa descrever a resposta. Traga o arquivo e chame as operações:
+Se a API tem um contrato OpenAPI ou Swagger 2.0, você não precisa descrever a resposta. Traga o arquivo e chame as operações:
 
 ```soyyo
 use "openapi.yaml" as loja
@@ -71,7 +71,7 @@ Se a API responder algo que o contrato não promete, o teste falha e mostra a li
         obtido    "20"
 ```
 
-Veja como em [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi).
+Também não precisa escrever os passos do zero: `soyyo list openapi.yaml` mostra cada operação como um passo pronto para copiar. Veja como em [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi).
 
 ## Descreva uma vez, use duas
 

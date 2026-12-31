@@ -101,7 +101,7 @@ Many tools can start from a contract. What changes is what happens after that: w
 | Bruno | [creates a collection](https://docs.usebruno.com/open-api/importOAS), and [updates it](https://docs.usebruno.com/open-api/openapi-sync) when the contract changes | — |
 | k6 | an official tool [creates a TypeScript client](https://grafana.com/docs/k6/latest/using-k6/test-authoring/create-test-script-using-openapi/) | — |
 
-- **Better in the others:** Postman and Bruno give you a request ready for every operation, to click and explore. In Soyyo you write the ones that you want to test.
+- **Better in the others:** Postman and Bruno turn the contract into a collection, to click and explore. In Soyyo, `soyyo list` shows a step ready for every operation, but it is text: you copy the ones that you want to test.
 - **Better in Soyyo:** nothing is generated, so nothing gets old. If the API answers something that the contract does not promise, the test fails and shows the line of the contract. See [Test from your OpenAPI contract](/openapi).
 - **Worth using together:** [Schemathesis](https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/) does another job. It creates hundreds of requests from an OpenAPI or GraphQL schema, looking for failures that nobody thought of. It works well next to tests written by hand.
 

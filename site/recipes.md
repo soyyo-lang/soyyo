@@ -287,7 +287,7 @@ scenario "the stock follows the contract" {
 }
 ```
 
-The contract can be the YAML file that the team already has. [Test from your OpenAPI contract](/openapi) goes step by step.
+The contract can be the YAML file that the team already has, and `soyyo list openapi.yaml` shows a step ready for each operation. [Test from your OpenAPI contract](/openapi) goes step by step.
 
 ### Refuse fields that nobody described
 

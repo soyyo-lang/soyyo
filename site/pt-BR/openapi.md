@@ -1,6 +1,6 @@
 # Teste a partir do seu contrato OpenAPI
 
-Se a sua API tem um contrato OpenAPI, metade do teste já está escrita: o método, o caminho, os campos e os códigos de status estão todos lá. Traga o arquivo em uma linha e chame cada operação pelo nome. **Toda resposta é conferida com o contrato, mesmo que você não escreva nenhum `expect`.**
+Se a sua API tem um contrato OpenAPI ou Swagger 2.0, metade do teste já está escrita: o método, o caminho, os campos e os códigos de status estão todos lá. Traga o arquivo em uma linha e chame cada operação pelo nome. **Toda resposta é conferida com o contrato, mesmo que você não escreva nenhum `expect`.**
 
 <!-- check -->
 ```soyyo
@@ -206,7 +206,7 @@ scenario "cria um pedido" {
                   o contrato não tem `body.quantiy`; você quis dizer `quantity`?
 ```
 
-Ele também percebe a autenticação que falta em um 401 e o prefixo, como `/v1`, que falta em um 404.
+Ele também percebe a autenticação que falta em um 401, o prefixo, como `/v1`, que falta em um 404 e um redirecionamento que o contrato descreve, mas que o passo seguiu.
 
 O pedido em si nunca é barrado, então dá para mandar um corpo errado de propósito: `body: fake(loja.NewOrder, { quantity: absent })`, com `expect { status: 422 }`.
 

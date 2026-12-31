@@ -48,7 +48,7 @@ scenario "creates an order" {
 
 ## Start from the contract you already have
 
-If the API has an OpenAPI contract, you don't have to describe the answer. Bring the file and call the operations:
+If the API has an OpenAPI contract, or a Swagger 2.0 one, you don't have to describe the answer. Bring the file and call the operations:
 
 ```soyyo
 use "openapi.yaml" as shop
@@ -71,7 +71,7 @@ If the API answers something that the contract does not promise, the test fails 
         got       "20"
 ```
 
-See how in [Test from your OpenAPI contract](/openapi).
+You don't have to write the steps from scratch either: `soyyo list openapi.yaml` shows each operation as a step ready to copy. See how in [Test from your OpenAPI contract](/openapi).
 
 ## Describe once, use twice
 
