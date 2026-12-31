@@ -167,6 +167,7 @@ func (t *translator) form(u *Use, s *Select, parts []string, at []Pos, ops []ope
 type form struct {
 	status string // "" no pedido
 	mode   string
+	kind   string // form ou multipart; "" para o corpo comum
 	at     Pos
 	schema node
 }
@@ -187,6 +188,7 @@ func (x form) written() string {
 }
 
 func (t *translator) formsOf(o operation) (out []form) {
+	kind := ""
 	body := func(n node) (node, Pos, bool) {
 		x, _ := t.deref(n)
 		c, ok := x.get("content")
@@ -210,6 +212,7 @@ func (t *translator) formsOf(o operation) (out []form) {
 		slices.SortStableFunc(l, func(a, b member) int { return rank(a) - rank(b) })
 		for _, m := range l {
 			if s, ok := m.val.get("schema"); ok && rank(m) < 4 {
+				kind = []string{"", "form", "multipart", ""}[rank(m)]
 				return s.val, c.val.at(m.key), true
 			}
 		}
@@ -217,7 +220,7 @@ func (t *translator) formsOf(o operation) (out []form) {
 	}
 	if b, ok := o.node.get("requestBody"); ok {
 		if n, at, ok := body(b.val); ok {
-			x := form{at: at, schema: n}
+			x := form{at: at, schema: n, kind: kind}
 			if t.marks(o.node.doc, "readOnly") {
 				x.mode = "request"
 			}

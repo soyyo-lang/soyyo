@@ -74,6 +74,38 @@ You wrote no shape, and there were 36 checks. Almost all of them came from the c
 | `responses` | the status, the `content-type` and the body, checked in every answer |
 | `format: password` | a `secret`: the value never appears in the output |
 
+## Get the steps ready
+
+You don't have to write each step from the contract. `soyyo list` does it for you, with what each operation needs:
+
+```
+soyyo list openapi.yaml
+```
+
+```
+use "openapi.yaml" as api
+
+let base = "http://localhost:8080"
+let token = secret(env("TOKEN"))
+
+# POST /login
+api.login { url: base, body: fake(api.Login), expect { status: 200 } }
+
+# POST /orders
+api.createOrder { url: base, auth: { bearer: token }, body: fake(api.NewOrder), expect { status: 201 } }
+
+# GET /orders
+api.listOrders { url: base, auth: { bearer: token }, expect { status: 200 } }
+
+# GET /orders/{id}
+api.getOrder { url: base, path: { id: 1 }, auth: { bearer: token }, expect { status: 200 } }
+
+# DELETE /orders/{id}
+api.deleteOrder { url: base, path: { id: 1 }, auth: { bearer: token }, expect { status: 204 } }
+```
+
+Copy the ones that you want into a scenario. In a big contract, `--match` chooses by the name, the path or the summary: `soyyo list openapi.yaml --match orders`. With the [MCP server](/editors), your AI assistant gets the same list, without having to read the whole contract.
+
 ## See when the API and the contract disagree
 
 This contract promises that `units` is a text and that there is a `warehouse`. The shop does something else:

@@ -36,6 +36,14 @@ func (o *operation) run(ctx context.Context, c *callCtx, f *Object) (*Object, er
 	if c.step.Attrs != nil {
 		c.step.Attrs["http.route"] = o.Path
 	}
+	if c.redirected {
+		for _, r := range o.Responses {
+			if strings.HasPrefix(r.Status, "3") && r.Status != "304" {
+				c.hint = i18n.T("request.follow", "status", r.Status)
+				break
+			}
+		}
+	}
 	return out, err
 }
 
@@ -84,15 +92,12 @@ func (o *operation) request(f *Object) (g *Object, where string, err error) {
 	if q, ok := f.M["query"].(*Object); ok {
 		q2 := NewObj()
 		for _, k := range q.Keys {
-			v := q.M[k]
-			if l, isList := v.([]any); isList && slices.ContainsFunc(o.Params, func(p lang.Parameter) bool { return p.In == "query" && p.Name == k && p.Joined }) {
-				var s []string
-				for _, x := range l {
-					s = append(s, Text(x))
-				}
-				v = strings.Join(s, ",")
+			i := slices.IndexFunc(o.Params, func(p lang.Parameter) bool { return p.In == "query" && p.Name == k })
+			if i < 0 {
+				q2.Set(k, q.M[k])
+			} else if err := inQuery(q2, o.Params[i], q.M[k]); err != nil {
+				return nil, "", err
 			}
-			q2.Set(k, v)
 		}
 		g.Set("query", q2)
 	}
@@ -110,6 +115,67 @@ func (o *operation) request(f *Object) (g *Object, where string, err error) {
 		}
 	}
 	return g, where, nil
+}
+
+// inQuery põe um valor na query do jeito que o contrato diz: uma lista ou um objeto não tem uma forma só de ir em um endereço.
+func inQuery(q *Object, p lang.Parameter, v any) error {
+	if p.JSON {
+		b, err := marshal(v)
+		if err != nil {
+			return err
+		}
+		q.Set(p.Name, string(b))
+		return nil
+	}
+	sep := map[string]string{"spaceDelimited": " ", "pipeDelimited": "|"}[p.Style]
+	if sep == "" {
+		sep = ","
+	}
+	switch x := v.(type) {
+	case []any:
+		if !p.Joined || slices.ContainsFunc(x, nested) { // http acusa o que não cabe
+			break
+		}
+		var s []string
+		for _, y := range x {
+			s = append(s, Text(y))
+		}
+		q.Set(p.Name, strings.Join(s, sep))
+		return nil
+	case *Object:
+		var s []string
+		for _, k := range x.Keys {
+			y := x.M[k]
+			if _, gone := y.(missing); gone {
+				continue
+			}
+			if l, ok := y.([]any); nested(y) && (!ok || p.Style != "deepObject" || slices.ContainsFunc(l, nested)) {
+				return i18n.E("query.nested", "name", p.Name+"."+k, "type", kind(y))
+			}
+			switch {
+			case p.Style == "deepObject":
+				q.Set(p.Name+"["+k+"]", y)
+			case p.Joined:
+				s = append(s, k, Text(y))
+			default: // cada campo é um parâmetro
+				q.Set(k, y)
+			}
+		}
+		if len(s) > 0 {
+			q.Set(p.Name, strings.Join(s, sep))
+		}
+		return nil
+	}
+	q.Set(p.Name, v)
+	return nil
+}
+
+func nested(v any) bool {
+	switch v.(type) {
+	case *Object, []any:
+		return true
+	}
+	return false
 }
 
 // promised é o que o contrato diz para um status: o exato, a faixa (2XX) ou default, nesta ordem.

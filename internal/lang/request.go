@@ -166,18 +166,7 @@ func (t *translator) noPrefix(o operation, r Request) string {
 			return ""
 		}
 		text, _ := m.val.str()
-		vars, _ := s.get("variables")
-		text = bracesRE.ReplaceAllStringFunc(text, func(name string) string {
-			if vars.val.doc != nil {
-				if v, ok := vars.val.get(name[1 : len(name)-1]); ok {
-					d, _ := v.val.get("default")
-					s, _ := d.val.strOr()
-					return s
-				}
-			}
-			return "x"
-		})
-		v, err := url.Parse(text)
+		v, err := url.Parse(serverURL(text, s))
 		if err != nil {
 			return ""
 		}
@@ -195,6 +184,24 @@ func (t *translator) noPrefix(o operation, r Request) string {
 	return i18n.T("request.prefix", "prefix", prefix, "at", where(at))
 }
 
+// serverURL troca as variáveis de um servidor pelos valores padrão.
+func serverURL(text string, server node) string {
+	vars, _ := server.get("variables")
+	return bracesRE.ReplaceAllStringFunc(text, func(name string) string {
+		if vars.val.doc != nil {
+			if v, ok := vars.val.get(name[1 : len(name)-1]); ok {
+				d, _ := v.val.get("default")
+				s, _ := d.val.strOr()
+				return s
+			}
+		}
+		return "x"
+	})
+}
+
+// ignoredHeaders não valem como parâmetros, segundo o OpenAPI: vêm de content e de security.
+var ignoredHeaders = []string{"accept", "content-type", "authorization"}
+
 // refused compara o pedido com o que o contrato exige.
 func (t *translator) refused(o *Operation, r Request) string {
 	c := &comparison{t: t}
@@ -205,7 +212,7 @@ func (t *translator) refused(o *Operation, r Request) string {
 		switch {
 		case p.In == "query" && !r.Query(p.Name):
 			c.lack("query."+quoteName(p.Name), p.Pos)
-		case p.In == "header" && !slices.ContainsFunc([]string{"accept", "content-type", "authorization"}, func(s string) bool { return strings.EqualFold(s, p.Name) }) && !r.Headers(p.Name):
+		case p.In == "header" && !slices.ContainsFunc(ignoredHeaders, func(s string) bool { return strings.EqualFold(s, p.Name) }) && !r.Headers(p.Name):
 			c.lack("headers."+quoteName(p.Name), p.Pos)
 		}
 	}

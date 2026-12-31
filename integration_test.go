@@ -442,6 +442,13 @@ func TestMCPTools(t *testing.T) {
 	if s, _ := c.tool("soyyo_check", obj{"source": "scenario \"x\" { htpp { } }"}); !strings.Contains(s, `"ok": false`) || !strings.Contains(s, "`http`") {
 		t.Error(s)
 	}
+	os.WriteFile("api.yaml", []byte(hintContract), 0o644)
+	if s, isErr := c.tool("soyyo_list", obj{"paths": []string{"api.yaml"}, "match": "addOrder"}); isErr || !strings.Contains(s, `use \"api.yaml\" as api`) || !strings.Contains(s, "api.addOrder { url: base") || strings.Contains(s, "sendForm") {
+		t.Error(s)
+	}
+	if s, isErr := c.tool("soyyo_list", obj{"paths": []string{"nada.yaml"}}); !isErr || !strings.Contains(s, "nada.yaml") {
+		t.Error(s)
+	}
 	if s, _ := c.tool("soyyo_list", obj{}); !strings.Contains(s, `"soma"`) {
 		t.Error(s)
 	}

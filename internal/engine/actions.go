@@ -35,6 +35,7 @@ type callCtx struct {
 	step        *Step
 	expects     bool   // o passo tem expect
 	hint        string // o que a ação sabe sobre um resultado inesperado, para quando o expect falhar
+	redirected  bool   // a resposta é de outro endereço
 }
 
 type actionFn func(ctx context.Context, c *callCtx, f *Object) (*Object, error)
@@ -190,7 +191,17 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 	if len(q.Keys) > 0 {
 		vals := u.Query()
 		for _, k := range q.Keys {
+			if o, ok := q.M[k].(*Object); ok {
+				example := "a"
+				if len(o.Keys) > 0 {
+					example = o.Keys[0]
+				}
+				return nil, i18n.E("query.object", "name", k, "field", example)
+			}
 			if l, ok := q.M[k].([]any); ok {
+				if slices.ContainsFunc(l, nested) {
+					return nil, i18n.E("query.nested", "name", k, "type", kind(l[slices.IndexFunc(l, nested)]))
+				}
 				for _, x := range l {
 					vals.Add(k, Text(x))
 				}
@@ -343,6 +354,7 @@ func doHTTP(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
 			parsed = v
 		}
 	}
+	c.redirected = resp.Request != nil && resp.Request.URL.String() != u.String()
 	c.step.Response = resp.Status + "\n" + headerText(resp.Header) + bodyText(data, ct)
 	c.step.Attrs = map[string]any{"http.request.method": method, "url.full": u.Redacted(), "server.address": u.Hostname(), "http.response.status_code": int64(resp.StatusCode)}
 	return NewObj("status", int64(resp.StatusCode), "headers", hs, "body", parsed, "text", string(data), "time", total, "size", int64(len(data))), nil

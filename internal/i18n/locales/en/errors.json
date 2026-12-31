@@ -431,6 +431,22 @@
     "message": "`{text}` needs quotes",
     "hint": "write \"{range}\""
   },
+  "list.not_contract": {
+    "message": "`{path}` is a JSON Schema, and only an OpenAPI contract has operations to list",
+    "hint": "to use it as a shape: use \"{path}\" as Name"
+  },
+  "list.swagger": {
+    "message": "listing the operations of Swagger 2.0, as in `{path}`, is not supported yet",
+    "hint": "its schemas already work as shapes: use \"{path}\" as api"
+  },
+  "query.object": {
+    "message": "`{name}` is an object, and there is no single way to send one in the query",
+    "hint": "write each part as the API expects it, as in query: { \"{name}[{field}]\": 1 }, or send JSON with to_json"
+  },
+  "query.nested": {
+    "message": "`{name}` has {type} inside, and that does not fit in the query",
+    "hint": "write the text as the API expects it, or send JSON with to_json"
+  },
   "contract.schema_as_step": {
     "message": "`{name}` is a schema, not an operation",
     "hint": "use it as a shape, as in: expect { body: {name} }"

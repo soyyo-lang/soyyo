@@ -115,7 +115,7 @@ Other clients use this format:
 |---|---|
 | `soyyo_docs` | language guide, or the reference of one action |
 | `soyyo_check` | checks files, or a text that is not saved yet |
-| `soyyo_list` | lists scenarios and tags |
+| `soyyo_list` | lists scenarios and tags; with an OpenAPI contract, its operations as steps ready to copy |
 | `soyyo_format` | returns the formatted code |
 | `soyyo_run` | runs and returns totals and failures; can be canceled, reports progress, and `seed` repeats the random data of a run that failed |
 

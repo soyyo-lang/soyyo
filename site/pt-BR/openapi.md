@@ -74,6 +74,38 @@ Você não escreveu nenhuma forma, e houve 36 verificações. Quase todas vieram
 | `responses` | o status, o `content-type` e o corpo, conferidos em toda resposta |
 | `format: password` | um `secret`: o valor nunca aparece na saída |
 
+## Receba os passos prontos
+
+Você não precisa escrever cada passo a partir do contrato. O `soyyo list` faz isso, com o que cada operação precisa:
+
+```
+soyyo list openapi.yaml
+```
+
+```
+use "openapi.yaml" as api
+
+let base = "http://localhost:8080"
+let token = secret(env("TOKEN"))
+
+# POST /login
+api.login { url: base, body: fake(api.Login), expect { status: 200 } }
+
+# POST /orders
+api.createOrder { url: base, auth: { bearer: token }, body: fake(api.NewOrder), expect { status: 201 } }
+
+# GET /orders
+api.listOrders { url: base, auth: { bearer: token }, expect { status: 200 } }
+
+# GET /orders/{id}
+api.getOrder { url: base, path: { id: 1 }, auth: { bearer: token }, expect { status: 200 } }
+
+# DELETE /orders/{id}
+api.deleteOrder { url: base, path: { id: 1 }, auth: { bearer: token }, expect { status: 204 } }
+```
+
+Copie para um cenário os que quiser. Em um contrato grande, `--match` escolhe pelo nome, pelo caminho ou pelo resumo: `soyyo list openapi.yaml --match orders`. Com o [servidor MCP](/pt-BR/editors), seu assistente de IA recebe a mesma lista, sem precisar ler o contrato inteiro.
+
 ## Veja quando a API e o contrato discordam
 
 Este contrato promete que `units` é um texto e que existe um `warehouse`. A loja faz outra coisa:

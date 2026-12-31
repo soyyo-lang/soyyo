@@ -260,7 +260,7 @@ func (s *mcpServer) tools() []obj {
 			obj{"topic": str(i18n.T("mcp.topic"))}),
 		tool("soyyo_check", i18n.T("mcp.check.title"), i18n.T("mcp.check"), ro,
 			obj{"paths": paths, "source": str(i18n.T("mcp.source")), "source_path": str(i18n.T("mcp.source_path"))}),
-		tool("soyyo_list", i18n.T("mcp.list.title"), i18n.T("mcp.list"), ro, obj{"paths": paths}),
+		tool("soyyo_list", i18n.T("mcp.list.title"), i18n.T("mcp.list"), ro, obj{"paths": paths, "match": str(i18n.T("mcp.list.match"))}),
 		tool("soyyo_format", i18n.T("mcp.format.title"), i18n.T("mcp.format"), ro, obj{"source": str(i18n.T("mcp.source"))}, "source"),
 	}
 	if !s.readOnly {
@@ -391,17 +391,67 @@ func (s *mcpServer) call(ctx context.Context, name string, raw json.RawMessage, 
 		}
 		return problems(ps), nil
 	case "soyyo_list":
+		var re *regexp.Regexp
+		if a.Match != "" {
+			var err error
+			if re, err = regexp.Compile(a.Match); err != nil {
+				return nil, i18n.E("regex.invalid", "err", err)
+			}
+		}
+		tests, contracts := splitContracts(a.Paths)
+		if len(contracts) > 0 {
+			return s.contracts(tests, contracts, re)
+		}
 		fs, ps, err := load(a.Paths)
 		if err != nil {
 			return nil, err
 		}
-		r := obj{"scenarios": listItems(fs)}
+		r := obj{"scenarios": listItems(fs, re)}
 		if countErr(ps) > 0 {
 			r["problems"] = ps
 		}
 		return r, nil
 	}
 	return s.run(ctx, a, token, problems)
+}
+
+// maxSteps é quantas operações vêm com o passo pronto. Um contrato grande tem mais de mil: as outras vêm só com o nome.
+const maxSteps = 50
+
+func (s *mcpServer) contracts(tests, paths []string, match *regexp.Regexp) (any, error) {
+	var l []obj
+	for _, p := range paths {
+		shown := p
+		if rel, err := filepath.Rel(s.root, p); err == nil {
+			shown = rel
+		}
+		c, err := lang.ListContract(p, shown, match, os.ReadFile)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, i18n.E("cli.path_not_found", "path", filepath.ToSlash(shown))
+		} else if err != nil {
+			return nil, err
+		}
+		r := obj{"use": c.Use, "lets": c.Lets, "total": c.Total, "operations": c.Operations}
+		if len(c.Operations) > maxSteps {
+			for i := range c.Operations {
+				c.Operations[i].Step = ""
+			}
+			r["note"] = i18n.T("mcp.list.many", "max", maxSteps)
+		}
+		l = append(l, r)
+	}
+	r := obj{"contracts": l}
+	if len(tests) > 0 {
+		fs, ps, err := load(tests)
+		if err != nil {
+			return nil, err
+		}
+		r["scenarios"] = listItems(fs, match)
+		if countErr(ps) > 0 {
+			r["problems"] = ps
+		}
+	}
+	return r, nil
 }
 
 // maxFailures evita que uma suite quebrada encha o contexto do modelo.

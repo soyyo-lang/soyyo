@@ -115,7 +115,7 @@ Outros clientes usam este formato:
 |---|---|
 | `soyyo_docs` | guia da linguagem, ou a referência de uma ação |
 | `soyyo_check` | confere arquivos ou um texto ainda não salvo |
-| `soyyo_list` | lista cenários e tags |
+| `soyyo_list` | lista cenários e tags; com um contrato OpenAPI, as operações dele como passos prontos para copiar |
 | `soyyo_format` | devolve o código formatado |
 | `soyyo_run` | executa e devolve totais e falhas; aceita cancelamento, envia progresso, e `seed` repete os dados sorteados de uma execução que falhou |
 

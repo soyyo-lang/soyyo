@@ -9,7 +9,9 @@
 - As operações de um contrato OpenAPI 3 viram passos, pelo `operationId`: `api.getOrder { url: base, path: { id: 7 } }`. O método e o caminho vêm do contrato, e a resposta é sempre conferida com ele: um status que ele não prevê, outro `content-type` ou um corpo que não se encaixa é uma falha, mesmo sem `expect`. `soyyo check` aponta nomes errados e valores que faltam em `path` e `query` sem chamar a API. Exemplo `21-openapi-operations`
 - Uma operação também pode ser chamada pelo método e pelo caminho, como estão no contrato: `api."GET /orders/{id}" { url: base, path: { id: 7 } }`. Serve para contratos sem `operationId` ou com nomes que têm outros caracteres, que também valem entre aspas: `api."repos/get"`. Se o caminho não existir, o erro sugere o mais próximo, mesmo com outro nome entre chaves, com o valor já no lugar ou com o prefixo de `servers`
 - Os corpos de uma operação também são formas: `api.createOrder.request` e `api.createOrder.response.201`, mesmo que o contrato não dê um nome a eles. O pedido não exige nem cria os campos `readOnly`, e a resposta recusa os `writeOnly`
-- Quando a API recusa um passo de um contrato que devia dar certo, a dica diz o que o contrato sabe: o campo obrigatório que não foi enviado, o nome ou o tipo errado, a autenticação que falta em um 401 ou o prefixo de `servers` que o `url` não tem em um 404. O pedido continua sem ser conferido
+- `soyyo list openapi.yaml` mostra cada operação de um contrato como um passo pronto para copiar, com o que ela precisa: `path`, corpo, autenticação e parâmetros obrigatórios. `--match` escolhe pelo nome, pelo caminho ou pelo resumo, e vale também para cenários. No MCP, `soyyo_list` faz o mesmo
+- Em um passo de um contrato, uma lista ou um objeto em `query` vai do jeito que o contrato diz (`style` e `explode`)
+- Quando a API recusa um passo de um contrato que devia dar certo, a dica diz o que o contrato sabe: o campo obrigatório que não foi enviado, o nome ou o tipo errado, a autenticação que falta em um 401 o prefixo de `servers` que o `url` não tem em um 404 ou um redirecionamento seguido sem querer. O pedido continua sem ser conferido
 - `exact` aceita uma soma de formas, como em `exact(api.Order & { status: "paid" })`, e um esquema com `allOf`, `oneOf` ou condições: recusa só os campos de que nenhuma parte fala
 - Esquemas e contratos também podem ser em YAML, com os erros na linha do arquivo original
 - Editores: sugestões, ajuda e "ir até a definição" para o que vem de um JSON Schema ou de um contrato. Renomear um nome dele é recusado, com o motivo, e mover o arquivo corrige os `use`
@@ -25,6 +27,7 @@
 **Correções:**
 
 - A lista dos passos mais lentos mostra o nome real do caso mais lento de um `for`, com o que varia em destaque, e não `${campo}`. Na comparação com `--baseline` e nas tabelas do HTML, que somam os casos, aparece `<campo>`. O nome guardado no JSON não muda
+- `http`: um objeto em `query` agora é erro, com a dica de como escrever. Antes ia como um texto que nenhuma API entende, como `{ a: 1 }`
 - Os erros sublinham o texto entre aspas inteiro, e não só a primeira aspa
 - Cores do terminal mais legíveis em fundo claro e escuro: a resposta de um passo que falhou, as dicas e o comando para repetir usam a cor normal do texto, e o nome da suite fica mais discreto
 - Editores: em um arquivo com componentes, a ajuda nas opções de `suite` dava erro

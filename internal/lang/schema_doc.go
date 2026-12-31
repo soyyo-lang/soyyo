@@ -31,6 +31,7 @@ type schemaDoc struct {
 	ids    map[string]*resource // só quando um $ref precisa: percorre o arquivo todo
 	mu     sync.Mutex
 	ops    []operation         // de um contrato
+	has    map[string]bool     // se há algum campo readOnly ou writeOnly: a busca lê o arquivo todo
 	long   map[int]*bigMembers // os campos dos objetos grandes, como $defs: relê-los a cada tecla se sentiria
 }
 

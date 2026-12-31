@@ -526,6 +526,7 @@ func FuzzContract(f *testing.F) {
 		if err != nil {
 			return
 		}
+		lang.ListContract("s.yaml", "s.yaml", nil, func(string) ([]byte, error) { return []byte(src), nil })
 		lang.CheckFile(file, Registry())
 		m, err := New(Options{}).module(file)
 		if err != nil {

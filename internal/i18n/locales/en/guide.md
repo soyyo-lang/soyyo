@@ -463,9 +463,11 @@ scenario "creates and reads an order" {
 }
 ```
 
+- `soyyo list api/openapi.yaml` shows every operation as a step ready to copy. `--match orders` chooses by the name, the path or the summary.
 - Without an `operationId`, or if you prefer, use the method and the path, exactly as they are in the contract: `api."GET /orders/{id}" { url: base, path: { id: 7 } }`. An `operationId` that is not a simple name also goes in quotes, as in `api."orders/get"`.
 - `url` is the address of the API, without the path. If the contract has a prefix in `servers`, such as `/v1`, include it: `url: "${base}/v1"`.
 - `path` has the values that go between braces in the path, and `query` accepts only what the contract declares. `soyyo check` finds a wrong name, or a missing value in `path`, without calling the API.
+- A list or an object in `query` goes the way the contract says, with its `style` and `explode`. In `http`, an object there is an error: write each part, as in `query: { "filter[status]": "new" }`.
 - The other fields are the ones of `http`: `body`, `headers`, `auth`, `expect`, `eventually` and so on. The result is the same too: `created.body.id`, `created.status`.
 - A status that the contract does not have, another `content-type` or a body that does not fit is a failure, even with no `expect`. A `writeOnly` field in the answer is one too.
 - A status of 400 or more still has to be expected, as in `http`: `expect { status: 404 }`. The body is then checked against what the contract says about 404.

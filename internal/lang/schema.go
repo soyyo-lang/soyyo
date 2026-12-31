@@ -237,6 +237,7 @@ type translator struct {
 	vague     int    // definições de um contrato sem nenhum campo obrigatório, e a primeira
 	vagueAt   Pos
 	vagueName string
+	first     *node  // a raiz do contrato que soyyo list mostra
 	assume    string // o tipo que o esquema em volta já exige, e que vale para allOf, if e not
 }
 

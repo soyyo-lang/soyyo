@@ -6,8 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -241,6 +243,137 @@ components:
         size: { enum: [s, m] }
         lines: { type: array, items: { type: object, additionalProperties: false, required: [sku], properties: { sku: { type: string }, next: { $ref: '#/components/schemas/Order' } } } }
 `
+
+const queryContract = `openapi: 3.0.3
+paths:
+  /q:
+    get:
+      operationId: q
+      parameters:
+        - { name: deep, in: query, style: deepObject, schema: { type: object } }
+        - { name: form, in: query, schema: { type: object } }
+        - { name: joined, in: query, explode: false, schema: { type: object } }
+        - { name: pipe, in: query, style: pipeDelimited, schema: { type: array, items: { type: string } } }
+        - { name: json, in: query, content: { application/json: { schema: { type: object } } } }
+      responses: { 200: { description: ok }, 302: { description: moved } }
+`
+
+// Um objeto na query vai do jeito que o contrato diz. Sem um contrato, é um erro, e não um texto que a API não entende.
+func TestObjectInQuery(t *testing.T) {
+	for query, want := range map[string]string{
+		`{ deep: { a: 1, b: ["x", "y"], c: absent } }`: "deep[a]=1&deep[b]=x&deep[b]=y",
+		`{ form: { a: 1, b: "x y" } }`:                 "a=1&b=x y",
+		`{ joined: { a: 1, b: 2 } }`:                   "joined=a,1,b,2",
+		`{ pipe: ["a", "b"] }`:                         "pipe=a|b",
+		`{ json: { a: [1, { b: 2 }] } }`:               `json={"a":[1,{"b":2}]}`,
+		`{ deep: {} }`:                                 "",
+		`{ form: { a: { b: 1 } } }`:                    "`form.a` has an object inside",
+		`{ pipe: [{ a: 1 }] }`:                         "`pipe` has an object inside",
+	} {
+		got := ""
+		r, _ := contractRunWith(t, queryContract, `api.q { url: base, query: `+query+` }`, func(w http.ResponseWriter, r *http.Request) {
+			got, _ = url.QueryUnescape(r.URL.RawQuery)
+		})
+		if f := strings.Join(fails(r), ""); f != "" {
+			got = f
+		}
+		if !strings.Contains(got, want) || want == "" && got != "" {
+			t.Errorf("%s\n deu    %s\n queria %s", query, got, want)
+		}
+	}
+	r, _ := contractRunWith(t, queryContract, `http { get: base, query: { filter: { a: 1 } } }`, func(w http.ResponseWriter, r *http.Request) { t.Error("não devia chamar a API") })
+	if f := r.Suites[0].Scenarios[0].Steps[0].Failures[0]; f.Code != "query.object" || !strings.Contains(f.Hint, `"filter[a]": 1`) {
+		t.Errorf("%+v", f)
+	}
+}
+
+func TestContractRedirect(t *testing.T) {
+	answer := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/q" {
+			http.Redirect(w, r, "/other", 302)
+			return
+		}
+		w.WriteHeader(404)
+	}
+	for step, want := range map[string]bool{
+		`api.q { url: base, expect { status: 302 } }`:                true,
+		`api.q { url: base }`:                                        true,
+		`api.q { url: base, follow: false, expect { status: 302 } }`: false,
+	} {
+		r, _ := contractRunWith(t, queryContract, step, answer)
+		hint := ""
+		for _, f := range r.Suites[0].Scenarios[0].Steps[0].Failures {
+			hint += f.Hint
+		}
+		if strings.Contains(hint, "add follow: false") != want || !want && len(fails(r)) > 0 {
+			t.Errorf("%s: %s %v", step, hint, fails(r))
+		}
+	}
+}
+
+// Todo passo que soyyo list mostra precisa passar em soyyo check.
+func TestListContract(t *testing.T) {
+	const odd = `openapi: 3.1.0
+servers: [{ url: "https://api.example.com/v2" }]
+security: [{ key: [] }]
+paths:
+  /files/{file-name}/{kind}/{day}/{x}:
+    put:
+      operationId: files/put
+      summary: "Sends a file\n in two lines"
+      parameters:
+        - { name: file-name, in: path, required: true, example: "a${b}\"c", schema: { type: string } }
+        - { name: kind, in: path, required: true, schema: { enum: [txt, pdf] } }
+        - { name: day, in: path, required: true, schema: { type: string, format: date } }
+        - { name: limit, in: query, required: true, schema: { type: integer, default: 20 } }
+        - { name: other, in: query, schema: { type: integer } }
+        - { name: X-Trace, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object, required: [a], properties: { a: { type: string } } } } } }
+      responses: { 2XX: { description: ok } }
+  /same: { get: { operationId: same, security: [{ user: [] }], responses: { 204: { description: ok } } }, post: { operationId: same, security: [], responses: { default: { description: ok } } } }
+components:
+  securitySchemes: { key: { type: apiKey, in: query, name: api-key }, user: { type: http, scheme: basic } }
+`
+	demo, _ := os.ReadFile("examples/api/openapi.yaml")
+	for i, src := range []string{odd, string(demo), hintContract, shopContract, queryContract} {
+		dir := t.TempDir()
+		p := filepath.Join(dir, "x.yaml")
+		os.WriteFile(p, []byte(src), 0o644)
+		c, err := lang.ListContract(p, "x.yaml", nil, os.ReadFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		test := c.Use + "\n" + strings.Join(c.Lets, "\n") + "\nscenario \"x\" {\n"
+		for _, o := range c.Operations {
+			test += o.Step + "\n"
+		}
+		q := filepath.Join(dir, "t.soyyo")
+		os.WriteFile(q, []byte(test+"}\n"), 0o644)
+		_, probs, err := load([]string{q})
+		if err != nil || countErr(probs) > 0 {
+			t.Errorf("%v %v\n%s", err, probs, test)
+		}
+		if i == 0 {
+			for _, want := range []string{`"http://localhost:8080/v2"`, `api."PUT /files/{file-name}/{kind}/{day}/{x}" {`, `kind: "txt"`, `day: fake(date), x: 1`, `let key = secret(env("KEY"))`, `query: { limit: 20, "api-key": key }`, `headers: { "X-Trace": uuid() }`, `form: fake(`, `auth: { basic: [user, password] }`, `let user = env("USER")`} {
+				if !strings.Contains(test, want) {
+					t.Errorf("faltou %s em\n%s", want, test)
+				}
+			}
+			if strings.Contains(test, "example.com") || c.Operations[0].Summary != "Sends a file in two lines" {
+				t.Errorf("%s %q", test, c.Operations[0].Summary)
+			}
+		}
+	}
+	p := "examples/api/openapi.yaml"
+	for re, n := range map[string]int{"^createOrder$": 1, "^GET ": 2, "nada": 0} {
+		if c, err := lang.ListContract(p, p, regexp.MustCompile(re), os.ReadFile); err != nil || len(c.Operations) != n || c.Total != 5 {
+			t.Errorf("%s: %+v %v", re, c, err)
+		}
+	}
+	if _, err := lang.ListContract("examples/schemas/order.json", "order.json", nil, os.ReadFile); err == nil || !strings.Contains(err.Error(), "is a JSON Schema") {
+		t.Error(err)
+	}
+}
 
 // Quando a API recusa o que devia dar certo, a dica vem do contrato; nunca com os valores enviados.
 func TestContractExplainsRefusal(t *testing.T) {

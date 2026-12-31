@@ -1,6 +1,6 @@
 # Plano: JSON Schema e OpenAPI
 
-Situação: etapas 0, 1 e 2 prontas; a 3 está planejada. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: etapas 0 a 3 prontas, menos as operações do Swagger 2.0. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 ## Objetivo
 

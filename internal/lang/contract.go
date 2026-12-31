@@ -29,7 +29,10 @@ type Parameter struct {
 	About
 	In       string // path, query, header, cookie
 	Required bool
-	Joined   bool // explode: false: uma lista vai separada por vírgulas
+	Style    string // como uma lista ou um objeto vai na query: form, deepObject, spaceDelimited...
+	Joined   bool   // explode: false: os valores vão juntos, em um parâmetro só
+	JSON     bool   // o valor vai como um texto JSON
+	sample   string // um valor de exemplo, como se escreve no teste
 }
 
 // Response é o que a operação promete para um status.
@@ -178,7 +181,13 @@ func (t *translator) params(o operation) (out []Parameter) {
 				m, ok := x.get(k)
 				return ok && m.val.kind() == b
 			}
-			p := Parameter{In: text("in"), Required: is("required", 't'), Joined: is("explode", 'f')}
+			p := Parameter{In: text("in"), Required: is("required", 't'), Style: text("style"), Joined: is("explode", 'f'), sample: sample(x)}
+			if strings.HasSuffix(p.Style, "Delimited") && !is("explode", 't') { // só em form o padrão é explode: true
+				p.Joined = true
+			}
+			if c, ok := x.get("content"); ok {
+				p.JSON = slices.ContainsFunc(c.val.members(), func(m member) bool { return isJSON(m.name) })
+			}
 			p.About = About{Name: text("name"), Pos: at, Doc: text("description"), Shape: "any", Optional: !p.Required}
 			if s, ok := x.get("schema"); ok {
 				p.Shape = s.val.brief(false)
@@ -317,7 +326,17 @@ func (t *translator) call(o operation, name string) *Operation {
 
 // marks diz se o contrato tem algum campo readOnly ou writeOnly. Sem nenhum, a forma é a mesma de api.Order.
 func (t *translator) marks(doc *schemaDoc, rule string) bool {
-	return map[string]*regexp.Regexp{"readOnly": readOnlyRE, "writeOnly": writeOnlyRE}[rule].Match(doc.src)
+	doc.mu.Lock()
+	defer doc.mu.Unlock()
+	yes, ok := doc.has[rule]
+	if !ok {
+		yes = map[string]*regexp.Regexp{"readOnly": readOnlyRE, "writeOnly": writeOnlyRE}[rule].Match(doc.src)
+		if doc.has == nil {
+			doc.has = map[string]bool{}
+		}
+		doc.has[rule] = yes
+	}
+	return yes
 }
 
 var (

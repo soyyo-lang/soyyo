@@ -5,7 +5,8 @@ Usage:
                                     file.soyyo:12 runs only the scenario at line 12
   soyyo check [files or folders]    checks the files without running anything
   soyyo fmt [--check] [paths]       formats the files
-  soyyo list [paths]                lists scenarios and tags
+  soyyo list [paths]                lists scenarios and tags; --match chooses by name
+  soyyo list openapi.yaml           lists the operations of a contract, as steps to copy
   soyyo init [folder]               creates an example to start from
   soyyo docs [--json]               shows the whole language (good to hand to an AI)
   soyyo report run.json --html x    creates HTML or JUnit from a JSON report

@@ -5,7 +5,8 @@ Uso:
                                     arquivo.soyyo:12 roda só o cenário da linha 12
   soyyo check [arquivos ou pastas]  confere os arquivos sem executar nada
   soyyo fmt [--check] [caminhos]    formata os arquivos
-  soyyo list [caminhos]             lista cenários e tags
+  soyyo list [caminhos]             lista cenários e tags; --match escolhe pelo nome
+  soyyo list openapi.yaml           lista as operações de um contrato, como passos para copiar
   soyyo init [pasta]                cria um exemplo para começar
   soyyo docs [--json]               mostra a linguagem inteira (bom para dar a uma IA)
   soyyo report run.json --html x    gera HTML ou JUnit a partir de um JSON

@@ -1,6 +1,6 @@
 # Plano: OpenAPI
 
-Situação: a etapa 2 (esquemas e YAML) está pronta; a 3 (operações) está planejada. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: as etapas 2 e 3 estão prontas, menos as operações do Swagger 2.0. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 Continua o plano de [JSON Schema](esquemas.md), que traz os princípios, a tradução para formas, a leitura e o tratamento de arquivos errados. Aqui ficam as etapas 2 e 3.
 
@@ -122,7 +122,9 @@ Cuidados na conversão:
 
 **Quarta entrega:** `.request` e `.response`, em `internal/lang/forms.go`. É o item 4. O `.request` não exige nem cria os campos `readOnly`, mas aceita: quem devolve o que leu manda o `id` de volta. O status é o que está escrito no contrato: `response.404` não vale por `"4XX"` nem por `default`.
 
-**Falta:** Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false`. No lugar de uma lição, o site ganhou uma página própria, "Teste a partir do seu contrato OpenAPI".
+**Quinta entrega:** `soyyo list` com contratos, em `internal/lang/list.go`, também no MCP; listas e objetos em `query` conforme `style` e `explode`; a dica de `follow: false`. São o resto dos itens 6 e 8.
+
+**Falta:** operações do Swagger 2.0, o item 7. No lugar de uma lição, o site ganhou uma página própria, "Teste a partir do seu contrato OpenAPI".
 
 ## O que é um passo de operação
 

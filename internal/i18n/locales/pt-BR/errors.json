@@ -431,6 +431,22 @@
     "message": "`{text}` precisa de aspas",
     "hint": "escreva \"{range}\""
   },
+  "list.not_contract": {
+    "message": "`{path}` é um JSON Schema, e só um contrato OpenAPI tem operações para listar",
+    "hint": "para usar como forma: use \"{path}\" as Nome"
+  },
+  "list.swagger": {
+    "message": "listar as operações do Swagger 2.0, como em `{path}`, ainda não é possível",
+    "hint": "os esquemas dele já valem como formas: use \"{path}\" as api"
+  },
+  "query.object": {
+    "message": "`{name}` é um objeto, e não há um jeito só de mandar um na query",
+    "hint": "escreva cada parte como a API espera, como em query: { \"{name}[{field}]\": 1 }, ou mande JSON com to_json"
+  },
+  "query.nested": {
+    "message": "`{name}` tem {type} dentro, e isso não cabe na query",
+    "hint": "escreva o texto como a API espera, ou mande JSON com to_json"
+  },
   "contract.schema_as_step": {
     "message": "`{name}` é um esquema, e não uma operação",
     "hint": "use como forma, como em: expect { body: {name} }"

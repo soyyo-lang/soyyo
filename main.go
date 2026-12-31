@@ -464,17 +464,50 @@ func cmdFmt(args []string) int {
 func cmdList(args []string) int {
 	f := flag.NewFlagSet("list", flag.ContinueOnError)
 	out := f.String("output", "text", "")
+	match := f.String("match", "", "")
 	paths, err := parse(f, args)
 	if err != nil {
 		return 2
 	}
-	files, probs, err := load(paths)
-	if err != nil {
-		return die(err)
+	var re *regexp.Regexp
+	if *match != "" {
+		if re, err = regexp.Compile(*match); err != nil {
+			return die(i18n.E("regex.invalid", "err", err))
+		}
 	}
-	items := listItems(files)
+	paths, contracts := splitContracts(paths)
+	var files []*lang.File
+	var probs []lang.Problem
+	if len(paths) > 0 || len(contracts) == 0 {
+		if files, probs, err = load(paths); err != nil {
+			return die(err)
+		}
+	}
+	all := []any{}
+	items := listItems(files, re)
+	for _, i := range items {
+		all = append(all, i)
+	}
+	for _, p := range contracts {
+		c, err := lang.ListContract(p, p, re, os.ReadFile)
+		var d *lang.Diag
+		if errors.As(err, &d) {
+			probs = append(probs, lang.Problem{Diag: d, Severity: "error"})
+			continue
+		} else if errors.Is(err, os.ErrNotExist) {
+			return die(i18n.E("cli.path_not_found", "path", p))
+		} else if err != nil {
+			return die(err)
+		}
+		if *out == "text" {
+			printContract(c)
+		}
+		for _, o := range c.Operations {
+			all = append(all, o)
+		}
+	}
 	if *out == "json" {
-		report.WriteJSON(os.Stdout, items)
+		report.WriteJSON(os.Stdout, all)
 		items = nil
 	}
 	for _, i := range items {
@@ -490,6 +523,37 @@ func cmdList(args []string) int {
 	return 0
 }
 
+// splitContracts separa os contratos OpenAPI dos testes.
+func splitContracts(paths []string) (tests, contracts []string) {
+	for _, p := range paths {
+		if st, err := os.Stat(p); lang.IsSchema(p) && (err != nil || !st.IsDir()) {
+			contracts = append(contracts, p)
+		} else {
+			tests = append(tests, p)
+		}
+	}
+	return
+}
+
+// printContract escreve cada operação como um passo, no meio de comentários: dá para copiar um trecho inteiro para um teste.
+func printContract(c *lang.Contract) {
+	if len(c.Operations) == 0 {
+		fmt.Println("# " + i18n.T("list.none", "count", i18n.N("operations", c.Total)))
+		return
+	}
+	fmt.Println(c.Use + "\n")
+	for _, l := range c.Lets {
+		fmt.Println(l)
+	}
+	for _, o := range c.Operations {
+		title := o.Method + " " + o.Path
+		if o.Summary != "" {
+			title += ": " + o.Summary
+		}
+		fmt.Printf("\n%s\n%s\n", paint(os.Stdout, "2", "# "+title), o.Step)
+	}
+}
+
 type listItem struct {
 	Suite    string `json:"suite"`
 	Scenario string `json:"scenario"`
@@ -498,7 +562,7 @@ type listItem struct {
 	Line     int    `json:"line"`
 }
 
-func listItems(files []*lang.File) []listItem {
+func listItems(files []*lang.File, match *regexp.Regexp) []listItem {
 	items := []listItem{}
 	tag := func(l []*lang.Field) string {
 		if t := lang.FindField(l, "tags"); t != nil {
@@ -508,6 +572,9 @@ func listItems(files []*lang.File) []listItem {
 	}
 	for _, x := range files {
 		for _, s := range x.Scenarios {
+			if match != nil && !match.MatchString(s.NameSrc) {
+				continue
+			}
 			items = append(items, listItem{x.Name, s.NameSrc, strings.Trim(tag(x.SuiteMeta)+", "+tag(s.Meta), ", "), x.Path, s.Line})
 		}
 	}
