@@ -10,7 +10,13 @@ O mesmo binário traz um servidor de linguagem (`soyyo lsp`) e um servidor MCP (
 code --install-extension soyyo.vsix
 ```
 
-Se o `soyyo` não estiver no PATH, ajuste `soyyo.path` nas configurações. Para gerar a extensão: `cd editors/vscode && npm install && npm run package`.
+Se o `soyyo` não estiver no PATH, ajuste `soyyo.path` nas suas configurações de usuário. Ele aceita um caminho ou, se você instalou o Soyyo com uma ferramenta como o mise, o comando inteiro em uma lista:
+
+```json
+{ "soyyo.path": ["mise", "exec", "--", "soyyo"] }
+```
+
+Vale para o servidor de linguagem e para o botão de rodar. Para gerar a extensão: `cd editors/vscode && npm install && npm run package`.
 
 ## Zed
 

@@ -10,10 +10,16 @@ function language(cfg) {
   return !process.env.SOYYO_LANG && vscode.env.language.toLowerCase().startsWith('pt') ? ['--lang', 'pt-BR'] : [];
 }
 
+// soyyo.path é um caminho ou um comando inteiro, como ["mise", "exec", "--", "soyyo"].
+function program(cfg) {
+  const [command = 'soyyo', ...args] = [cfg.get('path')].flat().filter(Boolean);
+  return { command, args };
+}
+
 async function start() {
-  const command = vscode.workspace.getConfiguration('soyyo').get('path');
+  const { command, args } = program(vscode.workspace.getConfiguration('soyyo'));
   const lang = vscode.workspace.getConfiguration('soyyo').get('language');
-  client = new LanguageClient('soyyo', 'Soyyo', { command, args: lang === 'auto' ? ['lsp'] : ['lsp', '--lang', lang] }, {
+  client = new LanguageClient('soyyo', 'Soyyo', { command, args: [...args, 'lsp', ...(lang === 'auto' ? [] : ['--lang', lang])] }, {
     documentSelector: [{ language: 'soyyo' }],
     initializationOptions: { codeLens: true },
     synchronize: { fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{soyyo,json,yaml,yml}') },
@@ -22,7 +28,7 @@ async function start() {
     await client.start();
   } catch (e) {
     const open = vscode.l10n.t("Open settings");
-    const r = await vscode.window.showErrorMessage(vscode.l10n.t("Couldn't start \"{0} lsp\". Check that soyyo is installed, or change soyyo.path.", command), open);
+    const r = await vscode.window.showErrorMessage(vscode.l10n.t("Couldn't start \"{0} lsp\". Check that soyyo is installed, or change soyyo.path.", [command, ...args].join(' ')), open);
     if (r === open) vscode.commands.executeCommand('workbench.action.openSettings', 'soyyo.path');
   }
 }
@@ -42,9 +48,10 @@ exports.activate = async (ctx) => {
       await vscode.workspace.saveAll(false);
       const cfg = vscode.workspace.getConfiguration('soyyo');
       const quote = (value) => ({ value, quoting: vscode.ShellQuoting.Strong });
-      const args = ['run', quote(file), ...(match ? ['--match', quote(match)] : []), ...language(cfg), ...cfg.get('runArgs')];
+      const { command, args: before } = program(cfg);
+      const args = [...before.map(quote), 'run', quote(file), ...(match ? ['--match', quote(match)] : []), ...language(cfg), ...cfg.get('runArgs')];
       const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(file));
-      const task = new vscode.Task({ type: 'soyyo' }, folder ?? vscode.TaskScope.Workspace, 'tests', 'soyyo', new vscode.ShellExecution(quote(cfg.get('path')), args));
+      const task = new vscode.Task({ type: 'soyyo' }, folder ?? vscode.TaskScope.Workspace, 'tests', 'soyyo', new vscode.ShellExecution(quote(command), args));
       task.presentationOptions = { clear: true, reveal: vscode.TaskRevealKind.Always };
       vscode.tasks.executeTask(task);
     }),

@@ -20,7 +20,7 @@
     "configuration": {
       "title": "Soyyo",
       "properties": {
-        "soyyo.path": { "type": "string", "default": "soyyo", "scope": "machine", "description": "%path%" },
+        "soyyo.path": { "type": ["string", "array"], "items": { "type": "string" }, "minItems": 1, "default": "soyyo", "scope": "machine", "markdownDescription": "%path%" },
         "soyyo.runArgs": { "type": "array", "items": { "type": "string" }, "default": ["-v"], "scope": "machine", "description": "%runArgs%" },
         "soyyo.language": { "type": "string", "enum": ["auto", "en", "pt-BR"], "default": "auto", "description": "%language%" }
       }

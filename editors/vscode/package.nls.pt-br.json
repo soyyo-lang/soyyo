@@ -1,7 +1,7 @@
 {
   "description": "Testes de integração em .soyyo: erros, completar, ajuda, formatação e execução",
   "restart": "Soyyo: reiniciar o servidor de linguagem",
-  "path": "Caminho do executável soyyo",
+  "path": "Caminho do executável soyyo, ou um comando inteiro em uma lista: `[\"mise\", \"exec\", \"--\", \"soyyo\"]`",
   "runArgs": "Opções extras ao rodar pelo editor",
   "language": "Idioma das mensagens. auto segue SOYYO_LANG e, depois, o VS Code"
 }

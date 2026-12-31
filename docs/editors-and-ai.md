@@ -10,7 +10,13 @@ The same binary has a language server (`soyyo lsp`) and an MCP server (`soyyo mc
 code --install-extension soyyo.vsix
 ```
 
-If `soyyo` is not in the PATH, change `soyyo.path` in the settings. To build the extension: `cd editors/vscode && npm install && npm run package`.
+If `soyyo` is not in the PATH, change `soyyo.path` in your user settings. It takes a path or, if you installed Soyyo with a tool such as mise, the whole command as a list:
+
+```json
+{ "soyyo.path": ["mise", "exec", "--", "soyyo"] }
+```
+
+The language server and the run button use it. To build the extension: `cd editors/vscode && npm install && npm run package`.
 
 ## Zed
 

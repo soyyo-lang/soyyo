@@ -16,6 +16,7 @@
 - Editores: dentro de `fake(Pedido, { })`, aparecem os campos que a forma tem
 - Editores: depois de `pedido.`, aparecem os campos do valor, em qualquer nível, com a ajuda e a definição de cada um. Vale para o que vem de `fake`, para os dados de um `for`, para um item de lista, como `itens[0].`, e para `r.body.`, quando o `expect` do passo descreve o `body`
 - Editores: em `r is { }`, `pedido & { }` e `pedido + { }`, aparecem os campos do valor ou da forma ao lado; em `auth`, `tls`, `properties` e nas opções de `check_digits`, os nomes que valem ali; e, depois de um valor, `is`, `in` ou `for`
+- VS Code: `soyyo.path` aceita também um comando inteiro, em uma lista, como `["mise", "exec", "--", "soyyo"]`. Vale para o servidor de linguagem e para o botão de rodar
 - Uma forma pode citar a si mesma, como em `let Categoria = { nome: string, filhas: [...Categoria] }`, para categorias, comentários, menus e pastas. Duas formas também podem citar uma à outra, em qualquer ordem. A falha mostra o caminho inteiro, `fake` para depois de poucos níveis, e `soyyo check` acusa uma forma que nunca terminaria
 - Um nome usado antes da sua definição diz em que linha ela está, em vez de "não foi definido"
 - Em `Endereco | null`, a falha mostra o campo errado dentro do endereço, e não a forma e o valor inteiros
