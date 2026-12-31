@@ -1,0 +1,11 @@
+suite "OpenAPI" { serial: true }
+
+use "schemas/api.yaml" as api
+
+scenario "the alternative that the type chooses" {
+  check { id: 1, payment: { type: "card", number: "12" } } is api.Order
+}
+
+scenario "a type that the contract does not have" {
+  check { id: 3000000000, payment: { type: "cash" }, note: null } is api.Order
+}

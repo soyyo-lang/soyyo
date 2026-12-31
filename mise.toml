@@ -55,11 +55,12 @@ description = "Tudo o que o CI exige antes de um commit"
 run = [{ task = "lint" }, { task = "test" }]
 
 [tasks.fuzz]
-description = "Fuzzing do parser, do LSP e do JSON Schema, 30s cada"
+description = "Fuzzing do parser, do LSP e dos esquemas, 30s cada"
 run = [
   "go test -run xxx -fuzz FuzzParse -fuzztime 30s -fuzzminimizetime 1x .",
   "go test -run xxx -fuzz FuzzLSPContext -fuzztime 30s -fuzzminimizetime 1x .",
   "go test -run xxx -fuzz FuzzSchema -fuzztime 30s -fuzzminimizetime 1x ./internal/engine",
+  "go test -run xxx -fuzz FuzzYAML -fuzztime 30s -fuzzminimizetime 1x ./internal/engine",
 ]
 
 [tasks."infra:up"]

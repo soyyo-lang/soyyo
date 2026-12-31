@@ -74,9 +74,14 @@ func define(g *lang.Group, set func(name string, v any), eval func(v *lang.VarDe
 			r.v = x
 		}
 	}
-	for range refs { // um secret em uma vale para as que a citam
+	for again := true; again; { // um secret em uma vale para as que a citam
+		again = false
+		seen := map[*Object]bool{}
 		for _, r := range refs {
-			r.secret = r.secret || hasSecret(r.v)
+			if !r.secret && secretIn(r.v, seen) {
+				r.secret, again = true, true
+				seen = map[*Object]bool{} // o que foi visto pode citar esta
+			}
 		}
 	}
 	return nil

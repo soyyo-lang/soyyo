@@ -70,7 +70,7 @@ O LSP segue o idioma do editor (`locale`). Para fixar um, defina `SOYYO_LANG` ou
 - erros e avisos enquanto você digita, também de módulos importados que ainda não foram salvos
 - completar por contexto: ações, componentes, campos, resultados de passos, variáveis, tipos, funções e caminhos em `use`; funciona com o arquivo incompleto
 - em `fake(Pedido, { })`, `Pedido & { }` e `pedido is { }`, os campos que podem ir ali; depois de `pedido.`, os campos que o valor tem, também em `r.body.` quando o `expect` do passo descreve o `body`
-- de um JSON Schema: nomes das definições, campos, descrições e a linha em que cada um está; os erros do teste mudam assim que o arquivo do esquema muda
+- de um JSON Schema ou de um contrato OpenAPI: nomes das definições, campos, descrições e a linha em que cada um está; os erros do teste mudam assim que o arquivo do esquema muda
 - ajuda ao passar o mouse e ir para definição, inclusive entre arquivos
 - renomear variáveis, componentes, parâmetros, módulos e campos, em todos os arquivos da pasta aberta
 - correção rápida para "você quis dizer", formatação e lista de símbolos
@@ -85,9 +85,9 @@ Ponha o cursor em um nome e use o comando de renomear do editor (F2 no VS Code).
 - Um campo muda em todo lugar aonde o mesmo dado chega: `id` em `let Pedido = { id: int }` muda também em `fake(Pedido).id`, no `{ id: 1 }` passado a `fake`, e em `r.body.id` quando o `expect` do passo tem `body: Pedido`. Um campo de mesmo nome em outro objeto fica como está.
 - Um campo enviado a uma API, ou recebido dela, faz parte do contrato: depois da troca, o teste só passa se a API também usar o nome novo.
 - Um campo que só a API conhece não pode ser renomeado: descreva-o antes no `expect`. Os nomes do Soyyo, como `status`, também não.
-- Um nome que vem de um JSON Schema também não: troque no esquema e nos testes que o usam.
+- Um nome que vem de um JSON Schema ou de um contrato também não: troque no esquema e nos testes que o usam.
 - Se o nome novo mudar o sentido de um teste ou causar um erro, nada muda e o editor diz onde está o problema.
-- Ao renomear ou mover um arquivo `.soyyo`, um esquema `.json` ou uma pasta na lista de arquivos do editor, os caminhos em `use`, `file(...)`, `proto` e `multipart` são atualizados. Isso depende do editor: o VS Code faz. Um `mv` no terminal não atualiza nada.
+- Ao renomear ou mover um arquivo `.soyyo`, um esquema (`.json`, `.yaml`) ou uma pasta na lista de arquivos do editor, os caminhos em `use`, `file(...)`, `proto` e `multipart` são atualizados. Isso depende do editor: o VS Code faz. Um `mv` no terminal não atualiza nada.
 - Renomear uma `var` não muda o `--var nome=...` dos seus scripts e do CI.
 
 ## MCP

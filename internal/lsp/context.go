@@ -182,7 +182,7 @@ func (f *frame) open(br string) *frame {
 // tail é o nome com pontos no fim de uma instrução, como r.body em check r.body is.
 func tail(s []lang.Token) []string {
 	i := len(s)
-	for i > 0 && s[i-1].Kind == lang.IDENT && (i == len(s) || isOp(s[i], ".")) {
+	for i > 0 && (s[i-1].Kind == lang.IDENT || s[i-1].Kind == lang.STRING) {
 		if i--; i > 0 && isOp(s[i-1], ".") {
 			i--
 			continue
@@ -192,12 +192,15 @@ func tail(s []lang.Token) []string {
 	return nil
 }
 
-// dots lê um nome com pontos, como pedido.Item. nil para qualquer outra coisa.
+// dots lê um nome com pontos, como pedido.Item e api."order-item". nil para qualquer outra coisa.
 func dots(s []lang.Token) (o []string) {
 	for i, t := range s {
-		if i%2 == 0 && t.Kind == lang.IDENT {
+		switch {
+		case i%2 == 0 && t.Kind == lang.IDENT:
 			o = append(o, t.Text)
-		} else if i%2 == 0 || !isOp(t, ".") {
+		case i%2 == 0 && i > 0 && t.Kind == lang.STRING:
+			o = append(o, strings.Trim(t.Text, `"'`))
+		case i%2 == 0 || !isOp(t, "."):
 			return nil
 		}
 	}

@@ -202,7 +202,7 @@ func (s *server) handle(m *rpc.Msg) {
 			"workspace": map[string]any{
 				"workspaceFolders": map[string]any{"supported": true, "changeNotifications": true},
 				"fileOperations": map[string]any{"willRename": map[string]any{"filters": []any{
-					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**/*.{soyyo,json}", "matches": "file"}},
+					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**/*.{soyyo,json,yaml,yml}", "matches": "file"}},
 					map[string]any{"scheme": "file", "pattern": map[string]any{"glob": "**", "matches": "folder"}},
 				}}},
 			},
@@ -225,7 +225,7 @@ func (s *server) handle(m *rpc.Msg) {
 		// Sem isto, só o VS Code avisaria quando um arquivo que não está aberto muda no disco.
 		if s.watch {
 			s.conn.Request("soyyo.watch", "client/registerCapability", map[string]any{"registrations": []any{map[string]any{"id": "soyyo.watch", "method": "workspace/didChangeWatchedFiles",
-				"registerOptions": map[string]any{"watchers": []any{map[string]any{"globPattern": "**/*.{soyyo,json}"}}}}}})
+				"registerOptions": map[string]any{"watchers": []any{map[string]any{"globPattern": "**/*.{soyyo,json,yaml,yml}"}}}}}})
 		}
 	case "workspace/didChangeWorkspaceFolders":
 		s.folders(p.Event.Added, p.Event.Removed)

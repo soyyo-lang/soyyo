@@ -1,0 +1,6 @@
+testdata/_messages/schemas/tab.yaml:5:1: erro: esta linha tem um tab no recuo, e o YAML só aceita espaços  [schema.yaml_tab]
+     5 |  type: object
+       | ^
+  dica: troque o tab por espaços
+
+1 erro

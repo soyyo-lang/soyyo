@@ -1008,9 +1008,12 @@ func (f *faker) object(s any, parts []any, at string) (any, error) {
 	if shape == nil {
 		shape = NewObj()
 	}
-	for range 100 {
+	for try := range 100 {
 		o := NewObj()
 		for _, k := range shape.Keys {
+			if shape.Opt[k] && try >= 10 && f.d.intn(2) == 0 { // talvez dois campos opcionais não possam vir juntos
+				continue
+			}
 			if shape.Opt[k] && f.level >= fakeDeep && recursive(shape.M[k]) {
 				continue
 			}

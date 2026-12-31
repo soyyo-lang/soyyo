@@ -21,7 +21,7 @@ function sidebar(lang: Lang, t: Record<'learn' | 'tasks' | 'language' | 'service
   return [
     { text: t.learn, items: own('start', ...learn.map((p) => 'learn/' + p)) },
     { text: t.tasks, items: [...own('recipes'), ...made('', 'examples', 'editors'), ...made('guide/', 'good-practices'), ...own('compare')] },
-    { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'fake-data', 'json-schema', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
+    { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'fake-data', 'schemas', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
     { text: t.services, collapsed: false, items: made('guide/', 'https', 'grpc', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'plugins') },
     { text: t.reference, collapsed: false, items: made('reference/', 'actions', 'functions', 'cli') },
   ];

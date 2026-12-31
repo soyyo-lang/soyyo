@@ -217,7 +217,7 @@ scenario "the stock follows the schema" {
 }
 ```
 
-The same schema creates data with `fake(stock)`. More in [JSON Schema](/guide/json-schema).
+The same schema creates data with `fake(stock)`. An OpenAPI contract works too, in YAML or JSON. More in [JSON Schema and OpenAPI](/guide/schemas).
 
 ### Data that never collides
 

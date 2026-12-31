@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -93,37 +94,54 @@ func (e *Engine) ShortSecrets() []string {
 	return sortedKeys(e.short)
 }
 
-func hasSecret(s any) bool {
+func hasSecret(s any) bool { return secretIn(s, map[*Object]bool{}) }
+
+func secretIn(s any, seen map[*Object]bool) bool {
+	in := func(s any) bool { return secretIn(s, seen) }
 	switch x := s.(type) {
 	case secretC:
 		return true
 	case refC:
 		return x.to.secret
 	case andC:
-		return hasSecret(x.a) || hasSecret(x.b)
+		return in(x.a) || in(x.b)
 	case orC:
-		return hasSecret(x.a) || hasSecret(x.b)
+		return in(x.a) || in(x.b)
 	case oneOfC:
-		return hasSecret(x.items)
+		return in(x.items)
 	case notC:
-		return hasSecret(x.x)
+		return in(x.x)
 	case containsC:
-		return hasSecret(x.x)
+		return in(x.x)
 	case formatC:
-		return hasSecret(x.x)
+		return in(x.x)
 	case digitsC:
-		return hasSecret(x.x)
+		return in(x.x)
 	case openList:
-		return hasSecret(x.head) || hasSecret(x.rest)
+		return in(x.head) || in(x.rest)
+	case condC:
+		return in(x.cond) || in(x.yes) || in(x.no)
+	case oneC:
+		return in(x.alts)
+	case countC:
+		return in(x.x)
+	case itemsC:
+		return in(x.head) || in(x.rest)
+	case mapC:
+		return in(x.rest) || in(x.names) || slices.ContainsFunc(x.patterns, func(p patternC) bool { return in(p.x) })
 	case []any:
 		for _, y := range x {
-			if hasSecret(y) {
+			if in(y) {
 				return true
 			}
 		}
 	case *Object:
+		if seen[x] { // a mesma forma, usada em vários campos
+			return false
+		}
+		seen[x] = true
 		for _, y := range x.M {
-			if hasSecret(y) {
+			if in(y) {
 				return true
 			}
 		}
@@ -181,6 +199,50 @@ func reveal(s, v any) (lost bool) {
 		return revealList(x, nil, v) || lost
 	case openList:
 		return revealList(x.head, x.rest, v)
+	case condC:
+		reveal(x.cond, v)
+		if accepts(x.cond, v) {
+			reveal(x.no, v)
+			return reveal(x.yes, v)
+		}
+		reveal(x.yes, v)
+		return reveal(x.no, v)
+	case oneC:
+		lost = true
+		for _, o := range x.alts {
+			if !reveal(o, v) {
+				lost = false
+			}
+		}
+		return lost
+	case countC:
+		if l, ok := v.([]any); ok {
+			for _, y := range l {
+				reveal(x.x, y)
+			}
+		}
+	case itemsC:
+		if l, ok := v.([]any); ok {
+			return revealList(x.head[:min(len(x.head), len(l))], x.rest, v)
+		}
+	case mapC:
+		o, ok := v.(*Object)
+		if !ok {
+			return false
+		}
+		for _, k := range o.Keys {
+			own := x.known[k]
+			for _, p := range x.patterns {
+				if p.re.MatchString(k) {
+					own = true
+					lost = reveal(p.x, o.M[k]) || lost
+				}
+			}
+			if !own && x.rest != nil {
+				lost = reveal(x.rest, o.M[k]) || lost
+			}
+		}
+		return lost
 	case *Object:
 		return revealObject(x, v)
 	}

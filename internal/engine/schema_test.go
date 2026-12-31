@@ -11,8 +11,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/soyyo-lang/soyyo/internal/lang"
+	"go.yaml.in/yaml/v4"
 )
 
 var drafts = map[int]string{4: "http://json-schema.org/draft-04/schema#", 6: "http://json-schema.org/draft-06/schema#", 7: "http://json-schema.org/draft-07/schema#",
@@ -175,9 +177,9 @@ func TestSchemaProblems(t *testing.T) {
 		{`{ "type": "object", }`, "s", "schema.not_json"}, {``, "s", "schema.empty"}, {`{ "type": "string" } {}`, "s", "schema.not_json"},
 		{`{ "type": "object", "properties": { "a": {}, "a": {} } }`, "s", "schema.twice"}, {`{ "nome": "Ana" }`, "s", "schema.not_a_schema"},
 		{`{ "name": "x", "type": "module" }`, "s", "schema.not_a_schema"}, {`[1]`, "s", "schema.not_a_schema"}, {`"a"`, "s", "schema.not_a_schema"}, {`{ "required": true }`, "s", "schema.not_a_schema"},
-		{`{}`, "s", "schema.anything"}, {`true`, "s", "schema.anything"}, {`{ "openapi": "3.1.0" }`, "s", "schema.contract"}, {`{ "type": "record", "fields": [] }`, "s", "schema.contract"},
+		{`{}`, "s", "schema.anything"}, {`true`, "s", "schema.anything"}, {`{ "openapi": "4.0.0" }`, "s", "schema.api_version"}, {`{ "asyncapi": "3.0.0" }`, "s", "schema.contract"}, {`{ "type": "record", "fields": [] }`, "s", "schema.contract"},
 		{`{ "type": ["strng", 1] }`, "s", "schema.type schema.value"}, {`{ "$ref": "#/$defs/A", "$defs": {} }`, "s", "schema.ref_not_found"}, {`{ "$ref": "#a", "$defs": { "A": { "$anchor": "b" } } }`, "s", "schema.ref_not_found"},
-		{`{ "$ref": "https://example.com/a.json" }`, "s", "schema.ref_remote"}, {`{ "$ref": "a.json" }`, "s", "schema.ref_file"}, {`{ "$ref": "a.yaml" }`, "s", "schema.yaml"},
+		{`{ "$ref": "https://example.com/a.json" }`, "s", "schema.ref_remote"}, {`{ "$ref": "a.json" }`, "s", "schema.ref_file"}, {`{ "$ref": "a.yaml" }`, "s", "schema.ref_file"},
 		{`{ "type": "string", "pattern": "[a" }`, "s", "schema.pattern"}, {`{ "type": "array", "items": [{}] }`, "s", "schema.items_list"},
 		{`{ "type": "object", "properties": { "a": { "type": "string", "required": true } }, "required": ["a"] }`, "s", "schema.value"}, {`{ "allOf": {} }`, "s", "schema.not_a_schema"}, {`{ "type": "number", "allOf": [] }`, "s", "schema.value"},
 		{`{ "$ref": "#" }`, "s", "schema.own_value"}, {`{ "type": "object", "properties": { "a": { "$ref": "#" } }, "required": ["a"] }`, "s", "schema.endless"}, {`{ "type": "array", "items": { "$ref": "#" }, "minItems": 1, "prefixItems": [{ "$ref": "#" }] }`, "s", "schema.endless_list"},
@@ -322,4 +324,186 @@ func TestSchemaOneLine(t *testing.T) {
 	if want := len([]rune(src[:strings.Index(src, `"strng"`)])) + 1; !errors.As(err, &d) || d.Pos.Line != 1 || d.Pos.Col != want {
 		t.Errorf("deu %v, e devia ser a coluna %d", err, want)
 	}
+}
+
+// O mesmo contrato nas três versões, em JSON e em YAML: as mesmas formas.
+func TestOpenAPI(t *testing.T) {
+	const rest = `
+      type: object
+      required: [id, kind]
+      properties:
+        id: { type: integer, format: int32, minimum: 0, %s }
+        kind: { type: string, enum: [a, "1.0"] }
+        at: { type: string, format: date-time }
+        note: { %s }
+        self: { $ref: '#/%s/Order' }
+    Order-Item: { type: array, items: { $ref: '#/%[3]s/Order' }, maxItems: 2 }
+`
+	docs := map[string]string{
+		"3.0": "openapi: 3.0.3\ncomponents:\n  schemas:\n    Order:" + fmt.Sprintf(rest, "exclusiveMinimum: true", "type: string, nullable: true", "components/schemas"),
+		"3.1": "openapi: 3.1.0\ncomponents:\n  schemas:\n    Order:" + strings.Replace(fmt.Sprintf(rest, "exclusiveMinimum: 0", "type: [string, 'null']", "components/schemas"), "minimum: 0, ", "", 1),
+		"2.0": "swagger: 2.0\ndefinitions:\n    Order:" + fmt.Sprintf(rest, "exclusiveMinimum: true", "type: string, x-nullable: true", "definitions"),
+	}
+	for v, src := range docs {
+		var tree any
+		if err := yaml.Load([]byte(src), &tree, yaml.WithV4Defaults()); err != nil {
+			t.Fatal(err)
+		}
+		if v == "2.0" {
+			tree.(map[string]any)["swagger"] = "2.0"
+		}
+		b, _ := json.Marshal(tree)
+		for path, src := range map[string]string{"api.yaml": src, "api.json": string(b)} {
+			for data, want := range map[string]bool{
+				`{ id: 1, kind: "a" }`: true, `{ id: 0, kind: "a" }`: false, `{ id: 2147483648, kind: "a" }`: false, `{ id: 1, kind: "1.0", note: null }`: true, `{ id: 1, kind: "a", note: 1 }`: false,
+				`{ id: 1, kind: "a", self: { id: 1 } }`: false, `{ id: 1, kind: "a", self: { id: 1, kind: "a", at: "2026-01-01T00:00:00Z" } }`: true, `{ kind: "a" }`: false,
+			} {
+				shape, warns, err := schemaShape(map[string]string{"t.soyyo": "use \"" + path + "\" as s\nlet x = [s.Order, " + data + ", s.\"Order-Item\", fake(s.\"Order-Item\")]", path: src})
+				if err != nil || len(warns) > 0 {
+					t.Fatalf("%s %s: %v %v", v, path, err, warns)
+				}
+				l := shape.([]any)
+				if accepts(l[0], l[1]) != want {
+					t.Errorf("%s %s: %s devia dar %v", v, path, data, want)
+				}
+				if !accepts(l[2], l[3]) {
+					t.Errorf("%s %s: fake criou %s", v, path, Repr(l[3]))
+				}
+			}
+		}
+	}
+}
+
+func TestDiscriminator(t *testing.T) {
+	const head = `openapi: 3.1.0
+components:
+  schemas:
+    Pay: { oneOf: [{ $ref: '#/components/schemas/Card' }, { $ref: '#/components/schemas/Pix' }, { type: 'null' }], discriminator: { propertyName: type%s } }
+    Card: { type: object, required: [n], properties: { type: { type: string%s }, n: { type: string, minLength: 3 } } }
+    Pix: { type: object, required: [k], properties: { type: { type: string%s }, k: { type: string } } }
+`
+	for _, x := range []struct{ mapping, card, pix, a, b string }{
+		{"", "", "", "Card", "Pix"},
+		{", mapping: { c: '#/components/schemas/Card', p: Pix }", "", "", "c", "p"},
+		{"", ", enum: [card, visa]", ", const: pix", "visa", "pix"},
+	} {
+		src := fmt.Sprintf(head, x.mapping, x.card, x.pix)
+		shape, warns, err := schemaShape(map[string]string{"t.soyyo": "use \"a.yaml\" as s\nlet x = [s.Pay, fake(s.Pay)]", "a.yaml": src})
+		if err != nil || len(warns) > 0 {
+			t.Fatal(err, warns)
+		}
+		s := shape.([]any)[0]
+		for v, want := range map[any]string{
+			NewObj("type", x.a, "n", "abc"): "", NewObj("type", x.b, "k", "a"): "", NewObj("type", x.a, "n", "a"): "n", NewObj("type", x.b, "n", "abc"): "k",
+			NewObj("type", "outro", "n", "abc"): "type", NewObj("n", "abc"): "type",
+		} {
+			got := ""
+			for _, m := range (&matcher{}).try(s, v, "") {
+				got += m.Path
+			}
+			if got != want {
+				t.Errorf("%v %s: deu %q, e devia ser %q", x, Repr(v), got, want)
+			}
+		}
+		if !accepts(s, nil) || !accepts(s, shape.([]any)[1]) {
+			t.Errorf("%v: null ou fake", x)
+		}
+	}
+}
+
+func TestYAMLProblems(t *testing.T) {
+	const ok = "type: object\nrequired: [a]\n"
+	big := "a0: &a0 [x, x, x, x, x, x, x, x, x, x]\n"
+	for i := 1; i < 12; i++ {
+		big += fmt.Sprintf("a%d: &a%d [%s]\n", i, i, strings.TrimSuffix(strings.Repeat(fmt.Sprintf("*a%d, ", i-1), 10), ", "))
+	}
+	for src, want := range map[string]string{
+		ok + "properties:\n\ta: { type: string }\n": "schema.yaml_tab 4",
+		ok + "description: a: b\n":                  "schema.yaml_colon 3",
+		ok + "enum: [1, 2\n":                        "schema.yaml_open 3",
+		ok + "title: 'x\n":                          "schema.yaml_quote 3",
+		ok + "properties:\n    a: {}\n  b: {}\n":    "schema.yaml_indent 5",
+		ok + "title: *x\n":                          "schema.yaml_anchor 3",
+		ok + "title: x\ntitle: y\n":                 "schema.twice 4",
+		ok + "properties: { a: &a { not: *a } }\n":  "schema.yaml_loop 3",
+		ok + "properties: !include x.yaml\n":        "schema.yaml_tag 3",
+		ok + "minProperties: .inf\n":                "schema.yaml_number 3",
+		ok + "[a]: 1\n":                             "schema.yaml_key 3",
+		ok + "<<: 1\n":                              "schema.yaml_merge 3",
+		ok + "---\n" + ok:                           "schema.yaml_documents",
+		"":                                          "schema.empty 1",
+		"# só\n":                                    "schema.empty 1",
+		big + ok:                                    "schema.yaml_expands",
+		ok + "properties: { a: { type: strng } }\n": "schema.type 3",
+		ok + "properties: " + strings.Repeat("{ not: ", 600) + "{}" + strings.Repeat(" }", 600) + "\n": "schema.yaml_deep 3",
+	} {
+		_, _, err := schemaShape(map[string]string{"t.soyyo": "use \"s.yaml\" as s\nlet x = s", "s.yaml": src})
+		var d *lang.Diag
+		if !errors.As(err, &d) {
+			t.Errorf("%.60q: não deu erro (%v), e devia ser %s", src, err, want)
+			continue
+		}
+		if got := fmt.Sprint(d.Code, " ", d.Line); !strings.HasPrefix(got, want) {
+			t.Errorf("%.60q: deu %s, e devia ser %s", src, got, want)
+		}
+	}
+}
+
+func TestYAMLValues(t *testing.T) {
+	src := `x-base: &base
+  type: object
+  required: [a]
+  properties: { a: { type: integer }, b: { type: string } }
+<<: *base
+required: [b]
+properties:
+  <<: [{ c: { enum: [0x1F, 1_000, +1, 010, 2020-01-01, NO, ~, 1.50, 12e3, "é😀"] } }]
+  b: { type: string, enum: [yes, 2026-01-01] }
+  200: { type: string }
+`
+	shape, warns, err := schemaShape(map[string]string{"t.soyyo": "use \"s.yaml\" as s\nlet x = s", "s.yaml": src})
+	if err != nil || len(warns) > 0 {
+		t.Fatal(err, warns)
+	}
+	for _, v := range []any{int64(31), int64(1000), int64(1), int64(10), "2020-01-01", "NO", nil, 1.5, int64(12000), "é😀"} {
+		if o := NewObj("b", "yes", "c", v, "200", "x"); !accepts(shape, o) {
+			t.Errorf("recusou %s", Repr(o))
+		}
+	}
+	for _, o := range []*Object{NewObj("a", int64(1)), NewObj("b", true), NewObj("b", "yes", "200", int64(1)), NewObj("b", "yes", "c", "31")} {
+		if accepts(shape, o) {
+			t.Errorf("aceitou %s", Repr(o))
+		}
+	}
+}
+
+// Com uma regra de fora, oneOf ainda exige que alguma alternativa valha.
+func TestWeakOneOf(t *testing.T) {
+	const src = `{ "$defs": { "A": { "oneOf": [{ "type": "integer" }, { "$ref": "#/$defs/S" }, { "type": "string", "maxLength": 2 }] }, "S": { "type": "string", "format": "snowflake" } } }`
+	shape, _, err := schemaShape(map[string]string{"t.soyyo": "use \"s.json\" as s\nlet x = [s.A, fake(s.A)]", "s.json": src})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := shape.([]any)
+	if accepts(l[0], true) || !accepts(l[0], int64(1)) || !accepts(l[0], "abc") || !accepts(l[0], "a") || !accepts(l[0], l[1]) {
+		t.Errorf("%s: %v", Repr(l[0]), l[1])
+	}
+}
+
+func FuzzYAML(f *testing.F) {
+	b, _ := os.ReadFile("../../examples/api/openapi.yaml")
+	f.Add(string(b))
+	f.Add("a: &a { b: *a }\n<<: [*a, { c: 0x1 }]\n? x\n: [~, .inf, 010, 1_0, !!str 1]\n")
+	f.Add("openapi: 3.0.1\ncomponents: { schemas: { Order: { oneOf: [{ $ref: '#/components/schemas/Order' }], discriminator: { propertyName: a, mapping: { b: Order } }, nullable: true } } }")
+	f.Fuzz(func(t *testing.T, src string) {
+		defer time.AfterFunc(5*time.Second, func() { panic("travou: " + strconv.Quote(src)) }).Stop()
+		shape, _, err := schemaShape(map[string]string{"t.soyyo": "use \"s.yaml\" as s\nlet x = s.Order", "s.yaml": src})
+		if err != nil {
+			return
+		}
+		Match(shape, "a", "", lang.Pos{})
+		if v, err := fake(shape, nil, newDice(&atomic.Bool{}, "x", "1"), today); err == nil && !accepts(shape, v) {
+			t.Errorf("%s: fake criou %s", src, Repr(v))
+		}
+	})
 }

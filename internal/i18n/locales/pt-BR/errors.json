@@ -211,9 +211,81 @@
     "message": "`{name}` aparece duas vezes no mesmo objeto, e a primeira está na linha {line}",
     "hint": "deixe só um: cada programa escolhe um deles"
   },
-  "schema.yaml": {
-    "message": "esquemas em YAML ainda não são aceitos",
-    "hint": "converta o arquivo para JSON e use o .json"
+  "schema.not_yaml": {
+    "message": "o YAML tem um erro de sintaxe aqui",
+    "hint": "confira o recuo, as aspas e os `:` perto deste ponto"
+  },
+  "schema.yaml_tab": {
+    "message": "esta linha tem um tab no recuo, e o YAML só aceita espaços",
+    "hint": "troque o tab por espaços"
+  },
+  "schema.yaml_colon": {
+    "message": "há um `:` fora do lugar nesta linha",
+    "hint": "se ele faz parte de um texto, ponha o texto entre aspas"
+  },
+  "schema.yaml_open": {
+    "message": "este `[` ou `{` não foi fechado",
+    "hint": "feche com `]` ou `}`"
+  },
+  "schema.yaml_quote": {
+    "message": "estas aspas não foram fechadas",
+    "hint": "feche no fim do texto"
+  },
+  "schema.yaml_indent": {
+    "message": "o recuo desta linha não combina com o das linhas acima",
+    "hint": "alinhe com os campos do mesmo objeto"
+  },
+  "schema.yaml_anchor": {
+    "message": "`*{name}` é usado, mas nada no arquivo está marcado com `&{name}`",
+    "hint": "se for um texto, ponha entre aspas"
+  },
+  "schema.yaml_loop": {
+    "message": "`*{name}` aponta para algo que o contém, e isso nunca terminaria",
+    "hint": "em um esquema, use $ref para citar a si mesmo"
+  },
+  "schema.yaml_expands": {
+    "message": "as partes repetidas (`*nome`) fazem este arquivo passar de {max}",
+    "hint": "use $ref nas partes que se repetem"
+  },
+  "schema.yaml_deep": {
+    "message": "o arquivo tem mais de {max} níveis, um dentro do outro",
+    "hint": "use $ref nas partes de dentro"
+  },
+  "schema.yaml_merge": {
+    "message": "`<<` só aceita um objeto marcado com `&nome`",
+    "hint": "por exemplo: <<: *nome"
+  },
+  "schema.yaml_key": {
+    "message": "o nome deste campo é uma lista ou um objeto, e precisa ser um texto",
+    "hint": "escreva um nome simples antes do `:`"
+  },
+  "schema.yaml_tag": {
+    "message": "`{tag}` não é do YAML padrão, então não dá para saber o que quer dizer",
+    "hint": "para citar outro arquivo, use $ref: \"arquivo.yaml\""
+  },
+  "schema.yaml_number": {
+    "message": "`{value}` não é um número aceito em JSON",
+    "hint": "se for um texto, ponha entre aspas"
+  },
+  "schema.yaml_documents": {
+    "message": "o arquivo tem mais de um documento, separados por `---`",
+    "hint": "deixe só um: não dá para saber qual usar"
+  },
+  "schema.api_version": {
+    "message": "a versão {version} em `{field}` não é aceita",
+    "hint": "as versões são: swagger: \"2.0\" e openapi: 3.0, 3.1 ou 3.2"
+  },
+  "schema.no_root": {
+    "message": "`{name}` é um contrato inteiro, e não uma forma",
+    "hint": "diga qual esquema você quer, como {example}; ele tem: {names}"
+  },
+  "schema.nullable": {
+    "message": "`nullable` não faz nada nesta versão: null será recusado",
+    "hint": "escreva type: [\"string\", \"null\"], com o seu tipo"
+  },
+  "schema.enum_type": {
+    "message": "`{value}` em `{rule}` nunca será aceito, porque o tipo é {type}",
+    "hint": "corrija o valor ou o tipo"
   },
   "schema.needs_as": {
     "message": "o nome deste arquivo não serve como nome aqui",
@@ -229,7 +301,7 @@
   },
   "schema.contract": {
     "message": "`{path}` é {kind}, que ainda não é aceito",
-    "hint": "por enquanto, só arquivos JSON Schema funcionam"
+    "hint": "funcionam arquivos JSON Schema, OpenAPI e Swagger"
   },
   "schema.type": {
     "message": "não existe o tipo `{type}` no JSON Schema",
@@ -298,6 +370,10 @@
   "schema.nothing_required": {
     "message": "nenhum campo de `{name}` é obrigatório, então {} passa",
     "hint": "liste os que precisam existir: \"required\": [...]"
+  },
+  "schema.vague": {
+    "message": "{count} usadas aqui não têm nenhum campo obrigatório, como `{name}`, então {} passa nelas",
+    "hint": "diga com required quais precisam existir, ou confira os que importam: {module}.{name} & { campo: string }"
   },
   "schema.root_open": {
     "message": "`{name}` tem definições, mas nada sobre o dado inteiro, então aceita qualquer coisa",

@@ -1,0 +1,25 @@
+testdata/_messages/schemas/api.yaml:10:38: warning: `1.10` in `enum` will never be accepted, because the type is string  [schema.enum_type]
+    10 |         code: { type: string, enum: [1.10, "2.0"] }
+       |                                      ^
+  hint: without quotes, YAML does not read it as a text: put it in quotes
+
+testdata/_messages/schemas/api.yaml:17:7: warning: 2 definitions used here have no required field, such as `Customer`, so {} passes in them  [schema.vague]
+    17 |       properties: { name: { type: string } }
+       |       ^^^^^^^^^^
+  hint: list the ones that must exist with required, or check the ones that matter: api.Customer & { field: string }
+
+✗ OpenAPI › the alternative that the type chooses <...>
+    check { id: 1, payment: { type: "card", number: "12" } } is api.Order  testdata/_messages/running-openapi.soyyo:6
+      payment.number  testdata/_messages/schemas/api.yaml:24
+        expected  len(>=16)
+        got       size 2: "12"
+    <...>
+✗ OpenAPI › a type that the contract does not have <...>
+    check { id: 3000000000, payment: { type: "cash" }, note: null } is api.Order  testdata/_messages/running-openapi.soyyo:10
+      id  testdata/_messages/schemas/api.yaml:9
+        expected  <=2147483647
+        got       3000000000
+      payment.type  testdata/_messages/schemas/api.yaml:23
+        expected  "card" | "pix"
+        got       "cash"
+    <...>

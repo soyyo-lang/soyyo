@@ -35,21 +35,39 @@ func OpenSchema(path string, read func(string) ([]byte, error)) *Schema {
 	if err != nil {
 		return nil
 	}
-	doc, bad := openSchema(path, src)
+	doc, bad := openSchema(path, src, "")
 	if bad != nil || doc.root().kind() != '{' {
 		return nil
 	}
 	return &Schema{doc.root(), definitions(doc.root())}
 }
 
-func (s *Schema) Root(name string) About { return about(name, s.root.pos(), s.root) }
+// Root descreve o arquivo inteiro. Um contrato não tem uma forma sua, mas tem um título.
+func (s *Schema) Root(name string) About {
+	if s.root.doc.whole {
+		if m, ok := s.root.get("info"); ok && m.val.kind() == '{' {
+			a := about(name, s.root.pos(), m.val)
+			a.Shape = "any"
+			return a
+		}
+	}
+	return about(name, s.root.pos(), s.root)
+}
 
-// Names são as definições que dá para citar com um ponto, como pedido.Item.
+func (s *Schema) Kind() string {
+	switch {
+	case !s.root.doc.whole:
+		return "JSON Schema"
+	case s.root.doc.api == "2.0":
+		return "Swagger"
+	}
+	return "OpenAPI"
+}
+
+// Names são as definições, que se citam com um ponto: pedido.Item ou pedido."item-novo".
 func (s *Schema) Names() (out []string) {
 	for _, m := range s.defs {
-		if identRE.MatchString(m.name) {
-			out = append(out, m.name)
-		}
+		out = append(out, m.name)
 	}
 	return
 }
@@ -87,7 +105,9 @@ func about(name string, at Pos, n node) About {
 const briefMax = 40 // campos ou alternativas
 
 // brief resume um esquema com as palavras do Soyyo. É para ler: o que não cabe em uma linha fica de fora.
-func (n node) brief(open bool) string {
+func (n node) brief(open bool) (out string) {
+	null := ""
+	defer func() { out += null }()
 	switch n.kind() {
 	case 't':
 		return "any"
@@ -101,6 +121,11 @@ func (n node) brief(open bool) string {
 		m, _ := n.get(k)
 		s, _ := m.val.strOr()
 		return s
+	}
+	if n.doc.old() && word("$ref") == "" {
+		if m, ok := n.get("nullable"); ok && m.val.kind() == 't' {
+			null = " | null"
+		}
 	}
 	if ref := word("$ref"); ref != "" {
 		s := ref[strings.LastIndexAny(ref, "/#")+1:]

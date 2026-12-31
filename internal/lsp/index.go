@@ -635,7 +635,7 @@ func (x *index) eval(e lang.Expr, s *env) (out []*object) {
 		o := x.object(v)
 		for _, y := range v.Args {
 			r := x.eval(y, s)
-			if v.Kind == "if" || v.Kind == "one" {
+			if v.Kind == "if" || v.Kind == "one" || v.Kind == "either" {
 				out = append(out, r...)
 			} else if v.Kind == "items" {
 				x.add(o.items, r)

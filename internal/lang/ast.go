@@ -55,7 +55,7 @@ type (
 	// Rule é uma regra de um JSON Schema que a linguagem não escreve. Só o tradutor cria.
 	Rule struct {
 		Pos
-		Kind     string // if one map unique multiple contains items
+		Kind     string // if one either map unique multiple contains items
 		Args     []Expr // if: condição, então, senão; one: as alternativas; items: o começo
 		Rest     Expr   // map: os outros campos; items: os outros itens
 		Key      Expr   // map: os nomes
@@ -190,6 +190,12 @@ type File struct {
 	doc      *schemaDoc
 	nodes    map[Pos]schemaField // o esquema de cada campo, para o editor
 }
+
+// FromSchema diz se o módulo veio de um esquema ou de um contrato.
+func (f *File) FromSchema() bool { return f.nodes != nil }
+
+// Contract diz se é um contrato OpenAPI, que não tem uma forma sua: só as dos esquemas.
+func (f *File) Contract() bool { return f.FromSchema() && f.Root == "" }
 
 func FindField(fs []*Field, name string) *Field {
 	for _, f := range fs {

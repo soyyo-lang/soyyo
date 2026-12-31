@@ -210,7 +210,7 @@ func (e *Engine) module(f *lang.File) (*Module, error) {
 	}
 	env := &Env{vars: map[string]any{}, mod: m, eng: e}
 	known := isTypeName
-	if f.Root != "" { // em um esquema, uma definição pode se chamar email
+	if f.FromSchema() { // em um esquema, uma definição pode se chamar email
 		known = func(string) bool { return false }
 	}
 	for _, g := range lang.Groups(f.Vars, known) {

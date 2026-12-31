@@ -95,6 +95,22 @@ func (c *checker) secret(e Expr, f *File, s *scope, at Pos, depth int) {
 	}
 }
 
+func firstName(l []string) string {
+	for _, n := range l {
+		if identRE.MatchString(n) {
+			return n
+		}
+	}
+	return "Order"
+}
+
+func firstOf(l []string, n int) []string {
+	if len(l) > n {
+		return append(slices.Clone(l[:n]), "…")
+	}
+	return l
+}
+
 // isType diz se é secret(forma), e não secret("texto").
 func isType(x *Call) bool {
 	if len(x.Args) != 1 {
@@ -216,7 +232,7 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 				o, all = append(o, l...), all && ok
 			}
 			return o, all
-		case "one":
+		case "one", "either":
 			var o []shapeField
 			for _, y := range x.Args {
 				l, _ := shapeFields(y, f, s, depth+1)
@@ -357,7 +373,7 @@ func (c *checker) file(f *File) {
 		return
 	}
 	c.seen[f] = true
-	if f.Root != "" { // um esquema: a tradução já o conferiu
+	if f.FromSchema() { // um esquema: a tradução já o conferiu
 		for _, d := range f.Warnings {
 			c.out = append(c.out, Problem{d, "warning"})
 		}
@@ -677,7 +693,9 @@ func (c *checker) expr(e Expr, s *scope) {
 		}
 	case *Ident:
 		sym, ok := s.find(x.Name)
-		if ok && sym.mod != nil && sym.mod.Root == "" {
+		if ok && sym.mod != nil && sym.mod.Contract() {
+			c.err(x.Pos, "schema.no_root", "name", x.Name, "example", x.Name+"."+firstName(sym.mod.Members), "names", list(firstOf(sym.mod.Members, 12)))
+		} else if ok && sym.mod != nil && sym.mod.Root == "" {
 			c.err(x.Pos, "module.as_value", "name", x.Name)
 		}
 		if ok || c.isType(x.Name) || c.group != nil && c.group.Recursive && c.group.has(x.Name) {
@@ -701,7 +719,7 @@ func (c *checker) expr(e Expr, s *scope) {
 					for _, v := range sym.mod.Vars {
 						opts = append(opts, v.Name)
 					}
-					if sym.mod.Root != "" {
+					if sym.mod.FromSchema() {
 						opts = sym.mod.Members
 						if len(opts) == 0 {
 							c.err(x.Pos, "schema.no_definitions", "module", id.Name, "name", x.Name)
@@ -717,7 +735,7 @@ func (c *checker) expr(e Expr, s *scope) {
 						for _, k := range sym.mod.Components {
 							all = append(all, k.Name)
 						}
-						c.err(x.Pos, "module.no_member", "name", x.Name, "module", id.Name, "members", list(all)).Closest(x.Name, opts)
+						c.err(x.Pos, "module.no_member", "name", x.Name, "module", id.Name, "members", list(firstOf(all, 40))).Closest(x.Name, opts)
 					}
 				} else if sym.outputs != nil && !slices.Contains(sym.outputs, x.Name) {
 					c.err(x.Pos, "output.unknown", "name", id.Name, "field", x.Name, "fields", list(sym.outputs)).Closest(x.Name, sym.outputs)

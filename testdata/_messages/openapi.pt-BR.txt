@@ -1,0 +1,21 @@
+testdata/_messages/openapi.soyyo:3:67: erro: `api` é um contrato inteiro, e não uma forma  [schema.no_root]
+     3 | scenario "the whole contract is not a shape" { check { id: 1 } is api }
+       |                                                                   ^^^
+  dica: diga qual esquema você quer, como api.Order; ele tem: Order, Customer, Address, Payment, Card, Pix, Broken
+
+testdata/_messages/openapi.soyyo:5:64: erro: o módulo `api` não tem `Ordr`  [module.no_member]
+     5 | scenario "a name that does not exist" { check { id: 1 } is api.Ordr }
+       |                                                                ^^^^
+  dica: você quis dizer `Order`?
+
+testdata/_messages/schemas/api.yaml:10:38: aviso: `1.10` em `enum` nunca será aceito, porque o tipo é string  [schema.enum_type]
+    10 |         code: { type: string, enum: [1.10, "2.0"] }
+       |                                      ^
+  dica: sem aspas, o YAML não lê como texto: ponha entre aspas
+
+testdata/_messages/schemas/api.yaml:17:7: aviso: 2 definições usadas aqui não têm nenhum campo obrigatório, como `Customer`, então {} passa nelas  [schema.vague]
+    17 |       properties: { name: { type: string } }
+       |       ^^^^^^^^^^
+  dica: diga com required quais precisam existir, ou confira os que importam: api.Customer & { campo: string }
+
+2 erros

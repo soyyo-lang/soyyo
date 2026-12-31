@@ -386,7 +386,7 @@ Every run creates new data. When a scenario that uses random data fails, the fai
 
 A `fake` in a `let` outside the scenarios runs once, and every scenario sees the same value.
 
-## JSON Schema
+## JSON Schema and OpenAPI
 
 If your team already has a JSON Schema, bring it with `use`. It becomes a shape like any other: the name of the module is the whole schema, and after the dot comes a definition from `$defs` or `definitions`.
 
@@ -413,12 +413,34 @@ body.installments  schemas/order.json:14
   hint      this rule applies because `payment` is "card"
 ```
 
-- Versions 4 to 2020-12 work, in `.json` files. A `$ref` can point to the same file or to another one on the disk, but nothing is downloaded from the internet.
+- Versions 4 to 2020-12 work, in `.json`, `.yaml` or `.yml` files. A `$ref` can point to the same file or to another one on the disk, but nothing is downloaded from the internet.
 - Add what matters to the test with `&`, as in `order & { status: "paid" }`.
 - A field that the schema does not mention is accepted, unless it has `"additionalProperties": false`. One that is not in `required` may be missing.
 - `format` is checked for `uuid`, `email`, `date`, `date-time` and `uri`.
 - `soyyo check` warns about what will not be checked, such as `unevaluatedProperties` and regexes with `(?!...)`, about rules with a wrong name, such as `requried`, and about broken definitions that no test uses.
+- In YAML, a value such as `1.10`, `null` or `true` is only a text in quotes. `soyyo check` warns when it does not fit the type.
 - A schema generated from the code of the API changes together with it, mistakes included. It checks the format; what the API should do still goes in `expect` and `check`.
+
+An OpenAPI contract works the same way, and each schema in it is a shape:
+
+```soyyo
+use "api/openapi.yaml" as api
+
+scenario "pays an order" {
+  http {
+    post: "http://localhost:8080/payments"
+    body: fake(api.Payment, { type: "card" })
+    expect { status: 201, body: api.Order & { status: "paid" } }
+  }
+}
+```
+
+- OpenAPI 3.0, 3.1 and 3.2 and Swagger 2.0 work, in YAML or JSON.
+- The contract is not a shape: always say which schema, as in `api.Order`. A name with a hyphen goes in quotes: `api."order-item"`.
+- `nullable` accepts `null`, `format: int32` checks the range, and with a `discriminator` the failure talks only about the alternative that the field chooses.
+- A field with `format: password` is a `secret`: its value is hidden in the output and in the reports.
+- `readOnly` and `writeOnly` change nothing: the shape has every field.
+- Paths, parameters and status codes are not checked: say them in the `http`, as usual.
 
 ## Reuse
 

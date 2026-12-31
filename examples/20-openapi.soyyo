@@ -1,0 +1,40 @@
+# Shapes from the OpenAPI contract of the API: the answers are checked against what it promises.
+suite "OpenAPI"
+
+use "lib/server.soyyo" as server
+use "api/openapi.yaml" as contract
+
+before {
+  let api = server.start {}
+  let session = http "log in" {
+    post: "${api.base}/login"
+    body: { user: "ana", password: secret("secret123") }
+    expect { status: 200, body: contract.Session }  # the token is hidden: the contract says format: password
+  }
+}
+
+scenario "creates and lists orders" {
+  let sent = fake(contract.NewOrder)
+
+  http "create" {
+    post: "${api.base}/orders"
+    auth: { bearer: session.body.token }
+    body: sent
+    expect { status: 201, body: contract.Order & { item: sent.item, status: "new" } }
+  }
+  http "list" {
+    get: "${api.base}/orders"
+    query: { item: sent.item }
+    auth: { bearer: session.body.token }
+    expect { status: 200, body: contract.OrderList & { count: 1 } }
+  }
+}
+
+scenario "explains what is missing" {
+  http {
+    post: "${api.base}/orders"
+    auth: { bearer: session.body.token }
+    body: fake(contract.NewOrder, { item: absent })
+    expect { status: 422, body: contract.Error }
+  }
+}

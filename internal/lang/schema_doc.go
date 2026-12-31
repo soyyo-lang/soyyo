@@ -17,16 +17,20 @@ import (
 // schemaDoc é um arquivo JSON com esquemas. O texto fica inteiro na memória, e cada parte só é lida quando alguém a usa:
 // um contrato pode ter milhares de definições.
 type schemaDoc struct {
-	path  string
-	src   []byte
-	base  *url.URL // o $id da raiz, ou o caminho do arquivo
-	draft int      // 4, 6, 7, 2019, 2020
-	once  sync.Once
-	lines []int                // onde cada linha começa
-	marks []int                // quantas letras há antes de cada pedaço de markEvery bytes
-	ids   map[string]*resource // só quando um $ref precisa: percorre o arquivo todo
-	mu    sync.Mutex
-	long  map[int]*bigMembers // os campos dos objetos grandes, como $defs: relê-los a cada tecla se sentiria
+	path   string
+	src    []byte
+	orig   []byte   // como está no arquivo
+	api    string   // de um contrato OpenAPI: 2.0, 3.0 ou 3.1; "" em um JSON Schema
+	whole  bool     // é o contrato, e não um esquema que ele cita
+	places []place  // de um YAML: onde está cada parte
+	base   *url.URL // o $id da raiz, ou o caminho do arquivo
+	draft  int      // 4, 6, 7, 2019, 2020
+	once   sync.Once
+	lines  []int                // onde cada linha começa
+	marks  []int                // quantas letras há antes de cada pedaço de markEvery bytes
+	ids    map[string]*resource // só quando um $ref precisa: percorre o arquivo todo
+	mu     sync.Mutex
+	long   map[int]*bigMembers // os campos dos objetos grandes, como $defs: relê-los a cada tecla se sentiria
 }
 
 // resource é um esquema com $id próprio: os $ref de dentro dele partem dali.
@@ -55,6 +59,9 @@ func (n node) raw() []byte { return n.doc.src[n.from:n.to] }
 
 func (n node) at(p int) Pos {
 	d := n.doc
+	if d.places != nil {
+		return d.placed(p)
+	}
 	d.once.Do(func() {
 		d.lines = []int{0}
 		for i, c := range d.src {
@@ -244,14 +251,17 @@ var schemaDocs struct {
 	m map[string]*schemaDoc
 }
 
-func openSchema(path string, src []byte) (*schemaDoc, *Diag) {
+// openSchema lê um arquivo. api é a versão do contrato que o cita, "" se nenhum: um esquema em um arquivo à parte segue as
+// mesmas regras.
+func openSchema(path string, src []byte, api string) (*schemaDoc, *Diag) {
 	abs, _ := filepath.Abs(path)
+	abs += "?" + api
 	schemaDocs.Lock()
 	defer schemaDocs.Unlock()
-	if d := schemaDocs.m[abs]; d != nil && d.path == path && bytes.Equal(d.src, src) {
+	if d := schemaDocs.m[abs]; d != nil && d.path == path && bytes.Equal(d.orig, src) {
 		return d, nil
 	}
-	d := &schemaDoc{path: path, src: src}
+	d := &schemaDoc{path: path, src: src, orig: src, api: api}
 	if err := d.check(); err != nil {
 		return nil, err
 	}
@@ -282,6 +292,11 @@ func (d *schemaDoc) check() *Diag {
 	if len(bytes.TrimSpace(d.src)) == 0 {
 		return NewDiag(at(0), "schema.empty")
 	}
+	if isYAML(d.path) {
+		if bad := d.fromYAML(); bad != nil {
+			return bad
+		}
+	}
 	dec := decoder(d.src)
 	_, err := dec.ReadValue()
 	if err == nil {
@@ -308,6 +323,9 @@ func (d *schemaDoc) check() *Diag {
 	d.base = &url.URL{Scheme: "file", Path: "/" + filepath.ToSlash(filepath.Base(d.path))}
 	d.draft = 2020
 	r := d.root()
+	if bad := d.contract(r); bad != nil {
+		return bad
+	}
 	if m, ok := r.get("$schema"); ok {
 		if s, ok := m.val.str(); ok {
 			for k, v := range map[string]int{"draft-03": 4, "draft-04": 4, "draft-06": 6, "draft-07": 7, "2019-09": 2019} {
@@ -325,6 +343,36 @@ func (d *schemaDoc) check() *Diag {
 	}
 	return nil
 }
+
+// contract reconhece um contrato OpenAPI e a versão dele.
+func (d *schemaDoc) contract(r node) *Diag {
+	for _, k := range []string{"openapi", "swagger"} {
+		m, ok := r.get(k)
+		if !ok {
+			continue
+		}
+		v := strings.Trim(string(m.val.raw()), `"`) // em YAML, swagger: 2.0 é um número
+		d.whole = true
+		switch {
+		case k == "swagger" && (v == "2.0" || v == "2"):
+			d.api = "2.0"
+		case strings.HasPrefix(v, "3.0"):
+			d.api = "3.0"
+		case strings.HasPrefix(v, "3.1"), strings.HasPrefix(v, "3.2"):
+			d.api = "3.1"
+		default:
+			return NewDiag(r.at(m.key), "schema.api_version", "field", k, "version", m.val.short())
+		}
+		break
+	}
+	if d.api == "2.0" || d.api == "3.0" { // os esquemas são quase os da versão 4
+		d.draft = 4
+	}
+	return nil
+}
+
+// old diz se os esquemas têm as regras próprias do OpenAPI de antes da 3.1, como nullable.
+func (d *schemaDoc) old() bool { return d.api == "2.0" || d.api == "3.0" }
 
 // twice mostra os dois lugares de um campo repetido: um deles não vale, e ninguém sabe qual.
 func (d *schemaDoc) twice(s *jsontext.SyntacticError) *Diag {
@@ -366,6 +414,9 @@ func (d *schemaDoc) twice(s *jsontext.SyntacticError) *Diag {
 
 // id é o $id de um esquema; antes da versão 6, id. Um que só tem # é uma âncora.
 func (d *schemaDoc) id(n node) string {
+	if d.old() {
+		return ""
+	}
 	key := "$id"
 	if d.draft <= 4 {
 		key = "id"

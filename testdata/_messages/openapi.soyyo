@@ -1,0 +1,7 @@
+use "schemas/api.yaml" as api
+
+scenario "the whole contract is not a shape" { check { id: 1 } is api }
+
+scenario "a name that does not exist" { check { id: 1 } is api.Ordr }
+
+scenario "uses the contract" { check { id: 1 } is api.Order }

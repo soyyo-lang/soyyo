@@ -217,7 +217,7 @@ scenario "o estoque segue o esquema" {
 }
 ```
 
-O mesmo esquema cria dados com `fake(estoque)`. Mais em [JSON Schema](/pt-BR/guide/json-schema).
+O mesmo esquema cria dados com `fake(estoque)`. Um contrato OpenAPI também serve, em YAML ou JSON. Mais em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
 
 ### Dados que nunca se misturam
 

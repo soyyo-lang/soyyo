@@ -2,6 +2,7 @@ package lang
 
 import (
 	"cmp"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -27,9 +28,6 @@ func IsSchema(path string) bool {
 
 // schema traduz o que o arquivo f usa do módulo u.
 func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*File, error) {
-	if !strings.EqualFold(filepath.Ext(up), ".json") {
-		return nil, NewDiag(u.Pos, "schema.yaml")
-	}
 	if u.AsPos.Line == 0 && !identRE.MatchString(u.As) {
 		return nil, NewDiag(u.Pos, "schema.needs_as", "path", u.Path, "name", strings.Trim(notIdentRE.ReplaceAllString(u.As, "_"), "_"))
 	}
@@ -37,7 +35,7 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 	if err != nil {
 		return nil, err
 	}
-	doc, bad := openSchema(up, src)
+	doc, bad := openSchema(up, src, "")
 	if bad != nil {
 		return nil, bad
 	}
@@ -51,7 +49,9 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 	for _, m := range defs {
 		t.out.Members = append(t.out.Members, m.name)
 	}
-	if slices.Contains(t.out.Members, u.As) {
+	if doc.whole {
+		t.out.Root = ""
+	} else if slices.Contains(t.out.Members, u.As) {
 		t.out.Root = u.As + "#"
 	}
 	uses, whole := f.usesOf(u.As)
@@ -62,7 +62,7 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 			t.drain()
 		}
 	}
-	if whole != nil {
+	if whole != nil && !doc.whole {
 		t.need = use{*whole, u.As}
 		if len(t.sorts(root)) == 0 && len(root.members()) > 0 {
 			t.warn(root.pos(), "schema.root_open", "name", u.As)
@@ -121,7 +121,15 @@ var (
 
 func definitions(root node) (out []member) {
 	seen := map[string]bool{}
-	for _, k := range []string{"$defs", "definitions"} {
+	places := []string{"$defs", "definitions"}
+	if root.doc.whole && root.doc.api != "2.0" {
+		c, _ := root.get("components")
+		if c.val.doc == nil {
+			return nil
+		}
+		root, places = c.val, []string{"schemas"}
+	}
+	for _, k := range places {
 		if m, ok := root.get(k); ok {
 			for _, d := range m.val.members() {
 				if !seen[d.name] {
@@ -151,10 +159,11 @@ func (t *translator) sniff(u *Use, root node) *Diag {
 	for _, m := range ms {
 		has[m.name] = m.val
 	}
-	for _, k := range []string{"openapi", "swagger", "asyncapi"} {
-		if _, ok := has[k]; ok {
-			return NewDiag(u.Pos, "schema.contract", "path", u.Path, "kind", map[string]string{"openapi": "OpenAPI", "swagger": "Swagger", "asyncapi": "AsyncAPI"}[k])
-		}
+	if root.doc.whole {
+		return nil
+	}
+	if _, ok := has["asyncapi"]; ok {
+		return NewDiag(u.Pos, "schema.contract", "path", u.Path, "kind", "AsyncAPI")
 	}
 	if s, ok := has["$schema"]; ok && s.kind() == '"' {
 		return nil
@@ -208,20 +217,23 @@ type job struct {
 }
 
 type translator struct {
-	read   func(string) ([]byte, error)
-	out    *File
-	need   use
-	field  string            // o campo que está sendo traduzido, para as mensagens
-	now    string            // a definição que está sendo traduzida
-	names  map[string]string // onde está o esquema: o nome do let
-	taken  map[string]bool
-	queue  []job
-	errs   Diags
-	unsure map[string]*unsure
-	order  []string
-	weak   map[string]bool // definições em que alguma regra ficou de fora
-	guards []*guard
-	assume string // o tipo que o esquema em volta já exige, e que vale para allOf, if e not
+	read      func(string) ([]byte, error)
+	out       *File
+	need      use
+	field     string            // o campo que está sendo traduzido, para as mensagens
+	now       string            // a definição que está sendo traduzida
+	names     map[string]string // onde está o esquema: o nome do let
+	taken     map[string]bool
+	queue     []job
+	errs      Diags
+	unsure    map[string]*unsure
+	order     []string
+	weak      map[string]bool // definições em que alguma regra ficou de fora
+	guards    []*guard
+	vague     int // definições de um contrato sem nenhum campo obrigatório, e a primeira
+	vagueAt   Pos
+	vagueName string
+	assume    string // o tipo que o esquema em volta já exige, e que vale para allOf, if e not
 }
 
 // guard é uma regra que inverte ou conta: not, if, oneOf. Se o que está dentro aceita mais do que devia, por ter uma regra que
@@ -324,6 +336,12 @@ func (t *translator) open(n node) {
 			return
 		}
 	}
+	if n.doc.api != "" { // um contrato vago teria centenas de avisos
+		if t.vague++; t.vague == 1 {
+			t.vagueAt, t.vagueName = n.at(props.key), t.now
+		}
+		return
+	}
 	t.warn(n.at(props.key), "schema.nothing_required", "name", t.now)
 }
 
@@ -356,6 +374,11 @@ func (t *translator) finish() {
 			continue
 		}
 		t.warn(x.at, "schema.unchecked", "rule", k, "count", i18n.N("places", x.n))
+	}
+	if t.vague == 1 {
+		t.warn(t.vagueAt, "schema.nothing_required", "name", t.vagueName)
+	} else if t.vague > 1 {
+		t.warn(t.vagueAt, "schema.vague", "count", i18n.N("definitions", t.vague), "name", t.vagueName, "module", t.out.Name)
 	}
 	if len(t.errs) > 0 {
 		return
@@ -392,6 +415,9 @@ var (
 	allRules = slices.Concat(numRules, strRules, listRules, objRules, laterRules, otherRules)
 )
 
+// newRules não existem antes do OpenAPI 3.1.
+var newRules = []string{"const", "if", "contains", "prefixItems", "propertyNames", "dependentRequired", "dependentSchemas"}
+
 var formats = map[string]string{"uuid": "uuid", "email": "email", "date": "date", "date-time": "datetime", "uri": "uri"}
 
 // Formatos que só dizem como guardar o valor, ou que o tipo já garante.
@@ -400,7 +426,7 @@ var looseFormats = []string{"int32", "int64", "float", "double", "password", "by
 // sorts são as palavras de um esquema que conferem algo.
 func (t *translator) sorts(n node) (out []string) {
 	for _, m := range n.members() {
-		if slices.Contains([]string{"type", "enum", "const", "allOf", "anyOf", "oneOf", "not", "$ref", "if", "dependentRequired", "dependentSchemas", "dependencies"}, m.name) ||
+		if slices.Contains([]string{"type", "enum", "const", "allOf", "anyOf", "oneOf", "not", "$ref", "if", "dependentRequired", "dependentSchemas", "dependencies"}, m.name) || m.name == "nullable" && n.doc.old() ||
 			slices.Contains(numRules, m.name) || slices.Contains(strRules, m.name) || slices.Contains(listRules, m.name) || slices.Contains(objRules, m.name) || slices.Contains(laterRules, m.name) {
 			out = append(out, m.name)
 		}
@@ -437,6 +463,22 @@ func (t *translator) shape(n node) Expr {
 
 // same traduz um esquema sobre o mesmo valor do que está em volta, como os de allOf.
 func (t *translator) same(n node) Expr {
+	e := t.plainly(n)
+	if n.kind() != '{' || !n.doc.old() {
+		return e
+	}
+	if _, ref := n.get("$ref"); ref {
+		return e
+	}
+	for _, k := range []string{"nullable", "x-nullable"} {
+		if m, ok := n.get(k); ok && m.val.kind() == 't' {
+			return &Binary{Pos: n.at(m.key), Op: "|", L: e, R: lit(n.at(m.key), nil)}
+		}
+	}
+	return e
+}
+
+func (t *translator) plainly(n node) Expr {
 	p := n.pos()
 	switch n.kind() {
 	case 't':
@@ -458,6 +500,12 @@ func (t *translator) same(n node) Expr {
 			delete(has, "required")
 		}
 		if slices.Contains(laterRules, m.name) && !harmless(m) {
+			t.skip(n.at(m.key), m.name)
+		}
+		if m.name == "nullable" && !n.doc.old() && m.val.kind() == 't' {
+			t.warn(n.at(m.key), "schema.nullable")
+		}
+		if n.doc.old() && slices.Contains(newRules, m.name) {
 			t.skip(n.at(m.key), m.name)
 		}
 		if !slices.Contains(allRules, m.name) && !strings.HasPrefix(m.name, "x-") {
@@ -573,6 +621,12 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 			t.err(at, "schema.value", "got", m.val.short(), "rule", k, "want", i18n.T("schema.want.schemas"))
 			continue
 		}
+		if d, ok := has["discriminator"]; ok && k != "allOf" && n.doc.api != "" {
+			if e := t.choice(n, d, m.val.items()); e != nil {
+				parts = append(parts, e)
+				continue
+			}
+		}
 		each := func() (l []Expr) {
 			for _, x := range m.val.items() {
 				l = append(l, t.same(x))
@@ -585,7 +639,7 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 		case k == "oneOf" && len(m.val.items()) > 1 && !t.apart(m.val.items()):
 			parts = append(parts, t.guarded("oneOf", at, each, func(l []Expr) (Expr, func()) {
 				r := &Rule{Pos: at, Kind: "one", Args: l}
-				return r, func() { r.Kind = "any" }
+				return r, func() { r.Kind = "either" }
 			}))
 		default:
 			parts = append(parts, join(at, "|", each()))
@@ -661,6 +715,158 @@ func (t *translator) rules(n node, has map[string]member) Expr {
 	return join(p, "&", parts)
 }
 
+// fits avisa de um valor de enum que o type nunca deixa passar. Em YAML, é fácil: 1.10 e null, sem aspas, não são textos.
+func (t *translator) fits(n node, has map[string]member, x node, rule string) {
+	m, ok := has["type"]
+	if !ok {
+		return
+	}
+	types := []string{}
+	for _, y := range append(m.val.items(), m.val) {
+		if s, ok := y.str(); ok {
+			types = append(types, s)
+		}
+	}
+	kind := map[byte]string{'"': "string", '{': "object", '[': "array", 't': "boolean", 'f': "boolean", 'n': "null"}[x.kind()]
+	if v, ok := x.num(); ok {
+		kind = "number"
+		if f, isF := v.(float64); !isF || f == math.Trunc(f) {
+			kind = "integer"
+		}
+	}
+	if len(types) == 0 || slices.Contains(types, kind) || kind == "integer" && slices.Contains(types, "number") {
+		return
+	}
+	if null, ok := has["nullable"]; ok && kind == "null" && n.doc.old() && null.val.kind() == 't' {
+		return
+	}
+	d := t.warn(x.pos(), "schema.enum_type", "value", x.short(), "rule", rule, "type", strings.Join(types, ", "))
+	if isYAML(n.doc.path) && slices.Contains(types, "string") {
+		d.Hint = i18n.T("schema.hint.quotes")
+	}
+}
+
+// choice traduz oneOf e anyOf com discriminator: um campo diz qual alternativa vale. nil quando não dá para saber.
+func (t *translator) choice(n node, d member, alts []node) Expr {
+	p, ok := d.val.get("propertyName")
+	name, _ := p.val.strOr()
+	if !ok || name == "" {
+		t.err(n.at(d.key), "schema.value", "got", d.val.short(), "rule", "discriminator", "want", "propertyName")
+		return nil
+	}
+	at := p.val.pos()
+	type alt struct {
+		n      node
+		to     node
+		name   string
+		values []Expr
+	}
+	var l []*alt
+	var null Expr
+	for _, x := range alts {
+		if k, ok := x.get("type"); ok && k.val.short() == `"null"` {
+			null = lit(x.pos(), nil)
+			continue
+		}
+		r, ok := x.get("$ref")
+		s, isText := r.val.strOr()
+		if !ok || !isText {
+			return nil
+		}
+		to, def, bad := t.find(r.val, s)
+		if bad != nil {
+			return nil // a tradução normal mostra o erro
+		}
+		l = append(l, &alt{n: x, to: to, name: def})
+	}
+	if m, ok := d.val.get("mapping"); ok {
+		for _, x := range m.val.members() {
+			s, _ := x.val.str()
+			if !strings.ContainsAny(s, "/#") && filepath.Ext(s) == "" { // só o nome do esquema
+				s = "#/components/schemas/" + s
+			}
+			to, _, bad := t.find(x.val, s)
+			if bad != nil {
+				t.errs = append(t.errs, bad)
+				continue
+			}
+			for _, a := range l {
+				if a.to.doc == to.doc && a.to.from == to.from {
+					a.values = append(a.values, lit(n.at(x.key), x.name))
+				}
+			}
+		}
+	}
+	obj := func(v Expr) Expr {
+		return &Object{Pos: at, Fields: []*Field{{Pos: at, Path: []string{name}, Parts: []Pos{at}, Val: v}}}
+	}
+	var all, parts []Expr
+	for _, a := range l {
+		if len(a.values) == 0 { // o próprio esquema costuma dizer, com enum ou const; se não, vale o nome dele
+			a.values = t.fixed(a.to, name, 0)
+		}
+		if len(a.values) == 0 {
+			a.values = []Expr{lit(a.n.pos(), a.name)}
+		}
+		all = append(all, a.values...)
+		parts = append(parts, &Binary{Pos: a.n.pos(), Op: "&", L: obj(join(at, "|", a.values)), R: t.same(a.n)})
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	var pick Expr = &Rule{Pos: at, Kind: "one", Args: parts} // a falha fala só da alternativa que o campo escolheu
+	seen := map[any]bool{}
+	for _, v := range all {
+		if x := v.(*Lit).V; seen[x] {
+			pick = join(at, "|", parts)
+		} else {
+			seen[x] = true
+		}
+	}
+	var e Expr = &Binary{Pos: at, Op: "&", L: obj(join(at, "|", all)), R: pick}
+	if null != nil {
+		e = &Binary{Pos: at, Op: "|", L: e, R: null}
+	}
+	return e
+}
+
+// fixed são os textos que um campo pode ter, quando o esquema os lista.
+func (t *translator) fixed(n node, name string, depth int) (out []Expr) {
+	if depth > 8 || n.kind() != '{' {
+		return nil
+	}
+	if r, ok := n.get("$ref"); ok {
+		if s, ok := r.val.str(); ok {
+			if to, _, bad := t.find(r.val, s); bad == nil {
+				return t.fixed(to, name, depth+1)
+			}
+		}
+	}
+	if ps, ok := n.get("properties"); ok {
+		if p, ok := ps.val.get(name); ok {
+			if c, ok := p.val.get("const"); ok && c.val.kind() == '"' {
+				return []Expr{t.value(c.val)}
+			}
+			if e, ok := p.val.get("enum"); ok {
+				for _, x := range e.val.items() {
+					if x.kind() == '"' {
+						out = append(out, t.value(x))
+					}
+				}
+				return out
+			}
+		}
+	}
+	if all, ok := n.get("allOf"); ok {
+		for _, x := range all.val.items() { // o último que fala do campo é o mais específico
+			if l := t.fixed(x, name, depth+1); l != nil {
+				out = l
+			}
+		}
+	}
+	return out
+}
+
 func isLit(e Expr) bool { _, ok := e.(*Lit); return ok }
 
 // plain diz se a forma não pede nada além do tipo.
@@ -678,20 +884,50 @@ func (t *translator) plain(e Expr, base string) bool {
 func (t *translator) apart(l []node) bool {
 	seen := map[string]bool{}
 	for _, n := range l {
-		m, ok := n.get("type")
-		if !ok {
+		types := t.typesOf(n, 0)
+		if len(types) == 0 {
 			return false
 		}
-		s, ok := m.val.str()
-		if s == "integer" {
-			s = "number"
+		for _, s := range types {
+			if seen[s] {
+				return false
+			}
 		}
-		if !ok || seen[s] {
-			return false
+		for _, s := range types {
+			seen[s] = true
 		}
-		seen[s] = true
 	}
 	return true
+}
+
+// typesOf são os tipos que um esquema aceita, seguindo os $ref. nil quando não dá para saber.
+func (t *translator) typesOf(n node, depth int) (out []string) {
+	if n.kind() != '{' || depth > 8 {
+		return nil
+	}
+	if r, ok := n.get("$ref"); ok {
+		s, _ := r.val.str()
+		to, _, bad := t.find(r.val, s)
+		if bad != nil {
+			return nil
+		}
+		return t.typesOf(to, depth+1)
+	}
+	m, ok := n.get("type")
+	if !ok {
+		return nil
+	}
+	for _, x := range append(m.val.items(), m.val) {
+		if s, ok := x.str(); ok {
+			out = append(out, strings.Replace(s, "integer", "number", 1))
+		}
+	}
+	for _, k := range []string{"nullable", "x-nullable"} {
+		if m, ok := n.get(k); ok && n.doc.old() && m.val.kind() == 't' {
+			out = append(out, "null")
+		}
+	}
+	return
 }
 
 func (t *translator) types(has map[string]member) (out []string, ok bool) {
@@ -744,6 +980,7 @@ func (t *translator) values(n node, has map[string]member) (Expr, []string) {
 		var alts []Expr
 		for _, x := range l {
 			alts = append(alts, t.value(x))
+			t.fits(n, has, x, k)
 			kinds = append(kinds, map[byte]string{'"': "string", '{': "object", '[': "array", 't': "boolean", 'f': "boolean", 'n': "null"}[x.kind()])
 			if v, ok := x.num(); ok {
 				kinds[len(kinds)-1] = "number"
@@ -815,6 +1052,10 @@ func (t *translator) number(n node, has map[string]member, base string) Expr {
 	limit("exclusiveMinimum", ">")
 	limit("maximum", "<=")
 	limit("exclusiveMaximum", "<")
+	if f, ok := has["format"]; ok && base == "int" && n.doc.api != "" && f.val.short() == `"int32"` {
+		at := n.at(f.key)
+		parts = append(parts, rule(at, ">=", lit(at, int64(math.MinInt32))), rule(at, "<=", lit(at, int64(math.MaxInt32))))
+	}
 	if m, ok := has["multipleOf"]; ok {
 		at := n.at(m.key)
 		v, isNum := m.val.num()
@@ -881,7 +1122,11 @@ func (t *translator) text(n node, has map[string]member) Expr {
 	if s := t.size(n, has, "Length"); s != nil {
 		parts = append(parts, s)
 	}
-	return join(n.pos(), "&", parts)
+	e := join(n.pos(), "&", parts)
+	if f, ok := has["format"]; ok && n.doc.api != "" && f.val.short() == `"password"` {
+		return call(n.at(f.key), "secret", e)
+	}
+	return e
 }
 
 // O que as regex do JavaScript têm e as do Go não: olhar em volta, repetir um grupo e mais de mil repetições.
@@ -1259,14 +1504,11 @@ func (t *translator) file(from node, u, target *url.URL, ref string) (*schemaDoc
 	if !filepath.IsAbs(p) {
 		p = filepath.Join(dir, p)
 	}
-	if e := strings.ToLower(filepath.Ext(p)); e == ".yaml" || e == ".yml" {
-		return nil, NewDiag(at, "schema.yaml")
-	}
 	src, err := t.read(p)
 	if err != nil {
 		return nil, NewDiag(at, "schema.ref_file", "path", path, "full", filepath.ToSlash(p))
 	}
-	return openSchema(p, src)
+	return openSchema(p, src, from.doc.api)
 }
 
 // ---- o que um arquivo usa de um módulo ----

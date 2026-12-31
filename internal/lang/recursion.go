@@ -75,7 +75,7 @@ func cites(e Expr, c cite, emit func(cite)) {
 			each(citeValue, x.Args...)
 		}
 	case *Rule:
-		c.in = c.in || x.Kind != "if" && x.Kind != "one"
+		c.in = c.in || x.Kind != "if" && x.Kind != "one" && x.Kind != "either"
 		each(citeShape, x.Args...)
 		each(citeShape, x.Rest, x.Key)
 		for _, p := range x.Patterns {
@@ -281,7 +281,7 @@ func finite(e Expr, g *Group, ends map[string]bool) bool {
 		}
 	case *Rule:
 		switch x.Kind {
-		case "one":
+		case "one", "either":
 			return slices.ContainsFunc(x.Args, func(y Expr) bool { return finite(y, g, ends) })
 		case "contains":
 			return x.Min == 0 || all(x.Args)

@@ -386,7 +386,7 @@ Cada execução cria dados novos. Quando um cenário que usa dados sorteados fal
 
 Um `fake` em um `let` fora dos cenários roda uma vez, e todos os cenários veem o mesmo valor.
 
-## JSON Schema
+## JSON Schema e OpenAPI
 
 Se a equipe já tem um JSON Schema, traga-o com `use`. Ele vira uma forma como as outras: o nome do módulo é o esquema inteiro, e depois do ponto vem uma definição de `$defs` ou `definitions`.
 
@@ -413,12 +413,34 @@ body.parcelas  schemas/pedido.json:14
   dica      esta regra vale porque `pagamento` é "cartao"
 ```
 
-- Valem as versões 4 a 2020-12, em arquivos `.json`. Um `$ref` pode apontar para o mesmo arquivo ou para outro no disco, mas nada é baixado da internet.
+- Valem as versões 4 a 2020-12, em arquivos `.json`, `.yaml` ou `.yml`. Um `$ref` pode apontar para o mesmo arquivo ou para outro no disco, mas nada é baixado da internet.
 - Junte o que importa para o teste com `&`, como em `pedido & { status: "pago" }`.
 - Um campo que o esquema não cita é aceito, a não ser com `"additionalProperties": false`. Um que não está em `required` pode faltar.
 - O `format` é conferido em `uuid`, `email`, `date`, `date-time` e `uri`.
 - `soyyo check` avisa do que não será conferido, como `unevaluatedProperties` e regex com `(?!...)`, de regras com o nome errado, como `requried`, e de definições com erro que nenhum teste usa.
+- Em YAML, um valor como `1.10`, `null` ou `true` só é texto entre aspas. O `soyyo check` avisa quando ele não combina com o tipo.
 - Um esquema gerado a partir do código da API muda junto com ela, inclusive com os erros. Ele confere o formato; o que a API devia fazer continua no `expect` e no `check`.
+
+Um contrato OpenAPI funciona do mesmo jeito, e cada esquema dele é uma forma:
+
+```soyyo
+use "api/openapi.yaml" as api
+
+scenario "paga um pedido" {
+  http {
+    post: "http://localhost:8080/pagamentos"
+    body: fake(api.Payment, { type: "card" })
+    expect { status: 201, body: api.Order & { status: "paid" } }
+  }
+}
+```
+
+- Valem o OpenAPI 3.0, 3.1 e 3.2 e o Swagger 2.0, em YAML ou JSON.
+- O contrato não é uma forma: diga sempre qual esquema, como em `api.Order`. Um nome com hífen vai entre aspas: `api."order-item"`.
+- `nullable` aceita `null`, `format: int32` confere a faixa e, com um `discriminator`, a falha fala só da alternativa que o campo escolhe.
+- Um campo com `format: password` é um `secret`: o valor não aparece na saída nem nos relatórios.
+- `readOnly` e `writeOnly` não mudam nada: a forma tem todos os campos.
+- Caminhos, parâmetros e códigos de status não são conferidos: diga no `http`, como sempre.
 
 ## Reuso
 

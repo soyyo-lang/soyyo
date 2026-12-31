@@ -120,6 +120,22 @@ func TestRename(t *testing.T) {
 	}
 }
 
+const apiYAML = `openapi: 3.0.3
+info:
+  title: Shop
+  description: The shop API
+components:
+  schemas:
+    Order:
+      type: object
+      description: An order
+      required: [id]
+      properties:
+        id: { type: integer, description: The number }
+        note: { type: string, nullable: true }
+    Order-Item: { type: object, properties: { sku: { type: string } } }
+`
+
 const orderSchema = `{
   "description": "An order",
   "type": "object",
@@ -265,7 +281,7 @@ func TestRenameEverything(t *testing.T) {
 func TestSchemaInEditor(t *testing.T) {
 	const use = "use \"schemas/order.json\"\nuse \"lib.soyyo\" as lib\nlet Plain = { id: int, sub?: { x: 1 } }\n"
 	for _, x := range []struct{ src, has, not, hover, def string }{
-		{"let o = fake(order.|)\n", "Item Pay", "not-a-name", "", ""},
+		{"let o = fake(order.|)\n", "Item Pay \"not-a-name\"", "", "", ""},
 		{"let o = fake(order.It|em)\n", "Item", "", "One line", "order.json:14:5"},
 		{"let o = fake(or|der)\n", "order", "", "An order", "order.json:1:1"},
 		{"let o = fake(order, { | })\n", "id status customer items paid_at", "name", "", ""},
@@ -314,10 +330,18 @@ func TestSchemaInEditor(t *testing.T) {
 		{"scenario \"a\" {\n  let r = http { get: \"/\", expect { body: Plain } }\n  check r.body.s|ub == 1\n}\n", "sub", "", "sub?: { x: 1 }", "t.soyyo:3:24"},
 		{"scenario \"a\" for c in [{ nome: 1 }] {\n  log c.|\n}\n", "nome", "", "", ""},
 		{"scenario \"a\" {\n  order.|\n}\n", "", "Item", "", ""},
+		{"use \"schemas/|", "api.yaml order.json", "", "", ""},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.|)\n", "Order \"Order-Item\"", "id", "", ""},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(a|pi.Order)\n", "", "", "OpenAPI `schemas/api.yaml`", "api.yaml:1:1"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Or|der)\n", "Order", "", "An order", "api.yaml:7:5"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order)\nlet i = o.i|d\n", "id", "", "The number", "api.yaml:12:9"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { | })\n", "id note", "", "", ""},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { no|te: 1 })\n", "note", "", "note?: string | null", "api.yaml:13:9"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.\"Order-Item\", { | })\n", "sku", "", "", ""},
 		{"scenario \"a\" {\n  |\n}\n", "http", "order", "", ""},
 		{"scenario \"a\" {\n  check 1 is |\n}\n", "order int", "", "", ""},
 	} {
-		s, dir := project(t, map[string]string{"schemas/order.json": orderSchema, "lib.soyyo": "use \"schemas/order.json\" as o\nlet Order = o & { extra: 1 }\n"})
+		s, dir := project(t, map[string]string{"schemas/api.yaml": apiYAML, "schemas/order.json": orderSchema, "lib.soyyo": "use \"schemas/order.json\" as o\nlet Order = o & { extra: 1 }\n"})
 		src := use + x.src
 		i := strings.Index(src, "|")
 		p := filepath.Join(dir, "t.soyyo")
@@ -355,7 +379,7 @@ func TestSchemaHover(t *testing.T) {
 	s, dir := project(t, map[string]string{"order.json": orderSchema})
 	d := &doc{uri: "file:///x", path: filepath.Join(dir, "t.soyyo"), text: "use \"order.json\"\nlet o = fake(order)\n"}
 	got := s.target(d, position{1, 14}).md
-	want := "JSON Schema `order.json`\n```soyyo\norder: {\n  id: int\n  status: \"NEW\" | \"PAID\"\n  customer?: object\n  items?: [...Item]\n}\n```\nAn order\n\ndefinitions: `Item`, `Pay`"
+	want := "JSON Schema `order.json`\n```soyyo\norder: {\n  id: int\n  status: \"NEW\" | \"PAID\"\n  customer?: object\n  items?: [...Item]\n}\n```\nAn order\n\ndefinitions: `Item`, `Pay`, `not-a-name`"
 	if got != want {
 		t.Errorf("deu\n%s", got)
 	}

@@ -1,0 +1,3 @@
+use "schemas/tab.yaml" as api
+
+scenario "a file that does not open" { check { id: 1 } is api.Order }

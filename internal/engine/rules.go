@@ -81,6 +81,7 @@ func (e *Env) rule(x *lang.Rule) (any, error) {
 		}
 		return v, err
 	}
+	var prev any
 	args, err := list(x.Args)
 	if err != nil {
 		return nil, err
@@ -94,6 +95,15 @@ func (e *Env) rule(x *lang.Rule) (any, error) {
 		return condC{x.Pos, args[0], args[1], args[2]}, nil
 	case "one":
 		return oneC{x.Pos, args}, nil
+	case "either":
+		var o any
+		for i, a := range args {
+			if o = a; i > 0 {
+				o = orC{prev, a}
+			}
+			prev = o
+		}
+		return o, nil
 	case "unique":
 		return uniqueC{x.Pos}, nil
 	case "multiple":

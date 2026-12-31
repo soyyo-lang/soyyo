@@ -211,9 +211,81 @@
     "message": "`{name}` appears twice in the same object, and the first one is on line {line}",
     "hint": "keep only one: programs disagree about which one counts"
   },
-  "schema.yaml": {
-    "message": "schemas in YAML are not supported yet",
-    "hint": "convert the file to JSON and use the .json"
+  "schema.not_yaml": {
+    "message": "the YAML has a syntax error here",
+    "hint": "check the indentation, the quotes and the `:` near this place"
+  },
+  "schema.yaml_tab": {
+    "message": "this line is indented with a tab, and YAML only accepts spaces",
+    "hint": "replace the tab with spaces"
+  },
+  "schema.yaml_colon": {
+    "message": "there is a `:` out of place in this line",
+    "hint": "if it is part of a text, put the text in quotes"
+  },
+  "schema.yaml_open": {
+    "message": "this `[` or `{` is never closed",
+    "hint": "close it with `]` or `}`"
+  },
+  "schema.yaml_quote": {
+    "message": "these quotes are never closed",
+    "hint": "close them at the end of the text"
+  },
+  "schema.yaml_indent": {
+    "message": "the indentation of this line does not match the ones above",
+    "hint": "align it with the fields of the same object"
+  },
+  "schema.yaml_anchor": {
+    "message": "`*{name}` is used, but nothing in the file is marked with `&{name}`",
+    "hint": "if it is a text, put it in quotes"
+  },
+  "schema.yaml_loop": {
+    "message": "`*{name}` points to something that contains it, so it would never end",
+    "hint": "in a schema, use $ref to mention itself"
+  },
+  "schema.yaml_expands": {
+    "message": "the repeated parts (`*name`) make this file grow past {max}",
+    "hint": "use $ref for the parts that repeat"
+  },
+  "schema.yaml_deep": {
+    "message": "the file has more than {max} levels, one inside the other",
+    "hint": "use $ref for the inner parts"
+  },
+  "schema.yaml_merge": {
+    "message": "`<<` only accepts an object marked with `&name`",
+    "hint": "for example: <<: *name"
+  },
+  "schema.yaml_key": {
+    "message": "the name of this field is a list or an object, and it needs to be a text",
+    "hint": "write a simple name before the `:`"
+  },
+  "schema.yaml_tag": {
+    "message": "`{tag}` is not standard YAML, so there is no way to know what it means",
+    "hint": "for another file, use $ref: \"file.yaml\""
+  },
+  "schema.yaml_number": {
+    "message": "`{value}` is not a number that JSON accepts",
+    "hint": "if it is a text, put it in quotes"
+  },
+  "schema.yaml_documents": {
+    "message": "the file has more than one document, separated by `---`",
+    "hint": "leave only one: there is no way to know which one to use"
+  },
+  "schema.api_version": {
+    "message": "the version {version} in `{field}` is not accepted",
+    "hint": "the versions are: swagger: \"2.0\" and openapi: 3.0, 3.1 or 3.2"
+  },
+  "schema.no_root": {
+    "message": "`{name}` is a whole API contract, not a shape",
+    "hint": "say which schema you want, such as {example}; it has: {names}"
+  },
+  "schema.nullable": {
+    "message": "`nullable` does nothing in this version: null will be refused",
+    "hint": "write type: [\"string\", \"null\"], with your type"
+  },
+  "schema.enum_type": {
+    "message": "`{value}` in `{rule}` will never be accepted, because the type is {type}",
+    "hint": "fix the value or the type"
   },
   "schema.needs_as": {
     "message": "the name of this file can't be used as a name here",
@@ -229,7 +301,7 @@
   },
   "schema.contract": {
     "message": "`{path}` is {kind}, which is not supported yet",
-    "hint": "only JSON Schema files work for now"
+    "hint": "JSON Schema, OpenAPI and Swagger files work"
   },
   "schema.type": {
     "message": "there is no type `{type}` in JSON Schema",
@@ -298,6 +370,10 @@
   "schema.nothing_required": {
     "message": "no field of `{name}` is required, so {} passes",
     "hint": "list the ones that must exist: \"required\": [...]"
+  },
+  "schema.vague": {
+    "message": "{count} used here have no required field, such as `{name}`, so {} passes in them",
+    "hint": "list the ones that must exist with required, or check the ones that matter: {module}.{name} & { field: string }"
   },
   "schema.root_open": {
     "message": "`{name}` has definitions, but nothing about the whole data, so it accepts anything",

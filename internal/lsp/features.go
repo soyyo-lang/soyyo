@@ -427,7 +427,7 @@ func codeLine(src string, n int) string {
 func (s *server) symTarget(d *doc, v *sym) *targetInfo {
 	if x := s.schema(d, v); x != nil {
 		a := x.Root(v.name)
-		md := i18n.T("lsp.schema", "path", v.path)
+		md := i18n.T("lsp.schema", "kind", x.Kind(), "path", v.path)
 		if a.Shape != "any" {
 			md += "\n" + aboutMD(a)
 		} else if a.Doc != "" {
@@ -510,7 +510,9 @@ func (s *server) complete(d *doc, at0 position) any {
 	if p.inStr {
 		if f.kind == "top" && len(f.stmt) == 1 && isID(f.stmt[0], "use") {
 			s.completePath(d, p, off, add, 0, ".soyyo")
-			s.completePath(d, p, off, add, 0, ".json")
+			for _, e := range []string{".json", ".yaml", ".yml"} {
+				s.completePath(d, p, off, add, 0, e)
+			}
 		} else if q := strings.LastIndexAny(d.text[:off], "\"'\n") + 1; q > 0 {
 			head, typed := d.text[max(0, q-400):q-1], d.text[q:off]
 			switch {
@@ -579,7 +581,7 @@ func (s *server) complete(d *doc, at0 position) any {
 					a, _ := x.Def(n)
 					doc = aboutMD(a)
 				}
-				add(1, n, kType, "", doc, "")
+				add(1, key(n), kType, "", doc, "")
 			}
 			return done()
 		}

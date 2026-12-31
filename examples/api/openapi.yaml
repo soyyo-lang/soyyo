@@ -1,0 +1,78 @@
+openapi: 3.0.3
+info:
+  title: Shop
+  version: "1.0"
+  description: The demo API of the examples
+paths:
+  /login:
+    post:
+      operationId: login
+      requestBody:
+        content: { application/json: { schema: { $ref: "#/components/schemas/Login" } } }
+      responses:
+        "200":
+          description: The session
+          content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } }
+        "401":
+          description: Wrong password
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /orders:
+    post:
+      operationId: createOrder
+      requestBody:
+        content: { application/json: { schema: { $ref: "#/components/schemas/NewOrder" } } }
+      responses:
+        "201":
+          description: The new order
+          content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } }
+        "422":
+          description: Something is missing
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    get:
+      operationId: listOrders
+      responses:
+        "200":
+          description: Every order
+          content: { application/json: { schema: { $ref: "#/components/schemas/OrderList" } } }
+components:
+  schemas:
+    Login:
+      type: object
+      required: [user, password]
+      properties:
+        user: { type: string, minLength: 1 }
+        password: { type: string, format: password }
+    Session:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, format: password, description: Goes in the Authorization header }
+    NewOrder:
+      type: object
+      description: What the client sends
+      required: [item, quantity]
+      properties:
+        item: { type: string, minLength: 1, maxLength: 40 }
+        quantity: { type: integer, format: int32, minimum: 1, maximum: 10 }
+    Order:
+      type: object
+      description: What the API answers
+      required: [id, item, quantity, total, status, created_at]
+      properties:
+        id: { type: integer, minimum: 1 }
+        item: { type: string }
+        quantity: { type: integer }
+        total: { type: number, minimum: 0 }
+        status: { type: string, enum: [new, paid] }
+        created_at: { type: string, format: date-time }
+    OrderList:
+      type: object
+      required: [orders, count]
+      properties:
+        orders: { type: array, items: { $ref: "#/components/schemas/Order" } }
+        count: { type: integer, minimum: 0 }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, minLength: 1 }

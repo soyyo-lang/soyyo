@@ -1,6 +1,6 @@
 # Plano: OpenAPI
 
-Situação: planejado, nada implementado. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: a etapa 2 (esquemas e YAML) está pronta; a 3 (operações) está planejada. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 Continua o plano de [JSON Schema](esquemas.md), que traz os princípios, a tradução para formas, a leitura e o tratamento de arquivos errados. Aqui ficam as etapas 2 e 3.
 
@@ -103,6 +103,14 @@ Cuidados na conversão:
 6. Editor, mensagens, guia e exemplo.
 
 ---
+
+## Como ficou
+
+- **`discriminator`:** vale o que estiver em `mapping`; sem ele, o `enum` ou o `const` do campo no próprio esquema; sem os dois, o nome do esquema. Muitos contratos esquecem o `mapping`.
+- **Avisos:** um contrato vago teria centenas. As definições sem nenhum campo obrigatório viram um aviso só, com a contagem.
+- **YAML:** o que o arquivo mistura com `<<` e âncoras é expandido na leitura, até 4 vezes o tamanho dele mais 8 MB. O limite do arquivo é 16 MB. `010` é dez, como no YAML 1.2.
+- **`enum` com um valor que não combina com o `type`:** avisa, também em JSON.
+- **Contratos reais:** GitHub, Stripe, Kubernetes, Discord, OpenAI, Twilio, Docker e Petstore abrem sem erro. O maior, de 11 MB, abre em meio segundo, e cada tecla custa alguns milissegundos. Dos exemplos do GitHub, 108 passam e 11 falham; os que olhei contradizem o próprio contrato.
 
 # Etapa 3: operações
 
