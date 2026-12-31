@@ -19,7 +19,7 @@ function sidebar(lang: Lang, t: Record<'learn' | 'tasks' | 'language' | 'service
   const own = (...pages: string[]) => pages.map((p) => ({ text: title(dir, p), link: dir + p }));
   const made = (folder: string, ...pages: string[]) => pages.map((p) => ({ text: menu[lang][p], link: dir + folder + p }));
   return [
-    { text: t.learn, items: own('start', ...learn.map((p) => 'learn/' + p)) },
+    { text: t.learn, items: own('start', 'openapi', ...learn.map((p) => 'learn/' + p)) },
     { text: t.tasks, items: [...own('recipes'), ...made('', 'examples', 'editors'), ...made('guide/', 'good-practices'), ...own('compare')] },
     { text: t.language, collapsed: false, items: made('guide/', 'language', 'structure', 'steps', 'assertions', 'fake-data', 'schemas', 'values', 'reuse', 'data-driven', 'options', 'parallelism', 'performance', 'running', 'messages') },
     { text: t.services, collapsed: false, items: made('guide/', 'https', 'grpc', 'databases', 'mongodb', 'kafka', 'rabbitmq', 'plugins') },
@@ -81,7 +81,7 @@ export default defineConfig({
       description: 'Readable integration tests, in a single binary.',
       themeConfig: {
         nav: [
-          { text: 'Learn', link: '/start', activeMatch: '^/(start|learn/)' },
+          { text: 'Learn', link: '/start', activeMatch: '^/(start|openapi|learn/)' },
           { text: 'Recipes', link: '/recipes' },
           { text: 'Guide', link: '/guide/language', activeMatch: '^/guide/' },
           { text: 'Reference', link: '/reference/actions', activeMatch: '^/reference/' },
@@ -97,7 +97,7 @@ export default defineConfig({
       description: 'Testes de integração fáceis de ler, em um único binário.',
       themeConfig: {
         nav: [
-          { text: 'Aprender', link: '/pt-BR/start', activeMatch: '^/pt-BR/(start|learn/)' },
+          { text: 'Aprender', link: '/pt-BR/start', activeMatch: '^/pt-BR/(start|openapi|learn/)' },
           { text: 'Receitas', link: '/pt-BR/recipes' },
           { text: 'Guia', link: '/pt-BR/guide/language', activeMatch: '^/pt-BR/guide/' },
           { text: 'Referência', link: '/pt-BR/reference/actions', activeMatch: '^/pt-BR/reference/' },

@@ -15,6 +15,7 @@ It was written by the Soyyo project, in December 2026, from the official documen
 | need to know how many users the system can take | **k6** |
 | already live in Java, or also need mocks | **Karate** |
 | need SMTP, IMAP, SSH or MQTT today, in YAML | **Venom** |
+| have an OpenAPI contract, and want every test to follow it | **Soyyo** |
 | write tests with an AI assistant, and want it to check its own work | **Soyyo**, **k6** or **Bruno** |
 | test a service **and** what it does to databases and queues, in one readable file | **Soyyo** |
 
@@ -86,6 +87,24 @@ testcases:
 
 For one request, Hurl is as short as it gets. The difference appears when the test has to log in once, wait for a payment, look in the database and clean up: in Soyyo these are [components](/learn/reuse), [`eventually`](/learn/wait) and [`after`](/learn/reuse).
 
+## With an OpenAPI contract
+
+Many tools can start from a contract. What changes is what happens after that: whether the test keeps following it.
+
+| Tool | What it does with the contract | Checks the answers against it |
+|---|---|---|
+| **Soyyo** | reads the file in every run; each operation is a step | always: status, `content-type` and body |
+| Venom | — | — |
+| Hurl | a community tool [creates the files](https://lib.rs/crates/openapi-to-hurl) | in the files that it creates |
+| Karate | — | — |
+| Postman | [creates a collection](https://learning.postman.com/docs/design-apis/specifications/generate-collections), with a request for each operation | with [Portman](https://classic.yarnpkg.com/en/package/@apideck/portman), another project |
+| Bruno | [creates a collection](https://docs.usebruno.com/open-api/importOAS), and [updates it](https://docs.usebruno.com/open-api/openapi-sync) when the contract changes | — |
+| k6 | an official tool [creates a TypeScript client](https://grafana.com/docs/k6/latest/using-k6/test-authoring/create-test-script-using-openapi/) | — |
+
+- **Better in the others:** Postman and Bruno give you a request ready for every operation, to click and explore. In Soyyo you write the ones that you want to test.
+- **Better in Soyyo:** nothing is generated, so nothing gets old. If the API answers something that the contract does not promise, the test fails and shows the line of the contract. See [Test from your OpenAPI contract](/openapi).
+- **Worth using together:** [Schemathesis](https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/) does another job. It creates hundreds of requests from an OpenAPI or GraphQL schema, looking for failures that nobody thought of. It works well next to tests written by hand.
+
 ## Test data
 
 Most of these tools can invent a value. What changes is where the value comes from, and what happens when a test fails because of it.
@@ -113,7 +132,6 @@ scenario "the same rule, both ways" {
 ```
 
 - **Better in the others:** data that looks real. Postman, Bruno and k6 have names, addresses and much more, and Karate has names and emails; in Soyyo, a `string` is just letters, unless you give it a list with [`one_of`](/guide/fake-data).
-- **If your API has an OpenAPI or GraphQL schema,** look at [Schemathesis](https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/) too. It is not in the tables because it does another job: it creates hundreds of requests from the schema, looking for failures that nobody thought of. It works well next to tests written by hand.
 
 ## In the editor and with AI
 

@@ -254,7 +254,21 @@ scenario "the stock follows the contract" {
 }
 ```
 
-The contract can be the YAML file that the team already has. `path`, `query` and the other fields are in [JSON Schema and OpenAPI](/guide/schemas).
+The contract can be the YAML file that the team already has. [Test from your OpenAPI contract](/openapi) goes step by step.
+
+### Refuse fields that nobody described
+
+Extra fields are accepted, so a new field in the API doesn't break the tests. To find what the API sends without saying, such as an internal id, use `exact` around the shape:
+
+```soyyo
+let Stock = { units: int & >=0 }
+
+scenario "the stock has nothing else" {
+  http { get: "http://127.0.0.1:8099/stock", expect { body: exact(Stock) } }
+}
+```
+
+It works with a shape from a contract too: `exact(api.Order)`. It looks only at the first level, so an object inside needs its own `exact`, and in a list it goes in each item: `[...exact(api.Order)]`.
 
 ### Data that never collides
 

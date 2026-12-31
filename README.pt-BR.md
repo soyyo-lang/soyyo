@@ -19,6 +19,19 @@ scenario "recusa um menor de idade" {
 }
 ```
 
+Se a sua API tem um contrato OpenAPI, chame cada operação pelo nome. O método e o caminho vêm do contrato, e toda resposta é conferida com ele:
+
+```soyyo
+use "openapi.yaml" as loja
+
+scenario "cria e lê um pedido" {
+  let criado = loja.createOrder { url: base, body: fake(loja.NewOrder), expect { status: 201 } }
+  loja.getOrder { url: base, path: { id: criado.body.id } }
+}
+```
+
+Veja como em [Teste a partir do seu contrato OpenAPI](https://soyyo.dev/pt-BR/openapi).
+
 ## Instalar
 
 ```
@@ -36,7 +49,7 @@ soyyo docs            # a linguagem inteira, boa para ler ou dar a uma IA
 
 `sql` funciona com PostgreSQL, MySQL e SQLite: o começo de `url` escolhe o banco, como em `postgres://...`, `mysql://...` ou `sqlite:app.db`. `mongo` lê e grava documentos. `kafka` e `rabbitmq` publicam e esperam mensagens. `grpc` chama um método sem gerar código.
 
-A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 18 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
+A linguagem está no [guia](internal/i18n/locales/pt-BR/guide.md). Em [examples/](examples) há 21 arquivos, um por assunto; `soyyo run examples` sobe a API de demonstração sozinho (precisa de Go instalado).
 
 ## Mensagens que ajudam
 

@@ -7,22 +7,25 @@ hero:
   image: { src: /mark.svg, alt: "Uma vagem de soja dourada com três grãos verdes, cada um com um visto" }
   actions:
     - { theme: brand, text: Começar, link: /pt-BR/start }
+    - { theme: alt, text: Tenho um contrato OpenAPI, link: /pt-BR/openapi }
     - { theme: alt, text: Ver as receitas, link: /pt-BR/recipes }
 features:
+  - title: Seu contrato OpenAPI já é um teste
+    details: Chame cada operação pelo nome. O método e o caminho vêm do contrato, e toda resposta é conferida com ele.
+    link: /pt-BR/openapi
+    linkText: Testar a partir do contrato
   - title: Serviços de verdade
     details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP e qualquer comando.
   - title: Dados de teste da mesma forma
     details: Você descreve um cliente uma vez. A forma cria os dados que você envia e confere a resposta que volta.
     link: /pt-BR/guide/fake-data
     linkText: Dados falsos
-  - title: Erros vistos antes de rodar
-    details: O soyyo check mostra de uma vez cada nome, campo e argumento errado, com uma dica para cada um.
+  - title: Erros vistos enquanto você escreve
+    details: O editor, o soyyo check e seu assistente de IA apontam os mesmos nomes e campos errados, com uma dica para cada um. Está tudo no mesmo binário.
   - title: Rápido, sem sleep
     details: Os cenários rodam em paralelo, e o eventually espera só até o resultado ter a forma que você quer.
   - title: Resultados para pessoas e máquinas
     details: Relatórios HTML, JUnit e JSON, limites de tempo, comparação com a execução anterior e OpenTelemetry.
-  - title: Ajuda enquanto você escreve
-    details: Servidor de linguagem e servidor MCP no mesmo binário. O editor, o CI e seu assistente de IA dão a mesma resposta.
 ---
 
 ## Diga o que você espera
@@ -42,6 +45,33 @@ scenario "cria um pedido" {
   }
 }
 ```
+
+## Comece pelo contrato que você já tem
+
+Se a API tem um contrato OpenAPI, você não precisa descrever a resposta. Traga o arquivo e chame as operações:
+
+```soyyo
+use "openapi.yaml" as loja
+
+let base = "http://localhost:8080"
+
+scenario "cria e lê um pedido" {
+  let criado = loja.createOrder { url: base, body: fake(loja.NewOrder), expect { status: 201 } }
+  loja.getOrder { url: base, path: { id: criado.body.id } }
+}
+```
+
+Se a API responder algo que o contrato não promete, o teste falha e mostra a linha do contrato, sem nenhum `expect` para escrever:
+
+```
+✗ pedidos › cria e lê um pedido 7.2ms
+    loja.getOrder GET /orders/1  pedidos.soyyo:7
+      body.total  openapi.yaml:88
+        esperado  number
+        obtido    "20"
+```
+
+Veja como em [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi).
 
 ## Descreva uma vez, use duas
 

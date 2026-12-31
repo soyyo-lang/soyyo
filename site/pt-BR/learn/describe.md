@@ -50,7 +50,11 @@ scenario "um pedido tem a forma certa" {
 }
 ```
 
-O `total` não está na forma, e o teste passa mesmo assim. **Campos extras são aceitos**, para que um campo novo na API não quebre seus testes. Quando isso importar, use `exact({ ... })`.
+O `total` não está na forma, e o teste passa mesmo assim. **Campos extras são aceitos**, para que um campo novo na API não quebre seus testes. Quando isso importar, use `exact({ ... })`, que os recusa no primeiro nível do objeto.
+
+::: tip Sua API tem um contrato OpenAPI?
+Então as formas dela já estão escritas: traga com `use "openapi.yaml" as api` e escreva `api.Order`. Veja [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi).
+:::
 
 ## Crie dados a partir da forma
 

@@ -59,8 +59,13 @@ func TestSite(t *testing.T) {
 		dir := filepath.Join(tmp, lang) // a mesma pasta para todas as lições: umas usam arquivos das outras
 		os.Mkdir(dir, 0o755)
 		os.WriteFile(filepath.Join(dir, "catalog.json"), []byte("{}"), 0o644)
+		contract, err := os.ReadFile("examples/api/openapi.yaml") // o que openapi.md manda baixar
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(dir, "openapi.yaml"), contract, 0o644)
 		pages, _ := filepath.Glob(root + "/learn/*.md")
-		pages = append(pages, root+"/index.md", root+"/recipes.md", root+"/compare.md")
+		pages = append(pages, root+"/index.md", root+"/openapi.md", root+"/recipes.md", root+"/compare.md")
 		type block struct{ page, mode, want, file string }
 		var blocks []block
 		for _, page := range pages {

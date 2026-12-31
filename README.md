@@ -30,6 +30,19 @@ scenario "refuses a minor" {
 }
 ```
 
+If your API has an OpenAPI contract, call each operation by its name. The method and the path come from the contract, and every answer is checked against it:
+
+```soyyo
+use "openapi.yaml" as shop
+
+scenario "creates and reads an order" {
+  let created = shop.createOrder { url: base, body: fake(shop.NewOrder), expect { status: 201 } }
+  shop.getOrder { url: base, path: { id: created.body.id } }
+}
+```
+
+See how in [Test from your OpenAPI contract](https://soyyo.dev/openapi).
+
 ## Install
 
 ```
@@ -47,7 +60,7 @@ soyyo docs            # the whole language, good to read or to hand to an AI
 
 `sql` works with PostgreSQL, MySQL and SQLite: the start of `url` picks the database, as in `postgres://...`, `mysql://...` or `sqlite:app.db`. `mongo` reads and writes documents. `kafka` and `rabbitmq` publish and wait for messages. `grpc` calls a method with no code to generate.
 
-The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 18 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
+The language is in the [guide](internal/i18n/locales/en/guide.md). [examples/](examples) has 21 files, one per subject; `soyyo run examples` starts the demo API by itself (you need Go).
 
 ## Messages that help
 

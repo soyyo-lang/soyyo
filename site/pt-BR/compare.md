@@ -15,6 +15,7 @@ Ela foi escrita pelo projeto Soyyo, em dezembro de 2026, a partir da documentaç
 | precisa saber quantos usuários o sistema aguenta | **k6** |
 | já vive em Java, ou também precisa de mocks | **Karate** |
 | precisa de SMTP, IMAP, SSH ou MQTT hoje, em YAML | **Venom** |
+| tem um contrato OpenAPI, e quer que todo teste o siga | **Soyyo** |
 | escreve testes com um assistente de IA, e quer que ele confira o próprio trabalho | **Soyyo**, **k6** ou **Bruno** |
 | testa um serviço **e** o que ele faz com bancos e filas, em um arquivo fácil de ler | **Soyyo** |
 
@@ -86,6 +87,24 @@ testcases:
 
 Para um único pedido HTTP, o Hurl é o mais curto que dá para ser. A diferença aparece quando o teste precisa entrar uma vez, esperar um pagamento, olhar no banco e limpar: no Soyyo, isso são os [componentes](/pt-BR/learn/reuse), o [`eventually`](/pt-BR/learn/wait) e o [`after`](/pt-BR/learn/reuse).
 
+## Com um contrato OpenAPI
+
+Várias ferramentas sabem começar por um contrato. O que muda é o que acontece depois: se o teste continua seguindo o contrato.
+
+| Ferramenta | O que faz com o contrato | Confere as respostas com ele |
+|---|---|---|
+| **Soyyo** | lê o arquivo a cada execução; cada operação é um passo | sempre: status, `content-type` e corpo |
+| Venom | — | — |
+| Hurl | uma ferramenta da comunidade [cria os arquivos](https://lib.rs/crates/openapi-to-hurl) | nos arquivos que ela cria |
+| Karate | — | — |
+| Postman | [cria uma coleção](https://learning.postman.com/docs/design-apis/specifications/generate-collections), com uma requisição para cada operação | com o [Portman](https://classic.yarnpkg.com/en/package/@apideck/portman), outro projeto |
+| Bruno | [cria uma coleção](https://docs.usebruno.com/open-api/importOAS) e a [atualiza](https://docs.usebruno.com/open-api/openapi-sync) quando o contrato muda | — |
+| k6 | uma ferramenta oficial [cria um cliente em TypeScript](https://grafana.com/docs/k6/latest/using-k6/test-authoring/create-test-script-using-openapi/) | — |
+
+- **Melhor nas outras:** o Postman e o Bruno dão uma requisição pronta para cada operação, para clicar e explorar. No Soyyo, você escreve as que quer testar.
+- **Melhor no Soyyo:** nada é gerado, então nada fica velho. Se a API responder algo que o contrato não promete, o teste falha e mostra a linha do contrato. Veja [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi).
+- **Vale usar junto:** o [Schemathesis](https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/) faz outro trabalho. Ele cria centenas de requisições a partir de um esquema OpenAPI ou GraphQL, atrás de falhas em que ninguém pensou. Funciona bem ao lado de testes escritos à mão.
+
 ## Dados de teste
 
 Quase todas estas ferramentas sabem inventar um valor. O que muda é de onde ele vem, e o que acontece quando um teste falha por causa dele.
@@ -113,7 +132,6 @@ scenario "a mesma regra, nos dois sentidos" {
 ```
 
 - **Melhor nas outras:** dados com cara de verdade. Postman, Bruno e k6 têm nomes, endereços e muito mais, e o Karate tem nomes e e-mails; no Soyyo, uma `string` é só uma sequência de letras, a não ser que você dê uma lista com [`one_of`](/pt-BR/guide/fake-data).
-- **Se a sua API tem um esquema OpenAPI ou GraphQL,** veja também o [Schemathesis](https://schemathesis.readthedocs.io/en/stable/explanations/data-generation/). Ele não está nas tabelas porque faz outro trabalho: cria centenas de requisições a partir do esquema, atrás de falhas em que ninguém pensou. Funciona bem ao lado de testes escritos à mão.
 
 ## No editor e com IA
 

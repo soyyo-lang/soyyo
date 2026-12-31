@@ -254,7 +254,21 @@ scenario "o estoque segue o contrato" {
 }
 ```
 
-O contrato pode ser o arquivo YAML que a equipe já tem. `path`, `query` e os outros campos estão em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
+O contrato pode ser o arquivo YAML que a equipe já tem. [Teste a partir do seu contrato OpenAPI](/pt-BR/openapi) vai passo a passo.
+
+### Recusar campos que ninguém descreveu
+
+Campos extras são aceitos, para que um campo novo na API não quebre os testes. Para achar o que a API manda sem dizer, como um id interno, use `exact` em volta da forma:
+
+```soyyo
+let Estoque = { units: int & >=0 }
+
+scenario "o estoque não tem mais nada" {
+  http { get: "http://127.0.0.1:8099/stock", expect { body: exact(Estoque) } }
+}
+```
+
+Vale também para uma forma que vem de um contrato: `exact(api.Order)`. Ele só olha o primeiro nível, então um objeto lá dentro precisa do próprio `exact`, e em uma lista ele vai em cada item: `[...exact(api.Order)]`.
 
 ### Dados que nunca se misturam
 

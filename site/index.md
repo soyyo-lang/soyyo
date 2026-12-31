@@ -7,22 +7,25 @@ hero:
   image: { src: /mark.svg, alt: A golden soybean pod with three green beans, each with a check mark }
   actions:
     - { theme: brand, text: Get started, link: /start }
+    - { theme: alt, text: I have an OpenAPI contract, link: /openapi }
     - { theme: alt, text: See the recipes, link: /recipes }
 features:
+  - title: Your OpenAPI contract is already a test
+    details: Call each operation by its name. The method and the path come from the contract, and every answer is checked against it.
+    link: /openapi
+    linkText: Test from the contract
   - title: Real services
     details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP and any command.
   - title: Test data from the same shape
     details: You describe a customer once. The shape creates the data that you send and checks the answer that comes back.
     link: /guide/fake-data
     linkText: Fake data
-  - title: Mistakes found before running
-    details: soyyo check reports every wrong name, field and argument at once, with a hint for each.
+  - title: Mistakes found while you write
+    details: The editor, soyyo check and your AI assistant point out the same wrong names and fields, with a hint for each. It is all in the same binary.
   - title: Fast, without sleep
     details: Scenarios run in parallel, and eventually waits only until the result has the shape you expect.
   - title: Results for people and machines
     details: HTML, JUnit and JSON reports, time limits, comparison with the previous run, and OpenTelemetry.
-  - title: Help while you write
-    details: Language server and MCP server inside the same binary. The editor, the CI and your AI assistant give the same answer.
 ---
 
 ## Say what you expect
@@ -42,6 +45,33 @@ scenario "creates an order" {
   }
 }
 ```
+
+## Start from the contract you already have
+
+If the API has an OpenAPI contract, you don't have to describe the answer. Bring the file and call the operations:
+
+```soyyo
+use "openapi.yaml" as shop
+
+let base = "http://localhost:8080"
+
+scenario "creates and reads an order" {
+  let created = shop.createOrder { url: base, body: fake(shop.NewOrder), expect { status: 201 } }
+  shop.getOrder { url: base, path: { id: created.body.id } }
+}
+```
+
+If the API answers something that the contract does not promise, the test fails and shows the line of the contract, with no `expect` to write:
+
+```
+✗ orders › creates and reads an order 7.2ms
+    shop.getOrder GET /orders/1  orders.soyyo:7
+      body.total  openapi.yaml:88
+        expected  number
+        got       "20"
+```
+
+See how in [Test from your OpenAPI contract](/openapi).
 
 ## Describe once, use twice
 

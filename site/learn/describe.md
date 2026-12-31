@@ -50,7 +50,11 @@ scenario "an order has the right shape" {
 }
 ```
 
-`total` is not in the shape, and the test passes anyway. **Extra fields are accepted**, so a new field in the API doesn't break your tests. When they matter, use `exact({ ... })`.
+`total` is not in the shape, and the test passes anyway. **Extra fields are accepted**, so a new field in the API doesn't break your tests. When they matter, use `exact({ ... })`, which refuses them in the first level of the object.
+
+::: tip Does your API have an OpenAPI contract?
+Then its shapes are already written: bring them with `use "openapi.yaml" as api` and write `api.Order`. See [Test from your OpenAPI contract](/openapi).
+:::
 
 ## Create data from the shape
 
