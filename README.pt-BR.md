@@ -86,7 +86,7 @@ mise tasks            # todas as tarefas
 
 Sem o mise, basta Go 1.27 ou mais novo: `go build -o soyyo .` e `go test ./...`. As únicas dependências são os clientes de bancos (inclusive MongoDB), Redis, Kafka e RabbitMQ, e as bibliotecas de protobuf para o gRPC, todos em Go puro; o binário não precisa de nada instalado.
 
-Para publicar uma versão, envie uma tag `v0.7.0`: o GitHub Actions compila para todas as plataformas e cria a release.
+Para publicar uma versão, envie uma tag `v0.8.0`: o GitHub Actions compila para todas as plataformas e cria a release.
 
 ## No pipeline
 

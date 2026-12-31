@@ -1,6 +1,6 @@
 {
   "name": "tree-sitter-soyyo",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "license": "Apache-2.0",
   "scripts": { "build": "tree-sitter generate --abi 14", "test": "tree-sitter test" },

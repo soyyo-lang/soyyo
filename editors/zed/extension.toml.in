@@ -1,6 +1,6 @@
 id = "soyyo"
 name = "Soyyo"
-version = "0.7.0"
+version = "0.8.0"
 schema_version = 1
 authors = ["Natan"]
 description = "Integration tests in .soyyo files: colors, errors, completion, formatting and running"
