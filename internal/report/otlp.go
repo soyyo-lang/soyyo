@@ -247,7 +247,8 @@ func (o *OTLP) Export(r *engine.Result) error {
 				at = append(at, kv{k, s.Attrs[k]})
 			}
 			kind := 1
-			if s.Action == "http" || s.Action == "grpc" || s.Action == "sql" || s.Action == "redis" || s.Action == "kafka" || s.Action == "rabbitmq" || s.Action == "mongo" {
+			_, isHTTP := s.Attrs["http.request.method"] // também os passos de um contrato, como api.createOrder
+			if isHTTP || s.Action == "http" || s.Action == "grpc" || s.Action == "sql" || s.Action == "redis" || s.Action == "kafka" || s.Action == "rabbitmq" || s.Action == "mongo" {
 				kind = 3
 			}
 			spans = append(spans, span(tr, s.SpanID, parent, s.Action+" "+s.Name, kind, s.Start, s.Ms, s.Status != engine.Passed, s.Failures, false, at...))
