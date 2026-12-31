@@ -200,7 +200,7 @@ func paramDoc(p lang.Parameter) string {
 func opSnippet(o *lang.Operation) string {
 	n := 1
 	next := func() string { n++; return fmt.Sprintf("$%d", n) }
-	b := o.ID + " {\n  url: ${1:base}\n"
+	b := key(o.ID) + " {\n  url: ${1:base}\n"
 	if in := o.InPath(); len(in) > 0 {
 		var l []string
 		for _, p := range in {
@@ -382,6 +382,13 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 	if p.inStr {
 		if st := p.top().stmt; p.top().kind == "top" && len(st) == 1 && isID(st[0], "use") {
 			return s.useTarget(d, d.offset(at0))
+		}
+		if m, from := p.quoted(d.text, d.offset(at0)); m != "" {
+			if n := strings.IndexAny(d.text[from:], "\"'\n"); n > 0 {
+				if o := s.op(d, p.scan, []string{m, d.text[from : from+n]}); o != nil {
+					return &targetInfo{opMD(o), o.Pos.File, o.Pos}
+				}
+			}
 		}
 		return nil
 	}
@@ -622,6 +629,20 @@ func (s *server) complete(d *doc, at0 position) any {
 			for _, e := range []string{".json", ".yaml", ".yml"} {
 				s.completePath(d, p, off, add, 0, e)
 			}
+		} else if m, from := p.quoted(d.text, off); m != "" {
+			if v := p.find(m); v != nil {
+				if x := s.schema(d, v); x != nil {
+					ops := x.Ops()
+					for _, o := range ops {
+						name := o.Method + " " + o.Path
+						if len(ops) <= docsShown {
+							o = x.Op(name)
+						}
+						add(1, name, kFunc, "", opMD(o), "")
+					}
+				}
+			}
+			p.start = from
 		} else if q := strings.LastIndexAny(d.text[:off], "\"'\n") + 1; q > 0 {
 			head, typed := d.text[max(0, q-400):q-1], d.text[q:off]
 			switch {
@@ -683,12 +704,12 @@ func (s *server) complete(d *doc, at0 position) any {
 			if p.actionPos() {
 				ops := x.Ops()
 				for _, o := range ops {
-					ins := o.ID + " { $0 }"
+					ins := key(o.ID) + " { $0 }"
 					if len(ops) <= docsShown {
 						o = x.Op(o.ID)
 						ins = opSnippet(o)
 					}
-					add(1, o.ID, kFunc, o.Method+" "+o.Path, opMD(o), ins)
+					add(1, key(o.ID), kFunc, o.Method+" "+o.Path, opMD(o), ins)
 				}
 				if len(f.stmt) == 0 {
 					return done()

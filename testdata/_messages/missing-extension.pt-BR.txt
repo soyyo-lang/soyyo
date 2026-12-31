@@ -1,6 +1,6 @@
 testdata/_messages/missing-extension.soyyo:1:5: erro: não encontrei `lib/ok`  [module.not_found]
      1 | use "lib/ok" as ok
-       |     ^
+       |     ^^^^^^^^
   dica: você quis dizer `lib/ok.soyyo`?
 
 1 erro

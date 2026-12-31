@@ -99,6 +99,7 @@
   "rule.between": "from {min} to {max} items like {shape}",
   "got.empty_body": "an empty body",
   "contract.hint.empty": "if {status} has no body, remove content from it in the contract",
+  "contract.hint.prefix": "{prefix} goes at the end of url",
   "contract.hint.type": "something else may have answered, such as a proxy or an error page; the body is below",
   "want.write_only": "no value: this field is only for the request (writeOnly)",
   "want.present": "the field, with any value",

@@ -3,6 +3,7 @@ package lang
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/soyyo-lang/soyyo/internal/i18n"
@@ -12,7 +13,7 @@ import (
 
 // Operation é um método em um caminho.
 type Operation struct {
-	ID        string
+	ID        string // como o teste a chama: o operationId ou GET /orders/{id}
 	Method    string // GET
 	Path      string // /orders/{id}, como no contrato
 	Pos       Pos
@@ -52,8 +53,34 @@ var methods = []string{"get", "put", "post", "delete", "options", "head", "patch
 // operation é onde uma operação está no contrato.
 type operation struct {
 	id, method, path string
-	at               Pos
+	at, key          Pos // do nome e do método
 	item, node       node
+}
+
+func (o operation) route() string { return o.method + " " + o.path }
+
+// calls diz se name é esta operação, e onde ela se chama assim.
+func (o operation) called(name string) (Pos, bool) {
+	if name == o.route() {
+		return o.key, true
+	}
+	return o.at, name != "" && name == o.id
+}
+
+// Dotted escreve um nome com pontos como no teste: api."GET /orders".
+func Dotted(parts []string) string {
+	var l []string
+	for _, p := range parts {
+		l = append(l, quoteName(p))
+	}
+	return strings.Join(l, ".")
+}
+
+func quoteName(n string) string {
+	if identRE.MatchString(n) {
+		return n
+	}
+	return strconv.Quote(n)
 }
 
 // operations percorre os caminhos do contrato. Um contrato grande tem mais de mil: fica guardado com o arquivo.
@@ -84,7 +111,7 @@ func (t *translator) operations(doc *schemaDoc) (out []operation) {
 			if !slices.Contains(methods, m.name) || m.val.kind() != '{' {
 				continue
 			}
-			o := operation{method: strings.ToUpper(m.name), path: p.name, at: item.at(m.key), item: item, node: m.val}
+			o := operation{method: strings.ToUpper(m.name), path: p.name, at: item.at(m.key), key: item.at(m.key), item: item, node: m.val}
 			if id, ok := m.val.get("operationId"); ok {
 				o.id, _ = id.val.str()
 				o.at = id.val.pos()
@@ -198,8 +225,9 @@ func isJSON(media string) bool {
 }
 
 // call traduz uma operação que o teste chama.
-func (t *translator) call(o operation) *Operation {
-	out := &Operation{ID: o.id, Method: o.method, Path: o.path, Pos: o.at, Doc: o.doc(), Params: t.params(o)}
+func (t *translator) call(o operation, name string) *Operation {
+	at, _ := o.called(name)
+	out := &Operation{ID: name, Method: o.method, Path: o.path, Pos: at, Doc: o.doc(), Params: t.params(o)}
 	declared := out.InPath()
 	for _, p := range out.Params {
 		if p.In == "path" {
@@ -230,7 +258,7 @@ func (t *translator) call(o operation) *Operation {
 	}
 	rs, _ := o.node.get("responses")
 	if rs.val.doc == nil {
-		t.warn(o.at, "contract.no_responses", "name", o.id)
+		t.warn(o.at, "contract.no_responses", "name", name)
 		return out
 	}
 	was := t.mode
@@ -265,7 +293,7 @@ func (t *translator) call(o operation) *Operation {
 		for _, m := range c.val.members() {
 			y := Media{Pos: c.val.at(m.key), Type: m.name}
 			if sc, ok := m.val.get("schema"); ok && (isJSON(m.name) || strings.Contains(m.name, "*")) {
-				y.Shape = t.define(sc.val, o.id+" "+s.Status)
+				y.Shape = t.define(sc.val, name+" "+s.Status)
 				t.drain()
 			}
 			s.Media = append(s.Media, y)
@@ -273,7 +301,7 @@ func (t *translator) call(o operation) *Operation {
 		out.Responses = append(out.Responses, s)
 	}
 	if len(bare) > 0 {
-		t.warn(bareAt, "contract.no_body", "name", o.id, "status", strings.Join(bare, ", "))
+		t.warn(bareAt, "contract.no_body", "name", name, "status", strings.Join(bare, ", "))
 	}
 	return out
 }
@@ -330,20 +358,20 @@ func (t *translator) calls(f *File, as string, doc *schemaDoc) {
 		}
 		var found []operation
 		for _, o := range all {
-			if o.id == id {
+			if _, ok := o.called(id); ok {
 				found = append(found, o)
 			}
 		}
-		t.need = use{s.Parts[1], as + "." + id}
+		t.need = use{s.Parts[1], Dotted([]string{as, id})}
 		switch {
 		case len(found) == 0:
 		case doc.api == "2.0":
 			t.err(s.Parts[1], "contract.swagger", "name", id)
 		case len(found) > 1:
-			d := t.err(found[1].at, "contract.twice", "name", id, "line", found[0].at.Line)
+			d := t.err(found[1].at, "contract.twice", "name", id, "line", found[0].at.Line, "example", Dotted([]string{as, found[0].route()}))
 			t.blame(d, t.need)
 		default:
-			t.out.Ops = append(t.out.Ops, t.call(found[0]))
+			t.out.Ops = append(t.out.Ops, t.call(found[0], id))
 		}
 	})
 	t.out.ops = all
@@ -359,14 +387,97 @@ func (f *File) Op(name string) *Operation {
 	return nil
 }
 
-// OpNames são as operações que dá para chamar pelo nome.
-func (f *File) OpNames() (out []string) {
-	for _, o := range f.ops {
-		if identRE.MatchString(o.id) {
-			out = append(out, o.id)
+var slotRE = regexp.MustCompile(`\{[^{}/]*\}|(/):[A-Za-z_]\w*`)
+
+// noOperation diz por que o contrato não tem a operação que o teste chama, e qual ele talvez queira.
+func (c *checker) noOperation(st *Step, u *Use) {
+	given, all, at := st.Action[1], u.Mod.ops, st.Parts[1]
+	if len(all) == 0 {
+		c.err(at, "contract.no_paths", "path", u.Path)
+		return
+	}
+	fail := func(names []string) *Diag {
+		var l []string
+		for _, n := range firstOf(names, 20) {
+			l = append(l, Dotted([]string{u.As, n}))
+		}
+		return c.err(at, "contract.no_operation", "path", u.Path, "name", given, "names", list(l))
+	}
+	mean := func(d *Diag, name string) {
+		if name != "" {
+			d.Fix, d.Hint = quoteName(name), i18n.T("did_you_mean", "name", Dotted([]string{u.As, name}))
 		}
 	}
-	return
+	var ids, routes []string
+	for _, o := range all {
+		if o.id != "" {
+			ids = append(ids, o.id)
+		}
+		routes = append(routes, o.route())
+	}
+	method, path, ok := strings.Cut(given, " ")
+	if strings.HasPrefix(given, "/") {
+		method, path, ok = "", given, true
+	}
+	if path = strings.TrimSpace(path); !ok || !strings.HasPrefix(path, "/") {
+		if len(ids) == 0 {
+			c.err(at, "contract.no_names", "path", u.Path, "name", given, "example", Dotted([]string{u.As, routes[0]}))
+			return
+		}
+		mean(fail(ids), Nearest(given, ids))
+		return
+	}
+	method = strings.ToUpper(method)
+	// O caminho com outro nome entre chaves, com o valor já no lugar ou com o prefixo de servers, como /v1.
+	plain := func(s string) string { return strings.TrimRight(slotRE.ReplaceAllString(s, "${1}{}"), "/") }
+	same := func(fits func(operation) bool) (l []operation) {
+		for _, o := range all {
+			if fits(o) {
+				l = append(l, o)
+			}
+		}
+		return
+	}
+	near := same(func(o operation) bool { return plain(o.path) == plain(path) })
+	if len(near) == 0 {
+		near = same(func(o operation) bool {
+			re := strings.ReplaceAll(regexp.QuoteMeta(plain(o.path)), `\{\}`, `[^/]+`)
+			return regexp.MustCompile(`^` + re + `$`).MatchString(strings.TrimRight(path, "/"))
+		})
+	}
+	prefix := ""
+	if len(near) == 0 {
+		near = same(func(o operation) bool { return o.path != "/" && strings.HasSuffix(plain(path), plain(o.path)) })
+		slices.SortStableFunc(near, func(a, b operation) int { return len(b.path) - len(a.path) })
+		if len(near) > 0 {
+			long := near[0].path
+			near = slices.DeleteFunc(near, func(o operation) bool { return o.path != long })
+			prefix = strings.TrimSuffix(plain(path), plain(long))
+		}
+	}
+	if len(near) == 0 {
+		mean(fail(routes), Nearest(method+" "+path, routes))
+		return
+	}
+	var methods, names []string
+	for _, o := range near {
+		if o.method == method {
+			d := fail(nil)
+			if mean(d, o.route()); prefix != "" {
+				d.Hint += "; " + i18n.T("contract.hint.prefix", "prefix", prefix)
+			}
+			return
+		}
+		methods, names = append(methods, o.method), append(names, o.route())
+	}
+	if method == "" {
+		d := fail(names)
+		if len(names) == 1 {
+			mean(d, names[0])
+		}
+		return
+	}
+	c.err(at, "contract.no_method", "path", near[0].path, "method", method, "methods", strings.Join(methods, ", "), "example", Dotted([]string{u.As, names[0]}))
 }
 
 // Called acha a operação de um passo, como api.createOrder. nil se o passo não é de um contrato.
@@ -384,7 +495,7 @@ func Called(f *File, action []string) *Operation {
 
 // operation confere um passo que chama uma operação.
 func (c *checker) operation(st *Step, o *Operation) {
-	name := strings.Join(st.Action, ".")
+	name := Dotted(st.Action)
 	if FindField(st.Fields, "url") == nil && !slices.ContainsFunc(st.Fields, func(f *Field) bool { return f.Path[0] == "url" }) {
 		c.err(st.Pos, "contract.no_url", "name", name)
 	}

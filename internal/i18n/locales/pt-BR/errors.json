@@ -388,8 +388,24 @@
     "hint": "ele tem: {names}"
   },
   "contract.no_names": {
-    "message": "nenhuma operação de `{path}` tem um operationId que sirva de nome aqui, então `{name}` não existe",
-    "hint": "dê a ela um operationId só com letras, números e _, como createOrder, ou use http"
+    "message": "`{path}` não tem a operação `{name}`, porque nenhuma operação dele tem operationId",
+    "hint": "chame pelo método e pelo caminho, como em {example}"
+  },
+  "contract.no_paths": {
+    "message": "`{path}` não tem operações: `paths` não existe ou está vazio",
+    "hint": "veja se é o arquivo certo; os esquemas dele continuam valendo como formas"
+  },
+  "contract.no_method": {
+    "message": "`{path}` não tem {method}; ele tem: {methods}",
+    "hint": "por exemplo: {example}"
+  },
+  "contract.value_in_name": {
+    "message": "o caminho aqui é um nome do contrato, então não pode ter `${{value}}`",
+    "hint": "escreva {{name}} ali, como no contrato, e dê o valor no passo: path: { {name}: {value} }"
+  },
+  "contract.needs_quotes": {
+    "message": "`{name}` precisa de aspas, porque não é um nome simples",
+    "hint": "escreva {module}.\"{name}\""
   },
   "contract.schema_as_step": {
     "message": "`{name}` é um esquema, e não uma operação",
@@ -401,7 +417,7 @@
   },
   "contract.twice": {
     "message": "o operationId `{name}` aparece duas vezes no contrato, e o primeiro está na linha {line}",
-    "hint": "dê outro nome a um deles"
+    "hint": "dê outro nome a um deles, ou chame pelo caminho, como em {example}"
   },
   "contract.swagger": {
     "message": "chamar operações do Swagger 2.0, como `{name}`, ainda não é aceito",

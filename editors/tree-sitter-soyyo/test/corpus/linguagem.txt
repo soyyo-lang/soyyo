@@ -13,16 +13,58 @@ scenario "x ${c.nome}" for c in casos {
 
 (source_file
   (scenario
-    (string (string_content) (interpolation (member (identifier) (identifier))))
-    (for_clause (identifier) (identifier))
+    (string
+      (string_content)
+      (interpolation
+        (member
+          (identifier)
+          (identifier))))
+    (for_clause
+      (identifier)
+      (identifier))
     (block
-      (field (field_path (identifier)) (list (string (string_content))))
-      (let (identifier) (step (action (identifier) (identifier)) (object (field (field_path (identifier)) (string (string_content))))))
-      (let (identifier) (member (identifier) (identifier)))
-      (step (action (identifier)) (string (string_content))
+      (field
+        (field_path
+          (identifier))
+        (list
+          (string
+            (string_content))))
+      (let
+        (identifier)
+        (step
+          (action
+            (identifier)
+            (identifier))
+          (object
+            (field
+              (field_path
+                (identifier))
+              (string
+                (string_content))))))
+      (let
+        (identifier)
+        (member
+          (identifier)
+          (identifier)))
+      (step
+        (action
+          (identifier))
+        (string
+          (string_content))
         (object
-          (field (field_path (identifier)) (string (string_content)))
-          (field (field_path (identifier)) (object (field (field_path (identifier)) (number)))))))))
+          (field
+            (field_path
+              (identifier))
+            (string
+              (string_content)))
+          (field
+            (field_path
+              (identifier))
+            (object
+              (field
+                (field_path
+                  (identifier))
+                (number)))))))))
 
 ==================
 formas e precedência
@@ -33,12 +75,34 @@ let P = { id: int & >0, s: "a" | "b", l: [...int], e?: string }
 ---
 
 (source_file
-  (variable (identifier)
+  (variable
+    (identifier)
     (object
-      (field (field_path (identifier)) (binary (identifier) (unary (number))))
-      (field (field_path (identifier)) (binary (string (string_content)) (string (string_content))))
-      (field (field_path (identifier)) (list (rest (identifier))))
-      (field (field_path (identifier)) (identifier)))))
+      (field
+        (field_path
+          (identifier))
+        (binary
+          (identifier)
+          (unary
+            (number))))
+      (field
+        (field_path
+          (identifier))
+        (binary
+          (string
+            (string_content))
+          (string
+            (string_content))))
+      (field
+        (field_path
+          (identifier))
+        (list
+          (rest
+            (identifier))))
+      (field
+        (field_path
+          (identifier))
+        (identifier)))))
 
 ==================
 textos
@@ -53,9 +117,24 @@ let c = ""
 ---
 
 (source_file
-  (variable (identifier) (string (raw_string)))
-  (variable (identifier) (string (string_content) (string_content) (string_content) (string_content) (string_content) (interpolation (identifier)) (string_content)))
-  (variable (identifier) (string)))
+  (variable
+    (identifier)
+    (string
+      (raw_string)))
+  (variable
+    (identifier)
+    (string
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)
+      (interpolation
+        (identifier))
+      (string_content)))
+  (variable
+    (identifier)
+    (string)))
 
 ==================
 não recupera como válido
@@ -65,3 +144,82 @@ não recupera como válido
 scenario "x" { let = }
 
 ---
+
+
+
+==================
+operações de um contrato
+==================
+
+scenario "x" {
+  let r = api."GET /orders/{id}" { path: { id: 7 } }
+  api."GET /a" "descrição" { url: base }
+  api."GET /b" for i in [1] { url: base }
+  let forma = api."order-item"
+  http { get: "/" }
+}
+
+---
+
+(source_file
+  (scenario
+    (string
+      (string_content))
+    (block
+      (let
+        (identifier)
+        (step
+          (action
+            (identifier)
+            (string
+              (string_content)))
+          (object
+            (field
+              (field_path
+                (identifier))
+              (object
+                (field
+                  (field_path
+                    (identifier))
+                  (number)))))))
+      (step
+        (action
+          (identifier)
+          (string
+            (string_content)))
+        (string
+          (string_content))
+        (object
+          (field
+            (field_path
+              (identifier))
+            (identifier))))
+      (step
+        (action
+          (identifier)
+          (string
+            (string_content)))
+        (for_clause
+          (identifier)
+          (list
+            (number)))
+        (object
+          (field
+            (field_path
+              (identifier))
+            (identifier))))
+      (let
+        (identifier)
+        (member
+          (identifier)
+          (string
+            (string_content))))
+      (step
+        (action
+          (identifier))
+        (object
+          (field
+            (field_path
+              (identifier))
+            (string
+              (string_content))))))))

@@ -1,0 +1,11 @@
+testdata/_messages/operations-syntax.soyyo:6:16: error: the path here is a name from the contract, so it can't have `${order.id}`  [contract.value_in_name]
+     6 |   let r = shop."GET /orders/${order.id}" { url: base }
+       |                ^^^^^^^^^^^^^^^^^^^^^^^^^
+  hint: write {id} there, as in the contract, and give the value in the step: path: { id: order.id }
+
+testdata/_messages/operations-syntax.soyyo:10:8: error: `orders/get-one` needs quotes, because it is not a simple name  [contract.needs_quotes]
+    10 |   shop.orders/get-one { url: base }
+       |        ^^^^^^
+  hint: write shop."orders/get-one"
+
+2 errors

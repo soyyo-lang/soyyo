@@ -7,6 +7,7 @@
 - `use "schemas/pedido.json" as pedido` traz um JSON Schema como forma: `pedido` é o esquema inteiro, e `pedido.Item`, uma definição. Vale em `expect`, `is`, `&` e `fake`, com `$ref` para o mesmo arquivo e para outros. A falha e os erros apontam a linha do esquema, inclusive nas regras com condição (`if`, `dependentRequired`), em `oneOf`, `uniqueItems`, `multipleOf` e nos objetos de nomes livres. `soyyo check` avisa o que não será conferido, como `unevaluatedProperties` e regex com `(?!…)`, e as definições com erro que nenhum teste usa. Versões 4 a 2020-12
 - `use "openapi.yaml" as api` traz os esquemas de um contrato OpenAPI (3.0 a 3.2) ou Swagger 2.0 como formas: `api.Order`. Entende `nullable`, `discriminator` e `format: int32`, e esconde como `secret` os campos com `format: password`
 - As operações de um contrato OpenAPI 3 viram passos, pelo `operationId`: `api.getOrder { url: base, path: { id: 7 } }`. O método e o caminho vêm do contrato, e a resposta é sempre conferida com ele: um status que ele não prevê, outro `content-type` ou um corpo que não se encaixa é uma falha, mesmo sem `expect`. `soyyo check` aponta nomes errados e valores que faltam em `path` e `query` sem chamar a API. Exemplo `21-openapi-operations`
+- Uma operação também pode ser chamada pelo método e pelo caminho, como estão no contrato: `api."GET /orders/{id}" { url: base, path: { id: 7 } }`. Serve para contratos sem `operationId` ou com nomes que têm outros caracteres, que também valem entre aspas: `api."repos/get"`. Se o caminho não existir, o erro sugere o mais próximo, mesmo com outro nome entre chaves, com o valor já no lugar ou com o prefixo de `servers`
 - Esquemas e contratos também podem ser em YAML, com os erros na linha do arquivo original
 - Editores: sugestões, ajuda e "ir até a definição" para o que vem de um JSON Schema ou de um contrato. Renomear um nome dele é recusado, com o motivo, e mover o arquivo corrige os `use`
 - Editores: depois de `api.`, as operações do contrato, com o passo pronto; em `path` e `query`, os nomes que ele declara; e em `r.body.`, os campos da resposta que ele promete, sem precisar de `expect`
@@ -20,6 +21,7 @@
 **Correções:**
 
 - A lista dos passos mais lentos mostra o nome real do caso mais lento de um `for`, com o que varia em destaque, e não `${campo}`. Na comparação com `--baseline` e nas tabelas do HTML, que somam os casos, aparece `<campo>`. O nome guardado no JSON não muda
+- Os erros sublinham o texto entre aspas inteiro, e não só a primeira aspa
 - Cores do terminal mais legíveis em fundo claro e escuro: a resposta de um passo que falhou, as dicas e o comando para repetir usam a cor normal do texto, e o nome da suite fica mais discreto
 - Editores: em um arquivo com componentes, a ajuda nas opções de `suite` dava erro
 - Editores: depois de `...`, como em `[...Pedido]`, voltam as sugestões, a ajuda e o "ir até a definição"

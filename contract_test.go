@@ -129,6 +129,7 @@ func TestContractAnswers(t *testing.T) {
 func TestContractRequests(t *testing.T) {
 	for step, want := range map[string]string{
 		`api.getThing { url: "${base}/v1/", path: { id: 7, "account-id": "a/b c" } }`:                                          "GET /v1/things/7/a%2Fb%20c ",
+		`api."GET /things/{id}/{account-id}" { url: base, path: { id: 7, "account-id": "a" } }`:                                "GET /things/7/a ",
 		`api.getThing { url: base, path.id: 7, path."account-id": "é" }`:                                                       "GET /things/7/%C3%A9 ",
 		`api.getThing { url: base, path: { id: 1, "account-id": 2 }, query: { fields: ["id", "kind"], tag: ["x", "y"] } }`:     "GET /things/1/2?fields=id%2Ckind&tag=x&tag=y ",
 		`api.addThing { url: base, body: { id: 1 }, expect { status: 200 } }`:                                                  "POST /things application/vnd.shop+json",
@@ -157,6 +158,24 @@ func TestContractRequests(t *testing.T) {
 		if got := strings.Join(fails(r), "\n"); !strings.Contains(got, want) {
 			t.Errorf("%s\n deu %s, e devia ter %q", step, got, want)
 		}
+	}
+}
+
+// Um contrato sem operationId, ou com nomes que não servem no Soyyo: o caminho sempre vale.
+func TestContractByPath(t *testing.T) {
+	r, all := contractRun(t, `let r = api."GET /things/{id}/{account-id}" { url: base, path: { id: 7, "account-id": 2 } }
+ api."GET /things/{id}/{account-id}" "with a name" { url: base, path: { id: r.body.id, "account-id": 2 }, expect { status: 418 } }
+ api.getThing { url: base, path: { id: 1, "account-id": 2 } }`, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		io.WriteString(w, `{"id":1}`)
+	})
+	s := r.Suites[0].Scenarios[0].Steps
+	if s[0].Action != "api" || s[0].Name != "GET /things/7/2" || s[1].Name != "with a name" || !strings.Contains(all, "api with a name") {
+		t.Errorf("%+v\n%s", s, all)
+	}
+	r, all = contractRun(t, `api."GET /things/{id}/{account-id}" { url: base, path: { id: 7, "account-id": 2 } }`, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(302) })
+	if got := strings.Join(fails(r), ""); !strings.Contains(got, "302 for `api.\"GET /things/{id}/{account-id}\"`") {
+		t.Error(got, all)
 	}
 }
 

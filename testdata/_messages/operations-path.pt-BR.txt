@@ -1,0 +1,71 @@
+testdata/_messages/operations-path.soyyo:8:8: erro: `schemas/shop.yaml` não tem a operação `GET /orders/{orderId}`  [contract.no_operation]
+     8 |   shop."GET /orders/{orderId}" { url: base, path: { orderId: id } }
+       |        ^^^^^^^^^^^^^^^^^^^^^^^
+  dica: você quis dizer `shop."GET /orders/{id}"`?
+
+testdata/_messages/operations-path.soyyo:9:8: erro: `schemas/shop.yaml` não tem a operação `GET /orders/7`  [contract.no_operation]
+     9 |   shop."GET /orders/7" { url: base }
+       |        ^^^^^^^^^^^^^^^
+  dica: você quis dizer `shop."GET /orders/{id}"`?
+
+testdata/_messages/operations-path.soyyo:10:8: erro: `schemas/shop.yaml` não tem a operação `GET /v1/orders`  [contract.no_operation]
+    10 |   shop."GET /v1/orders" { url: base }
+       |        ^^^^^^^^^^^^^^^^
+  dica: você quis dizer `shop."GET /orders"`?; /v1 vai no fim de url
+
+testdata/_messages/operations-path.soyyo:11:8: erro: `schemas/shop.yaml` não tem a operação `get /orders`  [contract.no_operation]
+    11 |   shop."get /orders" { url: base }
+       |        ^^^^^^^^^^^^^
+  dica: você quis dizer `shop."GET /orders"`?
+
+testdata/_messages/operations-path.soyyo:12:8: erro: `schemas/shop.yaml` não tem a operação `GET /ordres`  [contract.no_operation]
+    12 |   shop."GET /ordres" { url: base }
+       |        ^^^^^^^^^^^^^
+  dica: você quis dizer `shop."GET /orders"`?
+
+testdata/_messages/operations-path.soyyo:13:8: erro: `/orders` não tem PUT; ele tem: GET, POST  [contract.no_method]
+    13 |   shop."PUT /orders" { url: base }
+       |        ^^^^^^^^^^^^^
+  dica: por exemplo: shop."GET /orders"
+
+testdata/_messages/operations-path.soyyo:14:8: erro: `schemas/shop.yaml` não tem a operação `/orders`  [contract.no_operation]
+    14 |   shop."/orders" { url: base }
+       |        ^^^^^^^^^
+  dica: ele tem: shop."GET /orders", shop."POST /orders"
+
+testdata/_messages/operations-path.soyyo:15:8: erro: `schemas/shop.yaml` não tem a operação `/a`  [contract.no_operation]
+    15 |   shop."/a" { url: base }
+       |        ^^^^
+  dica: você quis dizer `shop."GET /a"`?
+
+testdata/_messages/operations-path.soyyo:16:8: erro: `schemas/shop.yaml` não tem a operação `GET /customers`  [contract.no_operation]
+    16 |   shop."GET /customers" { url: base }
+       |        ^^^^^^^^^^^^^^^^
+  dica: ele tem: shop."GET /orders", shop."POST /orders", shop."GET /orders/{id}", shop."DELETE /orders/{id}", shop."POST /orders/:id/pay", shop."GET /a", shop."GET /b"
+
+testdata/_messages/operations-path.soyyo:17:8: erro: `schemas/shop.yaml` não tem a operação `create order`  [contract.no_operation]
+    17 |   shop."create order" { url: base }
+       |        ^^^^^^^^^^^^^^
+  dica: você quis dizer `shop.createOrder`?
+
+testdata/_messages/operations-path.soyyo:18:3: erro: `shop."GET /orders/{id}"` precisa de `id`, que faz parte de /orders/{id}  [contract.no_path]
+    18 |   shop."GET /orders/{id}" { url: base }
+       |   ^^^^
+  dica: escreva: path: { id: 7 }
+
+testdata/_messages/operations-path.soyyo:26:41: erro: não existe a ação `order."GET /orders"`  [action.unknown]
+    26 | scenario "a schema is not a contract" { order."GET /orders" { url: base } }
+       |                                         ^^^^^
+  dica: disponíveis: exec, grpc, http, kafka, mongo, rabbitmq, redis, sleep, sql, tcp
+
+testdata/_messages/operations-path.soyyo:28:45: erro: `shop."GET /orders"` é uma operação, então precisa ser chamada como passo  [contract.op_as_value]
+    28 | scenario "a path is not a value" { log shop."GET /orders" }
+       |                                             ^^^^^^^^^^^^^
+  dica: escreva shop."GET /orders" { url: base }, ou let resultado = shop."GET /orders" { url: base }
+
+testdata/_messages/schemas/shop.yaml:16:20: aviso: `id` está em /orders/{id}, mas não nos parâmetros da operação  [contract.undeclared]
+    16 |       operationId: getOrder
+       |                    ^^^^^^^^
+  dica: funciona, mas o contrato está incompleto: declare com in: path
+
+13 erros

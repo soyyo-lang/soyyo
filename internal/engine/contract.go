@@ -40,7 +40,7 @@ func (o *operation) run(ctx context.Context, c *callCtx, f *Object) (*Object, er
 
 // request monta os campos de um http. where é o caminho preenchido.
 func (o *operation) request(f *Object) (g *Object, where string, err error) {
-	name := o.mod.File.Name + "." + o.ID
+	name := lang.Dotted([]string{o.mod.File.Name, o.ID})
 	base, err := strField(f, "url")
 	if err != nil {
 		return nil, "", err
@@ -179,7 +179,7 @@ func (o *operation) check(out *Object, hidden bool) (fs []Failure, checks int) {
 		for _, x := range o.Responses {
 			l = append(l, x.Status)
 		}
-		x := i18n.E("contract.status", "name", o.mod.File.Name+"."+o.ID, "status", status, "statuses", strings.Join(l, ", "), "at", filepath.ToSlash(o.Pos.File)+":"+strconv.Itoa(o.Pos.Line))
+		x := i18n.E("contract.status", "name", lang.Dotted([]string{o.mod.File.Name, o.ID}), "status", status, "statuses", strings.Join(l, ", "), "at", filepath.ToSlash(o.Pos.File)+":"+strconv.Itoa(o.Pos.Line))
 		return []Failure{{Kind: "assertion", Code: x.Code, Message: x.Text, Hint: x.Hint, File: o.Pos.File, Line: o.Pos.Line}}, 1
 	}
 	if len(r.Media) == 0 || o.Method == "HEAD" || status == 204 || status == 304 {

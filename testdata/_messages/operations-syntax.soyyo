@@ -1,0 +1,11 @@
+use "schemas/shop.yaml" as shop
+
+let base = "http://localhost:8080"
+
+scenario "a value in the path" {
+  let r = shop."GET /orders/${order.id}" { url: base }
+}
+
+scenario "a name with a slash" {
+  shop.orders/get-one { url: base }
+}

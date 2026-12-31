@@ -463,6 +463,7 @@ scenario "cria e lê um pedido" {
 }
 ```
 
+- Sem um `operationId`, ou se preferir, use o método e o caminho, exatamente como estão no contrato: `api."GET /orders/{id}" { url: base, path: { id: 7 } }`. Um `operationId` que não é um nome simples também vai entre aspas, como em `api."orders/get"`.
 - `url` é o endereço da API, sem o caminho. Se o contrato tem um prefixo em `servers`, como `/v1`, inclua: `url: "${base}/v1"`.
 - `path` tem os valores que ficam entre chaves no caminho, e `query` só aceita o que o contrato declara. `soyyo check` aponta um nome errado, ou um valor que falta em `path`, sem chamar a API.
 - Os outros campos são os de `http`: `body`, `headers`, `auth`, `expect`, `eventually` e assim por diante. O resultado também é igual: `criado.body.id`, `criado.status`.

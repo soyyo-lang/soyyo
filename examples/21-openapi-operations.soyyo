@@ -29,3 +29,9 @@ scenario "creates, reads and deletes an order" {
 scenario "explains what is missing" {
   shop.createOrder { url: api.base, auth: auth, body: {}, expect { status: 422 } }
 }
+
+# Without an operationId, or when its name has other characters, use the method and the path, as they are in the contract.
+scenario "calls by the path" {
+  shop."GET /orders" { url: api.base, auth: auth }
+  shop."GET /orders/{id}" { url: api.base, auth: auth, path: { id: 999999 }, expect { status: 404 } }
+}

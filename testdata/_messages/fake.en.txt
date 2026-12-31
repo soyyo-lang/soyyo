@@ -15,7 +15,7 @@ testdata/_messages/fake.soyyo:8:28: error: the shape has no field `age`  [fake.u
 
 testdata/_messages/fake.soyyo:9:26: error: argument 2 of fake has to be an object, not a text  [function.argument]
      9 |   let d = fake(Customer, "Ana")
-       |                          ^
+       |                          ^^^^^
   hint: usage: fake(shape, { field: value }?) creates a value that the shape accepts; the second argument sets fields, and `absent` removes one
 
 testdata/_messages/fake.soyyo:10:11: error: wrong arguments for one_of  [function.usage]

@@ -55,15 +55,21 @@ func (s *Schema) Root(name string) About {
 	return about(name, s.root.pos(), s.root)
 }
 
-// Ops são as operações do contrato que dá para chamar pelo nome, sem os parâmetros.
+// Ops são as operações do contrato, sem os parâmetros. ID é o nome mais curto que serve para chamar cada uma.
 func (s *Schema) Ops() (out []*Operation) {
 	if s.root.doc.api == "2.0" {
 		return nil
 	}
-	for _, o := range s.reader().operations(s.root.doc) {
-		if identRE.MatchString(o.id) {
-			out = append(out, &Operation{ID: o.id, Method: o.method, Path: o.path, Pos: o.at, Doc: o.doc()})
+	all, times := s.reader().operations(s.root.doc), map[string]int{}
+	for _, o := range all {
+		times[o.id]++
+	}
+	for _, o := range all {
+		x := &Operation{ID: o.id, Method: o.method, Path: o.path, Pos: o.at, Doc: o.doc()}
+		if !identRE.MatchString(o.id) || times[o.id] > 1 {
+			x.ID = o.route()
 		}
+		out = append(out, x)
 	}
 	return
 }
@@ -72,10 +78,11 @@ func (s *Schema) Ops() (out []*Operation) {
 func (s *Schema) Op(id string) *Operation {
 	t := s.reader()
 	for _, o := range t.operations(s.root.doc) {
-		if o.id != id || s.root.doc.api == "2.0" {
+		at, ok := o.called(id)
+		if !ok || s.root.doc.api == "2.0" {
 			continue
 		}
-		out := &Operation{ID: o.id, Method: o.method, Path: o.path, Pos: o.at, Doc: o.doc(), Params: t.params(o)}
+		out := &Operation{ID: id, Method: o.method, Path: o.path, Pos: at, Doc: o.doc(), Params: t.params(o)}
 		if _, ok := o.node.get("requestBody"); ok {
 			out.BodyType = "body"
 		}

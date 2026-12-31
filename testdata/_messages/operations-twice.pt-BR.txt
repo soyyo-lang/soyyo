@@ -1,7 +1,7 @@
 testdata/_messages/schemas/shop.yaml:27:29: erro: o operationId `same` aparece duas vezes no contrato, e o primeiro está na linha 26  [contract.twice]
     27 |   /b: { get: { operationId: same, responses: { "204": { description: ok } } } }
        |                             ^^^^
-  dica: dê outro nome a um deles
+  dica: dê outro nome a um deles, ou chame pelo caminho, como em shop."GET /a"
     usado em testdata/_messages/operations-twice.soyyo:3, por shop.same
 
 1 erro

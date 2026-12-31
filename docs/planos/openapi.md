@@ -116,7 +116,9 @@ Cuidados na conversão:
 
 **Primeira entrega:** passo pelo `operationId`, com `url`, `path` e `query`; conferência da resposta; editor; `http.route` e agrupamento pela rota do contrato; guia, receita e exemplo. São os itens 1, 2, 3 e 9 da ordem do trabalho, e parte do 8 e do 10.
 
-**Falta:** nome entre aspas, `.request` e `.response`, dicas sobre o pedido, o `servers` e a autenticação, Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false` e a lição no site.
+**Segunda entrega:** nome entre aspas, `api."GET /orders/{id}"` e `api."repos/get"`: parser, tree-sitter, editor, guia e exemplo. O TextMate e o formatador já aceitavam. É o item 5.
+
+**Falta:** `.request` e `.response`, dicas sobre o pedido, o `servers` e a autenticação, Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false` e a lição no site.
 
 ## O que é um passo de operação
 

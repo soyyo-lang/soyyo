@@ -25,7 +25,7 @@ testdata/_messages/modules.soyyo:10:11: erro: `shop` é um módulo, não um valo
 
 testdata/_messages/modules.soyyo:11:7: aviso: ${...} não é substituído dentro de aspas simples  [string.raw_interpolation]
     11 |   log '${t}'
-       |       ^
+       |       ^^^^^^
   dica: use aspas duplas se quiser o valor aqui
 
 testdata/_messages/modules.soyyo:12:3: erro: `return` só funciona dentro de um componente  [return.outside]

@@ -70,7 +70,7 @@ testdata/_messages/typos.soyyo:20:29: erro: o argumento 1 de exact precisa ser u
 
 testdata/_messages/typos.soyyo:21:21: erro: o argumento 1 de random_string precisa ser um inteiro, não um texto  [function.argument]
     21 |   log random_string("8")
-       |                     ^
+       |                     ^^^
   dica: uso: random_string(n) letras minúsculas e dígitos
 
 testdata/_messages/typos.soyyo:22:7: erro: argumentos errados para upper  [function.usage]

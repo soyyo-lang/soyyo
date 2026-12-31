@@ -29,6 +29,7 @@
 ((field_path . (identifier) @keyword) (#any-of? @keyword "expect" "perf"))
 
 (action (identifier) @function)
+(action (string) @function)
 ((action . (identifier) @keyword .) (#eq? @keyword "perf"))
 (call function: (identifier) @function)
 (component name: (identifier) @function)

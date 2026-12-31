@@ -361,7 +361,7 @@ func render(w io.Writer, probs []lang.Problem, errColor func(code, s string) str
 	return errs
 }
 
-var tokenRE = regexp.MustCompile(`^[\p{L}\p{N}_]+`)
+var tokenRE = regexp.MustCompile(`^(?:[\p{L}\p{N}_]+|"[^"]*"|'[^']*')`)
 
 func countErr(ps []lang.Problem) (n int) {
 	for _, p := range ps {

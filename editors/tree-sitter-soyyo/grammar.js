@@ -51,7 +51,8 @@ module.exports = grammar({
           ),
         ),
       ),
-    action: ($) => seq($.identifier, repeat(seq('.', $.identifier))),
+    // O nome entre aspas é o de uma operação: api."GET /orders/{id}".
+    action: ($) => seq($.identifier, repeat(seq('.', $.identifier)), optional(seq('.', $.string))),
 
     object: ($) => bracedList($.field),
     field: ($) =>

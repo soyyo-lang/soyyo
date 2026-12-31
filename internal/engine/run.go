@@ -963,7 +963,7 @@ func (x *run) step(st *lang.Step, env *Env, n *node) (any, error) {
 		err = fail(st.Pos, "for.not_list", "type", kind(l))
 	}
 	if err != nil {
-		n.add(&Step{Action: strings.Join(st.Action, "."), Name: "for", Key: "for", Phase: x.phase, File: st.File, Line: st.Line, Status: Errored, Start: time.Now(), Failures: []Failure{toFailure(st.Pos, err)}})
+		n.add(&Step{Action: lang.Dotted(st.Action), Name: "for", Key: "for", Phase: x.phase, File: st.File, Line: st.Line, Status: Errored, Start: time.Now(), Failures: []Failure{toFailure(st.Pos, err)}})
 		return nil, errStop
 	}
 	out := []any{}
@@ -1026,11 +1026,14 @@ func stepLabel(st *lang.Step, fields *Object) (name, key string) {
 
 func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 	env = env.with(env.dice.fork()) // o número de tentativas não muda o que vem depois
-	act := strings.Join(st.Action, ".")
+	act := lang.Dotted(st.Action)
 	s := &Step{Action: act, Phase: x.phase, File: st.File, Line: st.Line, Start: time.Now(), SpanID: hexID(8), Status: Passed}
 	op := operationOf(env.mod, st.Action)
 	s.Name, s.Key = stepLabel(st, nil)
 	if op != nil {
+		if op.ID == op.Method+" "+op.Path { // o nome do passo já diz
+			s.Action = st.Action[0]
+		}
 		if s.Name = op.Method + " " + op.Path; st.Desc == nil {
 			s.Key = s.Name
 		}

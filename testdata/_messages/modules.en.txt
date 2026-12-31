@@ -25,7 +25,7 @@ testdata/_messages/modules.soyyo:10:11: error: `shop` is a module, not a value  
 
 testdata/_messages/modules.soyyo:11:7: warning: ${...} is not replaced inside single quotes  [string.raw_interpolation]
     11 |   log '${t}'
-       |       ^
+       |       ^^^^^^
   hint: use double quotes if you want the value here
 
 testdata/_messages/modules.soyyo:12:3: error: `return` only works inside a component  [return.outside]

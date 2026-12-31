@@ -1,6 +1,6 @@
 testdata/_messages/syntax.soyyo:4:14: erro: esperava `:` depois de `get`, encontrei `"http://localhost"`  [syntax.missing_colon]
      4 |   http { get "http://localhost" }
-       |              ^
+       |              ^^^^^^^^^^^^^^^^^^
   dica: escreva get: "http://localhost"
 
 testdata/_messages/syntax.soyyo:5:3: erro: `total = ...` precisa de let  [syntax.assign_without_let]

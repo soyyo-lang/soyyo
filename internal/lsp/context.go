@@ -52,8 +52,8 @@ func asStep(s []lang.Token) []string {
 	}
 	p := []string{s[0].Text}
 	i := 1
-	for i+1 < len(s) && isOp(s[i], ".") && isID(s[i+1]) {
-		p = append(p, s[i+1].Text)
+	for i+1 < len(s) && isOp(s[i], ".") && (isID(s[i+1]) || s[i+1].Kind == lang.STRING) {
+		p = append(p, strings.Trim(s[i+1].Text, `"'`))
 		i += 2
 	}
 	if i == len(s) || s[i].Kind == lang.STRING || isID(s[i], "for") || isOp(s[i], "}") {
@@ -329,6 +329,16 @@ func steps(s string) (o []string) {
 
 var wordRE = regexp.MustCompile(`^[\p{L}\p{N}_]+`)
 var lineForRE = regexp.MustCompile(`for\s+([\p{L}_][\p{L}\p{N}_]*)\s+in\b`)
+
+// quoted é o módulo antes de um nome entre aspas, como em api."GET /ord|ers", e onde o nome começa. O ponto precisa ser um passo.
+func (p *point) quoted(src string, off int) (mod string, from int) {
+	st := afterLet(p.top().stmt)
+	from = strings.LastIndexAny(src[:off], "\"'\n") + 1
+	if !p.inStr || p.top().kind != "body" || from == 0 || src[from-1] == '\n' || len(st) != 2 || !isID(st[0]) || !isOp(st[1], ".") {
+		return "", 0
+	}
+	return st[0].Text, from
+}
 
 // at analisa a posição off. Com whole, a palavra vai até o fim (hover); sem, até o cursor (completar).
 func at(src string, off int, whole bool) *point {

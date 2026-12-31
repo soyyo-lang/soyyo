@@ -614,7 +614,7 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 	if w := FindField(st.Fields, "while"); w != nil && FindField(st.Fields, "eventually") == nil {
 		c.err(w.Pos, "while.no_limit")
 	}
-	name := strings.Join(st.Action, ".")
+	name := Dotted(st.Action)
 	var allowed []string
 	given := func(n string) bool {
 		return slices.ContainsFunc(st.Fields, func(f *Field) bool { return f.Path[0] == n })
@@ -665,14 +665,10 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 		sort.Strings(opts)
 		for _, u := range c.f.Uses {
 			if len(st.Action) == 2 && u.As == st.Action[0] && u.Mod != nil && u.Mod.Contract() {
-				l := u.Mod.OpNames()
-				switch {
-				case slices.Contains(u.Mod.Members, st.Action[1]):
+				if slices.Contains(u.Mod.Members, st.Action[1]) {
 					c.err(st.Parts[1], "contract.schema_as_step", "name", name, "schema", st.Action[1])
-				case len(l) == 0:
-					c.err(st.Parts[1], "contract.no_names", "path", u.Path, "name", st.Action[1])
-				default:
-					c.err(st.Parts[1], "contract.no_operation", "path", u.Path, "name", st.Action[1], "names", list(firstOf(l, 20))).Closest(st.Action[1], l)
+				} else {
+					c.noOperation(st, u)
 				}
 				return nil
 			}
@@ -753,8 +749,8 @@ func (c *checker) expr(e Expr, s *scope) {
 							c.err(x.Pos, "module.component_as_value", "name", id.Name+"."+x.Name)
 							return
 						}
-						if sym.mod.Contract() && slices.ContainsFunc(sym.mod.ops, func(o operation) bool { return o.id == x.Name }) {
-							c.err(x.Pos, "contract.op_as_value", "name", id.Name+"."+x.Name)
+						if sym.mod.Contract() && slices.ContainsFunc(sym.mod.ops, func(o operation) bool { _, ok := o.called(x.Name); return ok }) {
+							c.err(x.Pos, "contract.op_as_value", "name", Dotted([]string{id.Name, x.Name}))
 							return
 						}
 						all := slices.Clone(opts)

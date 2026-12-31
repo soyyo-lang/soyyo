@@ -71,7 +71,7 @@ The LSP follows the language of the editor (`locale`). To choose one, set `SOYYO
 - completion by context: actions, components, fields, results of steps, variables, types, functions and paths in `use`; it works while the file is incomplete
 - in `fake(Order, { })`, `Order & { }` and `order is { }`, the fields that can go there; after `order.`, the fields that the value has, also in `r.body.` when the `expect` of the step describes the `body`
 - from a JSON Schema or an OpenAPI contract: names of definitions, fields, descriptions and the line where each one is; the errors in the test change as soon as the file of the schema changes
-- from the operations of an OpenAPI contract: after `api.`, each operation as a step ready to fill in; in `path` and `query`, the names that it declares; in `r.body.`, the fields of the answer
+- from the operations of an OpenAPI contract: after `api.`, each operation as a step ready to fill in, and after `api."`, the methods and paths; in `path` and `query`, the names that it declares; in `r.body.`, the fields of the answer
 - help on hover and go to definition, also across files
 - rename: variables, components, parameters, modules and fields, in every file of the open folder
 - quick fix for "did you mean", formatting and the list of symbols

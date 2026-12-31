@@ -15,7 +15,7 @@ testdata/_messages/fake.soyyo:8:28: erro: a forma não tem o campo `age`  [fake.
 
 testdata/_messages/fake.soyyo:9:26: erro: o argumento 2 de fake precisa ser um objeto, não um texto  [function.argument]
      9 |   let d = fake(Customer, "Ana")
-       |                          ^
+       |                          ^^^^^
   dica: uso: fake(forma, { campo: valor }?) cria um valor que a forma aceita; o segundo argumento fixa campos, e `absent` retira um
 
 testdata/_messages/fake.soyyo:10:11: erro: argumentos errados para one_of  [function.usage]

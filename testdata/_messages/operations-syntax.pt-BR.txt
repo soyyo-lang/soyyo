@@ -1,0 +1,11 @@
+testdata/_messages/operations-syntax.soyyo:6:16: erro: o caminho aqui é um nome do contrato, então não pode ter `${order.id}`  [contract.value_in_name]
+     6 |   let r = shop."GET /orders/${order.id}" { url: base }
+       |                ^^^^^^^^^^^^^^^^^^^^^^^^^
+  dica: escreva {id} ali, como no contrato, e dê o valor no passo: path: { id: order.id }
+
+testdata/_messages/operations-syntax.soyyo:10:8: erro: `orders/get-one` precisa de aspas, porque não é um nome simples  [contract.needs_quotes]
+    10 |   shop.orders/get-one { url: base }
+       |        ^^^^^^
+  dica: escreva shop."orders/get-one"
+
+2 erros

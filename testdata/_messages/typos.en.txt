@@ -70,7 +70,7 @@ testdata/_messages/typos.soyyo:20:29: error: argument 1 of exact has to be an ob
 
 testdata/_messages/typos.soyyo:21:21: error: argument 1 of random_string has to be an integer, not a text  [function.argument]
     21 |   log random_string("8")
-       |                     ^
+       |                     ^^^
   hint: usage: random_string(n) lowercase letters and digits
 
 testdata/_messages/typos.soyyo:22:7: error: wrong arguments for upper  [function.usage]

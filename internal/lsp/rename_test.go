@@ -169,20 +169,21 @@ const orderSchema = `{
 // O que vem do esquema não pode ser trocado só nos testes: eles passariam a conferir outro campo.
 func TestRenameSchema(t *testing.T) {
 	for src, want := range map[string]string{
-		"let o = fake(order, { i|d: 1 })\n":                                    "`id` comes from `order.json`",
-		"let o = fake(order)\nlet i = o.i|d\n":                                 "`id` comes",
-		"let o = fake(order.It|em)\n":                                          "`Item` comes",
-		"let o = fake(order, { paid|_at: \"x\" })\n":                           "`paid_at` comes",
-		"let o = fake(order, { customer: { na|me: \"x\" } })\n":                "`name` comes",
-		"let o = fake(order.Pay, { pi|x: \"x\" })\n":                           "`pix` comes",
-		"let o = fake(order).items\nlet s = o[0].sk|u\n":                       "`sku` comes",
-		"scenario \"a\" { api.change|Order { url: \"\", path: { id: 1 } } }\n": "`changeOrder` comes from `api.yaml`",
-		"scenario \"a\" { api.changeOrder { url: \"\", path: { i|d: 1 } } }\n": "`id` comes from `api.yaml`",
-		"scenario \"a\" { api.changeOrder { url: \"\", path.i|d: 1 } }\n":      "`id` comes from `api.yaml`",
-		"let P = order & { i|d: >5 }\n":                                        "`id` comes",
-		"let o = fake(ord|er)\n":                                               "",
-		"let o|o = fake(order)\n":                                              "",
-		"let o = fake(order)\nlet n = { id: 1, ot|her: o.id }\n":               "",
+		"let o = fake(order, { i|d: 1 })\n":                                             "`id` comes from `order.json`",
+		"let o = fake(order)\nlet i = o.i|d\n":                                          "`id` comes",
+		"let o = fake(order.It|em)\n":                                                   "`Item` comes",
+		"let o = fake(order, { paid|_at: \"x\" })\n":                                    "`paid_at` comes",
+		"let o = fake(order, { customer: { na|me: \"x\" } })\n":                         "`name` comes",
+		"let o = fake(order.Pay, { pi|x: \"x\" })\n":                                    "`pix` comes",
+		"let o = fake(order).items\nlet s = o[0].sk|u\n":                                "`sku` comes",
+		"scenario \"a\" { api.change|Order { url: \"\", path: { id: 1 } } }\n":          "`changeOrder` comes from `api.yaml`",
+		"scenario \"a\" { api.\"PUT /ord|ers/{id}\" { url: \"\", path: { id: 1 } } }\n": "`PUT /orders/{id}` comes from `api.yaml`",
+		"scenario \"a\" { api.changeOrder { url: \"\", path: { i|d: 1 } } }\n":          "`id` comes from `api.yaml`",
+		"scenario \"a\" { api.changeOrder { url: \"\", path.i|d: 1 } }\n":               "`id` comes from `api.yaml`",
+		"let P = order & { i|d: >5 }\n":                                                 "`id` comes",
+		"let o = fake(ord|er)\n":                                                        "",
+		"let o|o = fake(order)\n":                                                       "",
+		"let o = fake(order)\nlet n = { id: 1, ot|her: o.id }\n":                        "",
 	} {
 		s, dir := project(t, map[string]string{"order.json": orderSchema, "api.yaml": apiYAML})
 		src = "use \"order.json\" as order\nuse \"api.yaml\" as api\n" + src
@@ -342,6 +343,14 @@ func TestSchemaInEditor(t *testing.T) {
 		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.changeOrder { url: \"x\", path: { id: 1 } }\n  log r.|\n}\n", "status body headers", "id", "", ""},
 		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.changeOrder { url: \"x\", path: { id: 1 } }\n  log r.body.|\n}\n", "id note", "status", "", ""},
 		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.changeOrder { url: \"x\", path: { id: 1 } }\n  log r.body.i|d\n}\n", "id", "", "The number", "api.yaml:23:9"},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.\"|\"\n}\n", "PUT~/orders/{id}", "changeOrder Order", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.\"PUT /or|", "PUT~/orders/{id}", "changeOrder Order", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.\"PUT /or|ders/{id}\" { url: 1 }\n}\n", "PUT~/orders/{id}", "", "**PUT /orders/{id}**", "api.yaml:8:5"},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.\"PUT /orders/{id}\" { | }\n}\n", "url path query body", "get", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.\"PUT /orders/{id}\" \"x\" { path: { | } }\n}\n", "id", "dry", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.\"PUT /orders/{id}\" { url: \"x\", path: { id: 1 } }\n  log r.body.|\n}\n", "id note", "status", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.\"PUT /orders/{id}\" { url: \"x\", path: { id: 1 } }\n  log r.|\n}\n", "status body", "id", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  log api.\"|\"\n}\n", "", "PUT", "", ""},
 		{"let C = check_digits(string, { | })\n", "mod weights", "", "", ""},
 		{"let C = check_digits(string, { we|ights: [1] })\n", "weights", "", "check_digits", ""},
 		{"component c() {\n  do|c: \"x\"\n  return 1\n}\n", "doc", "", "doc", ""},
@@ -379,7 +388,7 @@ func TestSchemaInEditor(t *testing.T) {
 			got = append(got, y.Label)
 		}
 		for _, w := range strings.Fields(x.has) {
-			if !slices.Contains(got, w) {
+			if w = strings.ReplaceAll(w, "~", " "); !slices.Contains(got, w) {
 				t.Errorf("%q: faltou %s em %v", x.src, w, got)
 			}
 		}

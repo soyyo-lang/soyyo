@@ -1,0 +1,28 @@
+use "schemas/shop.yaml" as shop
+use "schemas/order.json" as order
+
+let base = "http://localhost:8080"
+let id = 7
+
+scenario "wrong paths" {
+  shop."GET /orders/{orderId}" { url: base, path: { orderId: id } }
+  shop."GET /orders/7" { url: base }
+  shop."GET /v1/orders" { url: base }
+  shop."get /orders" { url: base }
+  shop."GET /ordres" { url: base }
+  shop."PUT /orders" { url: base }
+  shop."/orders" { url: base }
+  shop."/a" { url: base }
+  shop."GET /customers" { url: base }
+  shop."create order" { url: base }
+  shop."GET /orders/{id}" { url: base }
+}
+
+scenario "right paths" {
+  let r = shop."GET /orders/{id}" "by the path" { url: base, path: { id: id } }
+  shop."GET /b" { url: base }
+}
+
+scenario "a schema is not a contract" { order."GET /orders" { url: base } }
+
+scenario "a path is not a value" { log shop."GET /orders" }

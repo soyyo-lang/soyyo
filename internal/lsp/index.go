@@ -471,7 +471,7 @@ func (x *index) step(st *lang.Step, e *env, f *lang.File) []*object {
 	}
 	x.eval(st.Desc, in)
 	k := x.called(st, e, f)
-	act := strings.Join(st.Action, ".")
+	act := lang.Dotted(st.Action)
 	var got []*object
 	op := lang.Called(f, st.Action)
 	if o := op; o != nil {

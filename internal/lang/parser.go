@@ -538,7 +538,7 @@ func (p *parser) atStep() bool {
 		return false
 	}
 	n := 1
-	for p.peek(n).Kind == OP && p.peek(n).Text == "." && p.peek(n+1).Kind == IDENT {
+	for p.peek(n).Kind == OP && p.peek(n).Text == "." && (p.peek(n+1).Kind == IDENT || p.peek(n+1).Kind == STRING) {
 		n += 2
 	}
 	t := p.peek(n)
@@ -557,7 +557,7 @@ func (p *parser) stmt() Stmt {
 		p.expect("=", "equals", "name", n.Text)
 		p.skipNL()
 		l := &Let{Pos: n.Pos, Name: n.Text}
-		if p.atStep() {
+		if p.bareName(); p.atStep() {
 			l.Step = p.step()
 		} else {
 			l.Val = p.expr()
@@ -595,6 +595,7 @@ func (p *parser) stmt() Stmt {
 		return &Log{Pos: t.Pos, Val: v, Src: p.srcFrom(st)}
 	}
 	if !p.atStep() {
+		p.bareName()
 		if d := Foreign(t.Pos, t.Text); d != nil {
 			panic(d)
 		}
@@ -603,11 +604,50 @@ func (p *parser) stmt() Stmt {
 	return p.step()
 }
 
+// opName lê o nome entre aspas de uma operação. Um valor dentro do caminho seria outro nome a cada execução: ele vai em path.
+func (p *parser) opName() string {
+	t := p.cur()
+	for _, x := range t.Parts {
+		if x.Expr != "" {
+			name := strings.TrimSpace(x.Expr)
+			if i := strings.LastIndexByte(name, '.'); i >= 0 {
+				name = name[i+1:]
+			}
+			if !identRE.MatchString(name) {
+				name = "id"
+			}
+			p.fail(t, "contract.value_in_name", "name", name, "value", strings.TrimSpace(x.Expr))
+		}
+	}
+	return p.plainStr("key")
+}
+
+// bareName acusa api.meta/root { ... }: um nome com barra, hífen ou ponto só vale entre aspas.
+func (p *parser) bareName() {
+	if p.cur().Kind != IDENT || p.peek(1).Text != "." || p.peek(2).Kind != IDENT {
+		return
+	}
+	n := 3
+	for p.peek(n).Kind == OP && contains([]string{"/", "-", "."}, p.peek(n).Text) && p.peek(n).Start == p.peek(n-1).End && p.peek(n+1).Start == p.peek(n).End && (p.peek(n+1).Kind == IDENT || p.peek(n+1).Kind == VALUE) {
+		n += 2
+	}
+	last := p.peek(n - 1)
+	if t := p.peek(n); n > 3 && t.Kind == OP && t.Text == "{" {
+		name := p.src[p.peek(2).Start:last.End]
+		panic(NewDiag(p.peek(2).Pos, "contract.needs_quotes", "module", p.cur().Text, "name", name))
+	}
+}
+
 func (p *parser) step() *Step {
 	t := p.ident("action")
 	s := &Step{Pos: t.Pos, Action: []string{t.Text}, Parts: []Pos{t.Pos}}
 	for p.accept(".") {
-		n := p.ident("component_name")
+		n := p.cur()
+		if n.Kind == STRING { // api."GET /orders/{id}"
+			s.Action, s.Parts = append(s.Action, p.opName()), append(s.Parts, n.Pos)
+			break
+		}
+		p.ident("component_name")
 		s.Action, s.Parts = append(s.Action, n.Text), append(s.Parts, n.Pos)
 	}
 	if p.cur().Kind == STRING {

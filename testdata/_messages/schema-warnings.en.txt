@@ -5,27 +5,27 @@ testdata/_messages/schema-warnings.soyyo:5:60: error: the module `loose` has no 
 
 testdata/_messages/schemas/loose.json:4:3: warning: `requried` is not a JSON Schema rule, so it does nothing  [schema.typo]
      4 |   "requried": ["id"],
-       |   ^
+       |   ^^^^^^^^^^
   hint: did you mean `required`?
 
 testdata/_messages/schemas/loose.json:5:3: warning: no field of `loose` is required, so {} passes  [schema.nothing_required]
      5 |   "properties": {
-       |   ^
+       |   ^^^^^^^^^^^^
   hint: list the ones that must exist: "required": [...]
 
 testdata/_messages/schemas/loose.json:7:63: warning: `unevaluatedItems` will not be checked (2 places)  [schema.unchecked]
      7 |     "tags": { "type": "array", "items": { "type": "string" }, "unevaluatedItems": false },
-       |                                                               ^
+       |                                                               ^^^^^^^^^^^^^^^^^^
   hint: everything else in the schema is; if this rule matters to the test, check it with check
 
 testdata/_messages/schemas/loose.json:9:18: warning: `oneOf` is only checked in part: at least one of the shapes has to match, but not that just one does (1 place)  [schema.one_of]
      9 |     "payment": { "oneOf": [{ "$ref": "#/$defs/Item" }, { "maxLength": 9 }] }
-       |                  ^
+       |                  ^^^^^^^
   hint: in most schemas that is enough; if two could match at once and that matters, check it with check
 
 testdata/_messages/schemas/loose.json:11:42: warning: `pattern` will not be checked (1 place)  [schema.unchecked]
     11 |   "$defs": { "Item": { "type": "string", "pattern": "^(?!x)" } }
-       |                                          ^
+       |                                          ^^^^^^^^^
   hint: everything else in the schema is; if this rule matters to the test, check it with check
 
 1 error

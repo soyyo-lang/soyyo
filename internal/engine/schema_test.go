@@ -515,7 +515,7 @@ func FuzzContract(f *testing.F) {
 	f.Add("openapi: 3.1.0\npaths: { '/a/{id}/:x': { $ref: '#/paths/~1b' }, /b: { get: { operationId: getOrder, parameters: [{ $ref: '#/x' }, 1], responses: { 2XX: { content: { '*/*': { schema: { writeOnly: true } } } }, default: { $ref: '#/paths' } } } } }", int64(404), "text/plain", "")
 	f.Fuzz(func(t *testing.T, src string, status int64, ct, id string) {
 		defer time.AfterFunc(5*time.Second, func() { panic("travou: " + strconv.Quote(src)) }).Stop()
-		test := "use \"s.yaml\" as s\nscenario \"x\" { s.getOrder { url: \"http://a\", path: { id: 1 }, query: { item: 1 }, expect { status: 200 } } }"
+		test := "use \"s.yaml\" as s\nscenario \"x\" { s.getOrder { url: \"http://a\", path: { id: 1 }, query: { item: 1 }, expect { status: 200 } }\n s.\"GET /orders/{id}\" { url: \"http://a\", path.id: 1 } }"
 		file, err := lang.LoadWith("t.soyyo", func(p string) ([]byte, error) {
 			if p == "t.soyyo" {
 				return []byte(test), nil
@@ -531,6 +531,9 @@ func FuzzContract(f *testing.F) {
 			return
 		}
 		o := operationOf(m, []string{"s", "getOrder"})
+		if o == nil {
+			o = operationOf(m, []string{"s", "GET /orders/{id}"})
+		}
 		if o == nil {
 			return
 		}

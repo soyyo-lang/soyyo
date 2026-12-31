@@ -1,6 +1,6 @@
 testdata/_messages/schema-data.soyyo:2:5: error: `schemas/data.json` is not a JSON Schema  [schema.not_a_schema]
      2 | use "schemas/data.json" as customer
-       |     ^
+       |     ^^^^^^^^^^^^^^^^^^^
   hint: to use the data in the file: let customer = json(file("schemas/data.json"))
 
 1 error
