@@ -95,7 +95,7 @@ func TestCodeAndCatalogAgree(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && slices.Contains([]string{"node_modules", ".git", "examples", "dist", "testdata", "target"}, d.Name()) {
+		if d.IsDir() && slices.Contains([]string{"node_modules", ".git", "examples", "dist", "testdata", "target", "grammars"}, d.Name()) { // em grammars, o Zed guarda uma cópia antiga do repositório
 			return filepath.SkipDir
 		}
 		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
