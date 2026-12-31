@@ -24,6 +24,11 @@ type About struct {
 	Optional bool
 }
 
+type schemaField struct {
+	node     node
+	optional bool
+}
+
 // OpenSchema devolve nil se o arquivo não puder ser lido.
 func OpenSchema(path string, read func(string) ([]byte, error)) *Schema {
 	src, err := read(path)
@@ -58,44 +63,15 @@ func (s *Schema) Def(name string) (About, bool) {
 	return About{}, false
 }
 
-// FieldsAt são os campos que fake(shape, { ... }) aceita no objeto em path.
-func FieldsAt(f *File, shape Expr, path []string) (out []About) {
-	l, _ := shapeFields(shape, f, nil, 0)
-	for _, k := range path {
-		var next []shapeField
-		for _, x := range l {
-			if x.name == k && x.val != nil {
-				more, _ := shapeFields(x.val, x.f, x.s, 0)
-				next = append(next, more...)
-			}
-		}
-		l = next
-	}
-	at := map[string]int{}
-	for _, x := range l {
-		a := About{Name: x.name, Pos: x.at.Parts[0], Shape: strings.TrimSpace(x.at.Src), Optional: x.at.Optional}
-		if n, ok := x.f.nodes[a.Pos]; ok {
-			a = about(x.name, a.Pos, n)
-			a.Optional = x.at.Optional
-		}
-		i, old := at[x.name]
-		if !old {
-			at[x.name] = len(out)
-			out = append(out, a)
-		} else if out[i].Doc == "" && a.Doc != "" || out[i].Shape == "" || out[i].Shape == "any" { // required em then não diz o que o campo é
-			out[i] = a
-		}
-	}
-	return
-}
-
 // AboutAt descreve o campo que está em uma posição de um esquema.
 func (f *File) AboutAt(p Pos, name string) (About, bool) {
-	n, ok := f.nodes[p]
+	x, ok := f.nodes[p]
 	if !ok {
 		return About{}, false
 	}
-	return about(name, p, n), true
+	a := about(name, p, x.node)
+	a.Optional = x.optional
+	return a, true
 }
 
 func about(name string, at Pos, n node) About {

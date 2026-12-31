@@ -30,8 +30,9 @@ type frame struct {
 	pend    []sym
 	keys    []string
 	stmt    []lang.Token
-	shape   []string // em fake(shape, { ... }): a forma, como em pedido.Item
-	at      []string // e o objeto dela em que o cursor está
+	shape   []string // com que valor este objeto combina, como pedido.Item em fake(pedido.Item, { ... }) e em pedido.Item & { ... }
+	at      []string // e em que parte dele o cursor está
+	field   string   // o campo do passo, como auth, ou a função, como check_digits
 }
 
 type scan struct {
@@ -108,28 +109,49 @@ func (f *frame) end() {
 func (f *frame) open(br string) *frame {
 	s := f.stmt
 	n := &frame{kind: "object", inShape: f.inShape || f.kind == "expect" || f.kind == "perf"}
+	after := lang.Token{}
+	if len(s) > 0 {
+		after = s[len(s)-1]
+	}
+	if br != "(" && (isID(after, "is") || isOp(after, "==", "!=", "&", "+")) {
+		n.shape = tail(s[:len(s)-1])
+	}
+	if isID(after, "is") || isOp(after, "&", "|") {
+		n.inShape = true
+	}
+	switch {
+	case br == "(" || f.shape == nil || n.shape != nil:
+	case f.kind == "paren" && len(s) == 0 && br == "{", f.kind == "list" && (len(s) == 0 || isOp(after, "...")):
+		n.shape, n.at = f.shape, f.at
+	case f.kind == "object" && len(s) == 2 && isOp(s[1], ":"):
+		n.shape, n.at = f.shape, append(slices.Clone(f.at), strings.Trim(s[0].Text, `"'`))
+	}
+	if br == "[" && n.shape != nil {
+		n.at = append(slices.Clone(n.at), "0")
+	}
 	if br == "(" || br == "[" {
 		n.kind = map[string]string{"(": "paren", "[": "list"}[br]
 		if br == "(" && f.kind == "top" && len(s) > 0 && isID(s[0], "component") {
 			n.kind = "params"
 		}
-		if br == "(" && len(s) > 0 && isID(s[len(s)-1], "fake") {
-			n.name = "fake"
+		if br == "(" && after.Kind == lang.IDENT {
+			n.name = after.Text
+			n.inShape = n.inShape || n.name == "fake"
 		}
 		return n
 	}
-	switch {
-	case f.shape == nil:
-	case f.kind == "paren" && len(s) == 0:
-		n.shape = f.shape
-	case f.kind == "object" && len(s) == 2 && isOp(s[1], ":"):
-		n.shape, n.at = f.shape, append(slices.Clone(f.at), strings.Trim(s[0].Text, `"'`))
+	if f.kind == "paren" && len(s) == 0 {
+		n.field = f.name
+	}
+	if f.kind == "step" && len(s) == 2 && isOp(s[1], ":") {
+		n.field, n.action = s[0].Text, f.action
 	}
 	switch f.kind {
 	case "top":
 		if len(s) == 0 {
 			break
 		}
+		n.inShape = n.inShape || s[0].Text == "let"
 		switch t := s[0].Text; t {
 		case "suite":
 			n.kind = "suite"
@@ -155,6 +177,19 @@ func (f *frame) open(br string) *frame {
 		}
 	}
 	return n
+}
+
+// tail é o nome com pontos no fim de uma instrução, como r.body em check r.body is.
+func tail(s []lang.Token) []string {
+	i := len(s)
+	for i > 0 && s[i-1].Kind == lang.IDENT && (i == len(s) || isOp(s[i], ".")) {
+		if i--; i > 0 && isOp(s[i-1], ".") {
+			i--
+			continue
+		}
+		return dots(s[i:])
+	}
+	return nil
 }
 
 // dots lê um nome com pontos, como pedido.Item. nil para qualquer outra coisa.
@@ -261,6 +296,7 @@ type point struct {
 	chain   []string // a.b.c até a palavra do cursor
 	idx     int      // qual parte está sob o cursor
 	start   int      // onde a palavra atual começa
+	first   int      // onde a primeira parte de chain termina
 	dotted  bool     // vem depois de um ponto que não faz parte de chain
 	inStr   bool     // dentro de aspas, fora de ${}
 	call    bool     // seguido de (
@@ -268,6 +304,26 @@ type point struct {
 }
 
 var chainRE = regexp.MustCompile(`[\p{L}_][\p{L}\p{N}_]*(\.[\p{L}\p{N}_]*)*$`)
+var indexedRE = regexp.MustCompile(`([\p{L}_][\p{L}\p{N}_]*)((?:\.[\p{L}\p{N}_]+)*\[[^\[\]\n]*\](?:\.[\p{L}\p{N}_]+|\[[^\[\]\n]*\])*)\.([\p{L}\p{N}_]*)$`)
+var stepRE = regexp.MustCompile(`\.([\p{L}\p{N}_]+)|\[([^\[\]\n]*)\]`)
+
+// steps separa .a[0]["e-mail"] em a, 0, e-mail. Um índice calculado vale como 0: os itens de uma lista são parecidos.
+func steps(s string) (o []string) {
+	for _, m := range stepRE.FindAllStringSubmatch(s, -1) {
+		k := strings.TrimSpace(m[2])
+		switch {
+		case m[1] != "":
+			k = m[1]
+		case len(k) > 1 && (k[0] == '"' || k[0] == '\''):
+			k = strings.Trim(k, `"'`)
+		default:
+			k = "0"
+		}
+		o = append(o, k)
+	}
+	return
+}
+
 var wordRE = regexp.MustCompile(`^[\p{L}\p{N}_]+`)
 var lineForRE = regexp.MustCompile(`for\s+([\p{L}_][\p{L}\p{N}_]*)\s+in\b`)
 
@@ -284,6 +340,15 @@ func at(src string, off int, whole bool) *point {
 		p.chain = strings.Split(c, ".")
 		p.idx = len(p.chain) - 1
 		p.start = end - len(p.chain[p.idx])
+	}
+	if m := indexedRE.FindStringSubmatchIndex(src[:end]); m != nil && (c == "" || m[2] < begin) { // itens[0].sku é como itens.0.sku
+		begin = m[2]
+		p.chain = append([]string{src[m[2]:m[3]]}, steps(src[m[4]:m[5]])...)
+		p.chain = append(p.chain, src[m[6]:m[7]])
+		p.idx, p.start = len(p.chain)-1, m[6]
+	}
+	if len(p.chain) > 0 {
+		p.first = begin + len(p.chain[0])
 	}
 	p.dotted = begin > 0 && src[begin-1] == '.' && !strings.HasSuffix(src[:begin], "...")
 	p.call = strings.HasPrefix(src[end:], "(")

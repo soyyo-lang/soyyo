@@ -57,25 +57,27 @@ func aboutMD(a lang.About) string {
 	return md
 }
 
-// shapeFields são os campos do segundo argumento de fake no ponto do cursor.
-func (s *server) shapeFields(d *doc, sc *scan) []lang.About {
-	f := sc.top()
-	if len(f.shape) == 0 || len(f.shape) > 2 {
+// given são os campos do valor com que o objeto do cursor combina: em pedido & { | }, os de pedido.
+func (s *server) given(d *doc, p *point) (out []lang.About) {
+	f := p.top()
+	if len(f.shape) == 0 || f.kind != "object" {
 		return nil
 	}
-	v := sc.find(f.shape[0])
-	if v == nil || !slices.ContainsFunc(sc.frames[0].vars, func(t sym) bool { return t.name == v.name && t.pos == v.pos }) { // de um cenário, a forma só existe ao rodar
+	v := p.find(f.shape[0])
+	if v == nil {
 		return nil
 	}
-	m := s.file(d.path)
-	if m == nil {
-		return nil
+	x, objs := s.follow(d, v, slices.Concat(f.shape[1:], f.at), p.start, p.start+len(wordRE.FindString(d.text[p.start:])))
+	seen := map[string]bool{}
+	for _, o := range objs {
+		for n, y := range o.fields {
+			if !seen[n] {
+				seen[n] = true
+				out = append(out, x.describe(y))
+			}
+		}
 	}
-	var e lang.Expr = &lang.Ident{Name: f.shape[0]}
-	if len(f.shape) == 2 {
-		e = &lang.Select{X: e, Name: f.shape[1]}
-	}
-	return lang.FieldsAt(m, e, f.at)
+	return
 }
 
 // data diz o que se sabe do valor antes do último ponto: em pedido.itens.0.sku, os objetos que pedido.itens.0 pode ser.
@@ -84,31 +86,30 @@ func (s *server) data(d *doc, p *point) (*index, []*object) {
 	if v == nil || p.idx < 1 || v.kind == "module" || v.kind == "plugin" {
 		return nil, nil
 	}
-	// Com o ponto ainda sem nada depois, o arquivo tem um erro: lê sem ele e, se não bastar, usa a última versão válida.
+	return s.follow(d, v, p.chain[1:p.idx], p.first, p.start+len(wordRE.FindString(d.text[p.start:])))
+}
+
+// follow acha os objetos que path, dentro da variável v, pode ser. O trecho [from, to) é o que a pessoa está escrevendo:
+// se o arquivo não puder ser lido com ele, lê sem ele e, se não bastar, usa a última versão válida.
+func (s *server) follow(d *doc, v *sym, way []string, from, to int) (*index, []*object) {
 	path := filepath.Clean(d.path)
-	from := p.start - len(strings.Join(p.chain[1:p.idx], "."))
-	if p.idx > 1 {
-		from--
+	texts := []string{d.text, d.text[:from] + d.text[to:]}
+	if f := s.good[path]; f != nil {
+		texts = append(texts, f.Src)
 	}
-	to := p.start + len(wordRE.FindString(d.text[p.start:]))
-	text := d.text[:from-1] + d.text[to:]
-	open := func() *index {
-		return newIndex([]string{path}, s.reg, func(q string) ([]byte, error) {
-			if filepath.Clean(q) == path {
-				return []byte(text), nil
-			}
-			return s.read(q)
-		})
+	i := slices.IndexFunc(texts, func(t string) bool {
+		_, err := lang.Parse(path, strings.ReplaceAll(t, "\r\n", "\n"))
+		return err == nil
+	})
+	if i < 0 {
+		return nil, nil
 	}
-	x := open()
-	if x.files[path] == nil {
-		f := s.file(d.path)
-		if f == nil {
-			return nil, nil
+	x := newIndex([]string{path}, s.reg, func(q string) ([]byte, error) {
+		if filepath.Clean(q) == path {
+			return []byte(texts[i]), nil
 		}
-		text = f.Src
-		x = open()
-	}
+		return s.read(q)
+	})
 	var b *bind
 	far := 0
 	for at, y := range x.binds { // na última versão válida, a linha pode ser outra
@@ -120,7 +121,18 @@ func (s *server) data(d *doc, p *point) (*index, []*object) {
 		return nil, nil
 	}
 	objs := b.val.objs
-	for _, k := range p.chain[1:p.idx] {
+	if b.mod != nil {
+		k := b.mod.Root
+		if len(way) > 0 && x.top(b.mod).vars[way[0]] != nil {
+			k, way = way[0], way[1:]
+		}
+		r := x.top(b.mod).vars[k]
+		if r == nil {
+			return nil, nil
+		}
+		objs = r.val.objs
+	}
+	for _, k := range way {
 		if number(k) {
 			objs = items(objs)
 			continue
@@ -138,6 +150,9 @@ func (s *server) data(d *doc, p *point) (*index, []*object) {
 
 // component resolve `login` ou `auth.login` e diz em que arquivo está.
 func (s *server) component(d *doc, sc *scan, a []string) (*lang.Component, string) {
+	if len(a) == 0 {
+		return nil, ""
+	}
 	f, path := s.file(d.path), d.path
 	if len(a) == 2 {
 		v := sc.find(a[0])
@@ -189,8 +204,26 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 		meta(lang.SuiteMeta)
 	case "perf":
 		meta(lang.PerfFields)
+	case "body":
+		if f.name == "component" && len(f.stmt) == 0 {
+			meta([]string{"doc"})
+		}
 	case "expect":
 		return s.outputs(d, sc, f.action)
+	case "object":
+		if len(f.action) == 0 {
+			for _, k := range s.reg.Options[f.field] {
+				o = append(o, lang.FieldSpec{Name: k, Doc: s.reg.Funcs[f.field]})
+			}
+		} else if a := s.reg.Actions[strings.Join(f.action, ".")]; a != nil {
+			for _, x := range a.Fields {
+				if x.Name == f.field {
+					for _, k := range x.Keys {
+						o = append(o, lang.FieldSpec{Name: k, Doc: x.Doc})
+					}
+				}
+			}
+		}
 	case "step":
 		if a := s.reg.Actions[strings.Join(f.action, ".")]; a != nil {
 			o = append(o, a.Fields...)
@@ -282,7 +315,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 			}
 			return t
 		}
-		for _, x := range s.shapeFields(d, p.scan) {
+		for _, x := range s.given(d, p) {
 			if x.Name == w {
 				return &targetInfo{aboutMD(x), x.Pos.File, x.Pos}
 			}
@@ -291,6 +324,9 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 	}
 	if p.actionPos() {
 		if p.idx == 0 {
+			if f.name == "component" && w == "doc" {
+				return spec(s.fields(d, p.scan), "")
+			}
 			if t := kw(); t != nil && len(p.chain) == 1 {
 				return t
 			}
@@ -643,7 +679,7 @@ func (s *server) complete(d *doc, at0 position) any {
 			}
 			add(rank, x.Name, kField, x.Doc, "", ins)
 		}
-		for _, x := range s.shapeFields(d, p.scan) {
+		for _, x := range s.given(d, p) {
 			if !slices.Contains(f.keys, x.Name) {
 				add(1, key(x.Name), kField, "", aboutMD(x), key(x.Name)+": $0")
 			}
@@ -654,14 +690,36 @@ func (s *server) complete(d *doc, at0 position) any {
 		}
 	default:
 		if n := len(f.stmt); n > 0 && (f.kind == "body" || f.kind == "top") {
-			if last := f.stmt[n-1]; isID(last, "let", "var", "for", "plugin") || last.Kind == lang.STRING || isOp(last, "}") {
-				if last.Kind == lang.STRING {
-					add(1, "for", kKeyword, "", keywordDoc("for"), "for $1 in $0")
-				}
+			if last := f.stmt[n-1]; isID(last, "let", "var", "for", "plugin") {
 				break
 			}
 		}
+		if n := len(f.stmt); n > 0 && operand(f.stmt[n-1]) { // o valor terminou: só cabe algo que o continue
+			if len(f.stmt) == 1 && (f.kind == "object" || f.kind == "step" || f.kind == "expect" || f.kind == "suite" || f.kind == "perf") { // falta o :
+				break
+			}
+			step := f.kind == "body" && asStep(afterLet(f.stmt)) != nil
+			if f.kind == "top" && isID(f.stmt[0], "scenario") && f.stmt[n-1].Kind == lang.STRING {
+				step = true
+			}
+			if step && isOp(f.stmt[n-1], "}") {
+				break
+			}
+			if step {
+				add(1, "for", kKeyword, "", keywordDoc("for"), "for $1 in $0")
+			}
+			if f.kind == "body" && len(f.stmt) > 1 && isID(f.stmt[n-2], "for") || f.kind == "top" && n > 1 && isID(f.stmt[n-2], "for") {
+				add(1, "in", kKeyword, "", "", "")
+			} else if (f.kind != "top" || !isID(f.stmt[0], "scenario")) && (!step || isID(f.stmt[0], "let") && f.stmt[n-1].Kind == lang.IDENT) {
+				add(1, "is", kKeyword, "", keywordDoc("is"), "")
+				add(2, "in", kKeyword, "", keywordDoc("in"), "")
+			}
+			break
+		}
 		exprs(2)
+		if f.kind == "object" { // em { item: absent }, para usar depois em um fake
+			add(3, "absent", kType, s.reg.Types["absent"], "", "")
+		}
 		if f.inShape || f.kind == "expect" || f.kind == "top" || len(f.stmt) > 0 && isOp(f.stmt[len(f.stmt)-1], "is", "&", "|") || slices.ContainsFunc(f.stmt, func(t lang.Token) bool { return isID(t, "is") }) {
 			for n, x := range s.reg.Types {
 				add(1, n, kType, x, "", "")
@@ -669,6 +727,17 @@ func (s *server) complete(d *doc, at0 position) any {
 		}
 	}
 	return done()
+}
+
+// operand diz se um valor pode terminar aqui, como em check r |.
+func operand(t lang.Token) bool {
+	switch t.Kind {
+	case lang.IDENT:
+		return !isID(t, "check", "log", "return", "is", "in", "let", "var", "for")
+	case lang.OP:
+		return t.Text == "}" // também marca o fim de ( ) e [ ]
+	}
+	return t.Kind != lang.EOF && t.Kind != lang.NL && t.Kind != lang.COMMENT
 }
 
 // key é um nome de campo como se escreve: com aspas quando precisa.

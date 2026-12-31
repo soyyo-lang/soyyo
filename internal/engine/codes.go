@@ -183,9 +183,8 @@ func newDigits(x any, o *Object) (any, error) {
 			}
 			c.luhn = true
 		default:
-			opts := []string{"mod", "digits", "weights", "sum"}
-			e := i18n.E("check_digits.unknown", "field", k, "fields", strings.Join(opts, ", "))
-			if n := lang.Nearest(k, opts); n != "" {
+			e := i18n.E("check_digits.unknown", "field", k, "fields", strings.Join(digitsOptions, ", "))
+			if n := lang.Nearest(k, digitsOptions); n != "" {
 				e.Hint = i18n.T("did_you_mean", "name", n)
 			}
 			return nil, e
@@ -196,6 +195,8 @@ func newDigits(x any, o *Object) (any, error) {
 	}
 	return c, nil
 }
+
+var digitsOptions = []string{"mod", "digits", "weights", "sum"}
 
 func (c digitsC) String() string { return "check_digits(" + Repr(c.x) + ")" }
 

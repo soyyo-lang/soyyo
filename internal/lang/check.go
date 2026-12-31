@@ -12,8 +12,9 @@ import (
 
 // FieldSpec e ActionSpec descrevem uma ação. Servem ao verificador, à documentação e ao motor.
 type FieldSpec struct {
-	Name string `json:"name"`
-	Doc  string `json:"doc"`
+	Name string   `json:"name"`
+	Doc  string   `json:"doc"`
+	Keys []string `json:"keys,omitempty"` // o que vai dentro do objeto, quando é sempre igual
 }
 
 type ActionSpec struct {
@@ -30,6 +31,7 @@ type Registry struct {
 	Funcs   map[string]string
 	Sigs    map[string]string // argumentos: s texto, i inteiro, l lista, o objeto, a qualquer um
 	Types   map[string]string
+	Options map[string][]string // o que vai no objeto de opções de uma função
 }
 
 var (
@@ -158,7 +160,6 @@ func (c *checker) known(set *Object, shape Expr, f *File, s *scope) {
 
 type shapeField struct {
 	name string
-	at   *Field
 	val  Expr // nil quando veio de um caminho, como a.b
 	f    *File
 	s    *scope
@@ -181,7 +182,7 @@ func shapeFields(e Expr, f *File, s *scope, depth int) ([]shapeField, bool) {
 	case *Object:
 		var o []shapeField
 		for _, y := range x.Fields {
-			h := shapeField{y.Path[0], y, y.Val, f, s}
+			h := shapeField{y.Path[0], y.Val, f, s}
 			if len(y.Path) > 1 {
 				h.val = nil
 			}

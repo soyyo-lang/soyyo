@@ -69,7 +69,7 @@ The LSP follows the language of the editor (`locale`). To choose one, set `SOYYO
 
 - errors and warnings while you type, including those from imported modules that are not saved yet
 - completion by context: actions, components, fields, results of steps, variables, types, functions and paths in `use`; it works while the file is incomplete
-- in `fake(Order, { })`, the fields that the shape has; after `order.`, the fields that the value has, also in `r.body.` when the `expect` of the step describes the `body`
+- in `fake(Order, { })`, `Order & { }` and `order is { }`, the fields that can go there; after `order.`, the fields that the value has, also in `r.body.` when the `expect` of the step describes the `body`
 - from a JSON Schema: names of definitions, fields, descriptions and the line where each one is; the errors in the test change as soon as the file of the schema changes
 - help on hover and go to definition, also across files
 - rename: variables, components, parameters, modules and fields, in every file of the open folder

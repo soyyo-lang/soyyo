@@ -7,13 +7,15 @@
 - `use "schemas/pedido.json" as pedido` traz um JSON Schema como forma: `pedido` é o esquema inteiro, e `pedido.Item`, uma definição. Vale em `expect`, `is`, `&` e `fake`, com `$ref` para o mesmo arquivo e para outros. A falha e os erros apontam a linha do esquema, inclusive nas regras com condição (`if`, `dependentRequired`), em `oneOf`, `uniqueItems`, `multipleOf` e nos objetos de nomes livres. `soyyo check` avisa o que não será conferido, como `unevaluatedProperties` e regex com `(?!…)`, e as definições com erro que nenhum teste usa. Versões 4 a 2020-12, em JSON
 - Editores: sugestões, ajuda e "ir até a definição" para o que vem de um JSON Schema. Renomear um nome dele é recusado, com o motivo, e mover o arquivo corrige os `use`
 - Editores: dentro de `fake(Pedido, { })`, aparecem os campos que a forma tem
-- Editores: depois de `pedido.`, aparecem os campos do valor, em qualquer nível, com a ajuda e a definição de cada um. Vale para o que vem de `fake`, para os dados de um `for` e para `r.body.`, quando o `expect` do passo descreve o `body`
+- Editores: depois de `pedido.`, aparecem os campos do valor, em qualquer nível, com a ajuda e a definição de cada um. Vale para o que vem de `fake`, para os dados de um `for`, para um item de lista, como `itens[0].`, e para `r.body.`, quando o `expect` do passo descreve o `body`
+- Editores: em `r is { }`, `pedido & { }` e `pedido + { }`, aparecem os campos do valor ou da forma ao lado; em `auth`, `tls`, `properties` e nas opções de `check_digits`, os nomes que valem ali; e, depois de um valor, `is`, `in` ou `for`
 - Uma forma pode citar a si mesma, como em `let Categoria = { nome: string, filhas: [...Categoria] }`, para categorias, comentários, menus e pastas. Duas formas também podem citar uma à outra, em qualquer ordem. A falha mostra o caminho inteiro, `fake` para depois de poucos níveis, e `soyyo check` acusa uma forma que nunca terminaria
 - Um nome usado antes da sua definição diz em que linha ela está, em vez de "não foi definido"
 - Em `Endereco | null`, a falha mostra o campo errado dentro do endereço, e não a forma e o valor inteiros
 
 **Correções:**
 
+- Editores: em um arquivo com componentes, a ajuda nas opções de `suite` dava erro
 - Editores: depois de `...`, como em `[...Pedido]`, voltam as sugestões, a ajuda e o "ir até a definição"
 - `fake` podia travar em uma forma com muitas alternativas que se contradizem, como uma condição para cada valor de `type`. Agora descarta cedo as combinações que não servem e, se não achar um valor, dá erro. Nessas formas, uma semente guardada da versão anterior pode criar outros dados
 

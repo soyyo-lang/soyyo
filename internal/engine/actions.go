@@ -96,12 +96,15 @@ func init() {
 }
 
 // Registry descreve ações, funções e tipos no idioma atual, para o verificador, os editores e `soyyo docs`.
+var authFields = []string{"bearer", "basic"}
+
 func Registry() *lang.Registry {
-	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: map[string]string{}, Sigs: funcSigs, Types: map[string]string{}}
+	r := &lang.Registry{Actions: map[string]*lang.ActionSpec{}, Funcs: map[string]string{}, Sigs: funcSigs, Types: map[string]string{}, Options: map[string][]string{"check_digits": digitsOptions}}
+	keys := map[string][]string{"auth": authFields, "tls": tlsFields, "properties": rabbitProps}
 	for n, a := range actions {
 		s := &lang.ActionSpec{Name: n, Doc: i18n.T("action." + n + ".doc"), OneOf: a.oneOf, Example: a.example}
 		for _, f := range a.in {
-			s.Fields = append(s.Fields, lang.FieldSpec{Name: f, Doc: i18n.T("action." + n + ".in." + f)})
+			s.Fields = append(s.Fields, lang.FieldSpec{Name: f, Doc: i18n.T("action." + n + ".in." + f), Keys: keys[f]})
 		}
 		for _, f := range a.out {
 			s.Outputs = append(s.Outputs, lang.FieldSpec{Name: f, Doc: i18n.T("action." + n + ".out." + f)})
