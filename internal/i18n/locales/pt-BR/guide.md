@@ -288,7 +288,7 @@ Escreva a forma do resultado. Um valor exato é só a forma mais restrita.
 | `{ a: int }` | objeto com esses campos; campos extras são aceitos |
 | `{ a?: int }` | campo opcional |
 | `{ a: absent }` | o campo não pode existir |
-| `exact({ a: int })` | recusa campos extras |
+| `exact({ a: int })` | recusa campos extras, neste nível do objeto |
 | `[1, 2]` | exatamente esses itens |
 | `[...int]` | lista de qualquer tamanho, todos int |
 | `[1, ...]` | começa com 1 |
@@ -469,6 +469,7 @@ scenario "cria e lê um pedido" {
 - Os outros campos são os de `http`: `body`, `headers`, `auth`, `expect`, `eventually` e assim por diante. O resultado também é igual: `criado.body.id`, `criado.status`.
 - Um status que o contrato não prevê, outro `content-type` ou um corpo que não se encaixa é uma falha, mesmo sem `expect`. Um campo `writeOnly` na resposta também.
 - Um status de 400 para cima ainda precisa ser esperado, como em `http`: `expect { status: 404 }`. O corpo é então conferido com o que o contrato diz sobre o 404.
+- Campos que o contrato não cita são aceitos. Para recusá-los, use `exact`: `expect { body: exact(api.Order) }`. Ele só olha o primeiro nível; em uma lista, vai em cada item: `[...exact(api.Order)]`. Para recusá-los em todos os passos, ponha `additionalProperties: false` no contrato.
 - O pedido não é conferido, para você poder mandar um corpo errado de propósito. Para chamar algo que o contrato não tem, use `http`.
 - Se a API recusar um pedido que o teste esperava dar certo, a dica diz o que o contrato sabe: um campo obrigatório que não foi enviado, um tipo errado, a autenticação que falta em um 401 ou o prefixo de `servers` que o `url` não tem em um 404.
 

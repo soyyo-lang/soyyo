@@ -498,7 +498,7 @@ func (e *Env) call(fn string, a []any) (any, error) {
 			return nil, usage()
 		}
 		for i, c := range sig {
-			if exp := map[rune]string{'s': "string", 'i': "int", 'l': "list", 'o': "object"}[c]; exp != "" && typeName(a[i]) != exp {
+			if exp := map[rune]string{'s': "string", 'i': "int", 'l': "list", 'o': "object"}[c]; exp != "" && typeName(a[i]) != exp && !(fn == "exact" && describesObject(a[i])) {
 				return nil, i18n.E("function.argument", "n", i+1, "name", fn, "want", i18n.T("kind."+exp), "type", kind(a[i]), "usage", funcUsage(fn))
 			}
 		}
@@ -599,9 +599,12 @@ func (e *Env) call(fn string, a []any) (any, error) {
 		}
 		return nil, usage()
 	case "exact":
-		c := *a[0].(*Object)
-		c.Exact = true
-		return &c, nil
+		if o, ok := a[0].(*Object); ok {
+			c := *o
+			c.Exact = true
+			return &c, nil
+		}
+		return andC{a[0], onlyC{a[0]}}, nil // uma soma de formas, como api.Order & { status: "paid" }
 	case "upper":
 		return strings.ToUpper(str(0)), nil
 	case "lower":

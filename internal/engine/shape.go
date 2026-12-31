@@ -314,7 +314,12 @@ func (c cmpC) match(v any, at string, m *matcher) {
 
 type andC struct{ a, b any }
 
-func (c andC) String() string { return Repr(c.a) + " & " + Repr(c.b) }
+func (c andC) String() string {
+	if _, ok := c.b.(onlyC); ok {
+		return c.b.(onlyC).String()
+	}
+	return Repr(c.a) + " & " + Repr(c.b)
+}
 func (c andC) match(v any, at string, m *matcher) {
 	n := len(m.out)
 	m.match(c.a, v, at)

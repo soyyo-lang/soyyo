@@ -309,7 +309,7 @@
   "function.check_digits": "check_digits(shape, { mod, digits, weights }) in a shape, a text followed by its check digits",
   "function.len": "len(x) size; in a shape, len(>2) restricts the size",
   "function.contains": "contains(x, item) true/false; in a shape, contains(item)",
-  "function.exact": "exact({ ... }) refuses extra fields; in a list, one per item: [exact({ ... })]",
+  "function.exact": "exact({ ... }) refuses extra fields in the first level; in a list, one per item: [exact({ ... })]",
   "function.upper": "upper(text)",
   "function.lower": "lower(text)",
   "function.trim": "trim(text)",
