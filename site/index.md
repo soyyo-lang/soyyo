@@ -16,16 +16,24 @@ features:
     linkText: Test from the contract
   - title: Real services
     details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP and any command.
+    link: /reference/actions
+    linkText: All the actions
   - title: Test data from the same shape
     details: You describe a customer once. The shape creates the data that you send and checks the answer that comes back.
     link: /guide/fake-data
     linkText: Fake data
   - title: Mistakes found while you write
     details: The editor, soyyo check and your AI assistant point out the same wrong names and fields, with a hint for each. It is all in the same binary.
+    link: /editors
+    linkText: Editors and AI assistants
   - title: Fast, without sleep
     details: Scenarios run in parallel, and eventually waits only until the result has the shape you expect.
+    link: /learn/wait
+    linkText: Wait without sleep
   - title: Results for people and machines
     details: HTML, JUnit and JSON reports, time limits, comparison with the previous run, and OpenTelemetry.
+    link: /recipes#set-a-time-limit
+    linkText: Time limits and comparison
 ---
 
 ## Say what you expect

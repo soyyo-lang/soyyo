@@ -16,16 +16,24 @@ features:
     linkText: Testar a partir do contrato
   - title: Serviços de verdade
     details: HTTP, gRPC, PostgreSQL, MySQL, SQLite, MongoDB, Redis, Kafka, RabbitMQ, TCP e qualquer comando.
+    link: /pt-BR/reference/actions
+    linkText: Todas as ações
   - title: Dados de teste da mesma forma
     details: Você descreve um cliente uma vez. A forma cria os dados que você envia e confere a resposta que volta.
     link: /pt-BR/guide/fake-data
     linkText: Dados falsos
   - title: Erros vistos enquanto você escreve
     details: O editor, o soyyo check e seu assistente de IA apontam os mesmos nomes e campos errados, com uma dica para cada um. Está tudo no mesmo binário.
+    link: /pt-BR/editors
+    linkText: Editores e assistentes de IA
   - title: Rápido, sem sleep
     details: Os cenários rodam em paralelo, e o eventually espera só até o resultado ter a forma que você quer.
+    link: /pt-BR/learn/wait
+    linkText: Esperar sem sleep
   - title: Resultados para pessoas e máquinas
     details: Relatórios HTML, JUnit e JSON, limites de tempo, comparação com a execução anterior e OpenTelemetry.
+    link: /pt-BR/recipes#definir-um-limite-de-tempo
+    linkText: Limites de tempo e comparação
 ---
 
 ## Diga o que você espera
