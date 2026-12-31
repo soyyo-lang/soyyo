@@ -27,6 +27,7 @@ type index struct {
 	reg     *lang.Registry
 	read    func(string) ([]byte, error)
 	schemas []*lang.File
+	about   map[site]lang.About // os campos escritos em arquivos Soyyo
 }
 
 type site struct {
@@ -94,7 +95,7 @@ func (e *env) find(n string) *bind {
 
 func newIndex(paths []string, reg *lang.Registry, read func(string) ([]byte, error)) *index {
 	x := &index{files: map[string]*lang.File{}, broken: map[string]error{}, names: map[site]*name{}, binds: map[site]*bind{}, objs: map[any]*object{},
-		comps: map[*lang.Component]*comp{}, tops: map[*lang.File]*env{}, reg: reg, read: read}
+		comps: map[*lang.Component]*comp{}, tops: map[*lang.File]*env{}, about: map[site]lang.About{}, reg: reg, read: read}
 	for _, p := range paths {
 		x.file(filepath.Clean(p))
 	}
@@ -273,6 +274,21 @@ func (x *index) get(objs []*object, k string, p lang.Pos) (out []*object) {
 		}
 	}
 	return
+}
+
+// describe diz o que se sabe de um campo e onde ele foi escrito.
+func (x *index) describe(f *field) lang.About {
+	at := f.name.at[0]
+	if a, ok := x.about[at]; ok && !lang.IsSchema(at.path) {
+		return a
+	}
+	p := lang.Pos{File: at.path, Line: at.line, Col: at.col}
+	for _, m := range x.schemas {
+		if a, ok := m.AboutAt(p, f.name.text); ok {
+			return a
+		}
+	}
+	return lang.About{Name: f.name.text, Pos: p}
 }
 
 func items(objs []*object) (out []*object) {
@@ -573,6 +589,9 @@ func (x *index) eval(e lang.Expr, s *env) (out []*object) {
 		o := x.object(v)
 		for _, f := range v.Fields {
 			x.add(x.set(o, f.Path, f.Parts), x.eval(f.Val, s))
+			n := len(f.Path) - 1
+			p := f.Parts[n]
+			x.about[site{p.File, p.Line, p.Col}] = lang.About{Name: f.Path[n], Pos: p, Shape: strings.TrimSpace(f.Src), Optional: f.Optional}
 		}
 		return []*object{o}
 	case *lang.List:

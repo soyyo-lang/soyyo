@@ -89,6 +89,15 @@ func FieldsAt(f *File, shape Expr, path []string) (out []About) {
 	return
 }
 
+// AboutAt descreve o campo que está em uma posição de um esquema.
+func (f *File) AboutAt(p Pos, name string) (About, bool) {
+	n, ok := f.nodes[p]
+	if !ok {
+		return About{}, false
+	}
+	return about(name, p, n), true
+}
+
 func about(name string, at Pos, n node) About {
 	a := About{Name: name, Pos: at, Shape: n.brief(true)}
 	for _, k := range []string{"description", "title"} {

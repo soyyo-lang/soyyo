@@ -47,7 +47,10 @@ func aboutMD(a lang.About) string {
 	if a.Optional {
 		name += "?"
 	}
-	md := "```soyyo\n" + name + ": " + a.Shape + "\n```"
+	if a.Shape != "" {
+		name += ": " + a.Shape
+	}
+	md := "```soyyo\n" + name + "\n```"
 	if a.Doc != "" {
 		md += "\n" + a.Doc
 	}
@@ -73,6 +76,64 @@ func (s *server) shapeFields(d *doc, sc *scan) []lang.About {
 		e = &lang.Select{X: e, Name: f.shape[1]}
 	}
 	return lang.FieldsAt(m, e, f.at)
+}
+
+// data diz o que se sabe do valor antes do último ponto: em pedido.itens.0.sku, os objetos que pedido.itens.0 pode ser.
+func (s *server) data(d *doc, p *point) (*index, []*object) {
+	v := p.find(p.chain[0])
+	if v == nil || p.idx < 1 || v.kind == "module" || v.kind == "plugin" {
+		return nil, nil
+	}
+	// Com o ponto ainda sem nada depois, o arquivo tem um erro: lê sem ele e, se não bastar, usa a última versão válida.
+	path := filepath.Clean(d.path)
+	from := p.start - len(strings.Join(p.chain[1:p.idx], "."))
+	if p.idx > 1 {
+		from--
+	}
+	to := p.start + len(wordRE.FindString(d.text[p.start:]))
+	text := d.text[:from-1] + d.text[to:]
+	open := func() *index {
+		return newIndex([]string{path}, s.reg, func(q string) ([]byte, error) {
+			if filepath.Clean(q) == path {
+				return []byte(text), nil
+			}
+			return s.read(q)
+		})
+	}
+	x := open()
+	if x.files[path] == nil {
+		f := s.file(d.path)
+		if f == nil {
+			return nil, nil
+		}
+		text = f.Src
+		x = open()
+	}
+	var b *bind
+	far := 0
+	for at, y := range x.binds { // na última versão válida, a linha pode ser outra
+		if n := max(at.line-v.pos.Line, v.pos.Line-at.line); at.path == path && y.name.text == v.name && (b == nil || n < far) {
+			b, far = y, n
+		}
+	}
+	if b == nil {
+		return nil, nil
+	}
+	objs := b.val.objs
+	for _, k := range p.chain[1:p.idx] {
+		if number(k) {
+			objs = items(objs)
+			continue
+		}
+		var next []*object
+		for _, o := range objs {
+			if f := o.fields[k]; f != nil {
+				next = append(next, f.val.objs...)
+			}
+		}
+		objs = next
+	}
+	return x, objs
 }
 
 // component resolve `login` ou `auth.login` e diz em que arquivo está.
@@ -274,7 +335,23 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 		return kw()
 	}
 	v := p.find(p.chain[0])
-	if v == nil || p.idx != 1 {
+	if v == nil {
+		return nil
+	}
+	if p.idx == 1 && s.reg.Actions[strings.Join(v.action, ".")] != nil {
+		if t := spec(s.outputs(d, p.scan, v.action), p.chain[0]+"."); t != nil {
+			return t
+		}
+	}
+	if x, objs := s.data(d, p); x != nil {
+		for _, o := range objs {
+			if f := o.fields[w]; f != nil {
+				a := x.describe(f)
+				return &targetInfo{aboutMD(a), a.Pos.File, a.Pos}
+			}
+		}
+	}
+	if p.idx != 1 {
 		return nil
 	}
 	if v.kind == "module" {
@@ -434,7 +511,25 @@ func (s *server) complete(d *doc, at0 position) any {
 	}
 	if p.idx > 0 { // depois de um ponto
 		v := p.find(p.chain[0])
-		if v == nil || p.idx != 1 || p.keyPos() {
+		if v == nil || p.keyPos() {
+			return done()
+		}
+		if p.idx == 1 {
+			for _, o := range s.outputs(d, p.scan, v.action) {
+				add(1, o.Name, kField, o.Doc, "", "")
+			}
+		}
+		if x, objs := s.data(d, p); x != nil {
+			for _, o := range objs {
+				for n, f := range o.fields {
+					if plainRE.MatchString(n) { // os outros só com ["e-mail"]
+						add(1, n, kField, "", aboutMD(x.describe(f)), "")
+					}
+				}
+			}
+			return done()
+		}
+		if p.idx != 1 {
 			return done()
 		}
 		if x := s.schema(d, v); x != nil {
@@ -462,10 +557,6 @@ func (s *server) complete(d *doc, at0 position) any {
 					add(2, x.Name, kVar, "", codeLine(m.Src, x.Line), "")
 				}
 			}
-			return done()
-		}
-		for _, o := range s.outputs(d, p.scan, v.action) {
-			add(1, o.Name, kField, o.Doc, "", "")
 		}
 		return done()
 	}
