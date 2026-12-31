@@ -589,7 +589,7 @@ components:
         boss: { $ref: '#/components/schemas/User' }
 `
 	for _, x := range []struct{ shape, value, bad string }{
-		{"s.addUser.request", `{"name":"a","password":"x"}`, ""}, // id é do servidor
+		{"s.addUser.request", `{"name":"a","password":"x"}`, ""},        // id é do servidor
 		{"s.addUser.request", `{"id":1,"name":"a","password":"x"}`, ""}, // quem devolve o que leu manda o id de volta
 		{"exact(s.addUser.request)", `{"id":1,"name":"a","password":"x"}`, ""},
 		{"s.addUser.request", `{"name":"a","password":"x","boss":{"name":"b"}}`, "boss.password"},
