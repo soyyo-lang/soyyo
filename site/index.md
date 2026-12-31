@@ -32,8 +32,8 @@ features:
     linkText: Wait without sleep
   - title: Results for people and machines
     details: HTML, JUnit and JSON reports, time limits, comparison with the previous run, and OpenTelemetry.
-    link: /recipes#set-a-time-limit
-    linkText: Time limits and comparison
+    link: /guide/reports
+    linkText: Reports and telemetry
 ---
 
 ## Say what you expect

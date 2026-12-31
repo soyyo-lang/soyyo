@@ -659,18 +659,92 @@ scenario "publica evento" {
 
 ## Rodar
 
-`soyyo run pasta`, `soyyo run arquivo.soyyo` ou `soyyo run arquivo.soyyo:12`, que roda só o cenário da linha 12. Em uma pasta, o `soyyo` lê também as subpastas, menos `node_modules`, `vendor` e as que começam com `.` ou `_`.
+`soyyo run` roda os cenários da pasta atual. Escolha menos com um caminho ou uma opção:
 
 ```
-soyyo run testes --tag smoke                 # só esta tag; '!lento' exclui
-soyyo run testes --match pagamento -v        # pelo nome, mostrando cada passo
-soyyo run testes --var base=http://outro     # muda uma var
-soyyo run testes --seed k3f9x2m7qa           # repete os dados sorteados de outra execução
-soyyo run testes --fail-fast                 # para na primeira falha
-soyyo run testes --report html=relatorio.html  # também junit e json
+soyyo run testes                     # uma pasta
+soyyo run testes/pedidos.soyyo       # um arquivo
+soyyo run testes/pedidos.soyyo:12    # só o cenário da linha 12
+soyyo run testes --tag smoke         # só esta tag; '!lento' exclui
+soyyo run testes --match pagamento   # pelo nome
 ```
 
-Sai com 0 se tudo passou, 1 se um teste falhou e 2 se há um erro nos arquivos ou nas opções.
+Em uma pasta, o `soyyo` lê também as subpastas, menos `node_modules`, `vendor` e as que começam com `.` ou `_`. `soyyo list testes` mostra os cenários e as tags, sem rodar nada.
+
+| Para... | Use |
+|---|---|
+| ver todos os passos, e não só os que falharam | `-v` |
+| ver só as falhas | `-q` |
+| não começar mais nada depois da primeira falha | `--fail-fast` |
+| mudar uma `var` | `--var base=http://outro`, ou `--vars homologacao.json` para várias |
+| repetir os dados sorteados de uma execução que falhou | `--seed`, com o comando que a falha mostra |
+| achar um teste que falha de vez em quando | `--repeat 50` |
+| rodar menos cenários ao mesmo tempo | `--parallel 2`; o padrão é o dobro dos núcleos |
+| dar mais tempo a todos os passos | `--timeout 1m`; o padrão é `30s` |
+
+`soyyo help` mostra todas as opções. O código de saída diz ao CI o que aconteceu:
+
+| Código | Significado |
+|---|---|
+| 0 | tudo passou |
+| 1 | um teste falhou, ou um tempo passou de `--max-regression` |
+| 2 | há um erro nos arquivos ou nas opções, nenhum cenário rodou ou um relatório não pôde ser gravado |
+
+## Relatórios e telemetria
+
+O terminal mostra o que falhou. Para guardar o resultado ou levar para outro lugar, peça um relatório. Dá para pedir vários de uma vez:
+
+```
+soyyo run testes \
+  --report html=relatorio.html \
+  --report junit=relatorio.xml \
+  --report json=execucao.json
+```
+
+| Relatório | Para que serve |
+|---|---|
+| `html` | para pessoas: um arquivo só, que abre sem internet, com a linha do tempo, os pedidos, as respostas e os passos mais lentos |
+| `junit` | para o CI: a maioria mostra cada cenário como um teste |
+| `json` | para programas, e para comparar com execuções futuras |
+
+O JSON tem tudo, então os outros podem ser criados dele depois: `soyyo report execucao.json --html relatorio.html`.
+
+### Comparar com uma execução anterior
+
+Guarde o JSON de uma execução boa e compare as próximas com ele:
+
+```
+soyyo run testes --report json=antes.json
+soyyo run testes --baseline antes.json --max-regression 20%
+```
+
+Aparecem os passos que ficaram mais rápidos ou mais lentos. Com `--max-regression`, a execução falha se algum piorar mais que isso. A comparação usa a mediana de cada passo ou, a partir de 20 execuções dele, o p95. Mudanças abaixo de 5 ms ou de 10% são ignoradas, porque costumam ser ruído: com `--repeat 20`, a comparação é mais confiável. Para comparar dois arquivos sem rodar de novo, use `soyyo compare antes.json depois.json`.
+
+Para um limite fixo, como "95% em menos de 300 ms", use `perf` no cenário.
+
+### Enviar para o OpenTelemetry
+
+O Soyyo envia traces e métricas para qualquer ferramenta que receba OTLP por HTTP, como o Jaeger, o Grafana ou um collector:
+
+```
+soyyo run testes --otel http://localhost:4318
+```
+
+- **Traces:** cada cenário é um trace, e cada passo é uma barra nele, com o tempo e o que foi chamado: o endereço e o status, ou o comando de um `exec`. Uma falha vai com a linha, o que era esperado e o que veio.
+- **Métricas:** `soyyo.scenarios`, `soyyo.scenario.duration`, `soyyo.step.duration`, `soyyo.step.retries` e `soyyo.checks`.
+- **A sua aplicação também:** o `http` e os passos de um contrato enviam o cabeçalho `traceparent`. Se a aplicação manda os traces dela para o mesmo lugar, eles aparecem dentro do passo que a chamou. O `exec` e os plugins recebem o mesmo na variável `TRACEPARENT`.
+- Os corpos dos pedidos e das respostas não vão, e o que é `secret` vai como `***`. Se uma comparação falha, os dois valores vão, então marque com `secret` o que não pode sair.
+- Se o endereço não responder, aparece um aviso, e o resultado dos testes não muda.
+
+No CI, as variáveis padrão valem no lugar da opção:
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: o endereço, como em `--otel`
+- `OTEL_EXPORTER_OTLP_HEADERS`: cabeçalhos, como a chave do serviço: `api-key=abc`
+- `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`: o endereço inteiro para os traces; sozinho, as métricas não vão
+- `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`: o endereço inteiro para as métricas, se elas vão para outro lugar
+- `OTEL_SERVICE_NAME`: o nome que aparece na ferramenta; o padrão é `soyyo`
+- `OTEL_RESOURCE_ATTRIBUTES`: mais informações, como `deployment.environment.name=homologacao`
+- `TRACEPARENT`: liga cada cenário ao trace do pipeline
 
 ## Mensagens
 

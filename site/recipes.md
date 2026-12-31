@@ -534,6 +534,8 @@ soyyo run tests --report json=before.json
 soyyo run tests --baseline before.json --max-regression 20%
 ```
 
+What is compared, and what counts as noise, is in [Reports and telemetry](/guide/reports#compare-with-a-previous-run).
+
 ### Find a test that fails now and then
 
 ```
@@ -559,7 +561,7 @@ soyyo run tests --otel http://localhost:4318
 
 Open `http://localhost:16686`, choose the service `soyyo` and press *Find Traces*. To see only the failures, write `error=true` in *Attributes*. When a test fails, the terminal also prints its `trace`: paste it in the search box at the top.
 
-`http` sends `traceparent` with each request. If your application also sends its traces to the same Jaeger, they show up inside the step that called it.
+`http` sends `traceparent` with each request. If your application also sends its traces to the same Jaeger, they show up inside the step that called it. Other tools, and the variables for the CI, are in [Reports and telemetry](/guide/reports#send-to-opentelemetry).
 
 ### Do several things at the same time
 

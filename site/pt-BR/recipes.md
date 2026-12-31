@@ -534,6 +534,8 @@ soyyo run testes --report json=antes.json
 soyyo run testes --baseline antes.json --max-regression 20%
 ```
 
+O que é comparado, e o que conta como ruído, está em [Relatórios e telemetria](/pt-BR/guide/reports#comparar-com-uma-execucao-anterior).
+
 ### Achar um teste que falha de vez em quando
 
 ```
@@ -559,7 +561,7 @@ soyyo run testes --otel http://localhost:4318
 
 Abra `http://localhost:16686`, escolha o serviço `soyyo` e clique em *Find Traces*. Para ver só as falhas, escreva `error=true` em *Attributes*. Quando um teste falha, o terminal também mostra o `trace` dele: cole na caixa de busca do topo.
 
-O `http` envia `traceparent` em cada requisição. Se a sua aplicação também manda os traces dela para o mesmo Jaeger, eles aparecem dentro do passo que a chamou.
+O `http` envia `traceparent` em cada requisição. Se a sua aplicação também manda os traces dela para o mesmo Jaeger, eles aparecem dentro do passo que a chamou. Outras ferramentas e as variáveis para o CI estão em [Relatórios e telemetria](/pt-BR/guide/reports#enviar-para-o-opentelemetry).
 
 ### Fazer várias coisas ao mesmo tempo
 

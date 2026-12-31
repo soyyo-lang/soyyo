@@ -30,6 +30,7 @@ const sections = {
   values: 'Values',
   plugins: 'Plugins',
   running: 'Running',
+  reports: 'Reports and telemetry',
   messages: 'Messages',
   'good-practices': 'Good practices',
 };

@@ -659,18 +659,92 @@ scenario "publishes an event" {
 
 ## Running
 
-`soyyo run folder`, `soyyo run file.soyyo` or `soyyo run file.soyyo:12`, which runs only the scenario at line 12. In a folder, `soyyo` reads the subfolders too, except `node_modules`, `vendor` and those whose name starts with `.` or `_`.
+`soyyo run` runs the scenarios of the current folder. Choose less with a path or an option:
 
 ```
-soyyo run tests --tag smoke                 # only this tag; '!slow' excludes
-soyyo run tests --match payment -v          # by name, showing every step
-soyyo run tests --var base=http://other     # changes a var
-soyyo run tests --seed k3f9x2m7qa           # repeats the random data of another run
-soyyo run tests --fail-fast                 # stops at the first failure
-soyyo run tests --report html=report.html   # also junit and json
+soyyo run tests                     # a folder
+soyyo run tests/orders.soyyo        # a file
+soyyo run tests/orders.soyyo:12     # only the scenario at line 12
+soyyo run tests --tag smoke         # only this tag; '!slow' excludes
+soyyo run tests --match payment     # by name
 ```
 
-It exits with 0 if everything passed, 1 if a test failed and 2 if there is a mistake in the files or in the options.
+In a folder, `soyyo` reads the subfolders too, except `node_modules`, `vendor` and those whose name starts with `.` or `_`. `soyyo list tests` shows the scenarios and their tags, without running anything.
+
+| To... | Use |
+|---|---|
+| see every step, not only the ones that failed | `-v` |
+| see only the failures | `-q` |
+| start nothing new after the first failure | `--fail-fast` |
+| change a `var` | `--var base=http://other`, or `--vars staging.json` for several |
+| repeat the random data of a run that failed | `--seed`, with the command that the failure shows |
+| find a test that fails now and then | `--repeat 50` |
+| run fewer scenarios at the same time | `--parallel 2`; the default is twice the number of cores |
+| give more time to every step | `--timeout 1m`; the default is `30s` |
+
+`soyyo help` shows every option. The exit code tells the CI what happened:
+
+| Code | Meaning |
+|---|---|
+| 0 | everything passed |
+| 1 | a test failed, or a time went over `--max-regression` |
+| 2 | there is a mistake in the files or in the options, no scenario ran, or a report could not be written |
+
+## Reports and telemetry
+
+The terminal shows what failed. To keep the result or take it somewhere else, ask for a report. You can ask for several at once:
+
+```
+soyyo run tests \
+  --report html=report.html \
+  --report junit=report.xml \
+  --report json=run.json
+```
+
+| Report | What it is for |
+|---|---|
+| `html` | for people: a single file, which opens with no internet, with the timeline, the requests, the answers and the slowest steps |
+| `junit` | for the CI: most of them show each scenario as a test |
+| `json` | for programs, and to compare with later runs |
+
+The JSON has everything, so the others can be created from it later: `soyyo report run.json --html report.html`.
+
+### Compare with a previous run
+
+Keep the JSON of a good run, and compare the next ones with it:
+
+```
+soyyo run tests --report json=before.json
+soyyo run tests --baseline before.json --max-regression 20%
+```
+
+It shows the steps that got faster or slower. With `--max-regression`, the run fails if one gets slower than that. It compares the median of each step or, from 20 runs of the step on, the p95. It ignores changes below 5 ms or 10%, which are usually noise: with `--repeat 20`, the comparison is more reliable. To compare two files with no new run, use `soyyo compare before.json after.json`.
+
+For a fixed limit, such as "95% in less than 300 ms", use `perf` in the scenario.
+
+### Send to OpenTelemetry
+
+Soyyo sends traces and metrics to any tool that receives OTLP over HTTP, such as Jaeger, Grafana or a collector:
+
+```
+soyyo run tests --otel http://localhost:4318
+```
+
+- **Traces:** each scenario is a trace, and each step is a bar in it, with the time and what was called: the address and the status, or the command of an `exec`. A failure goes with the line, what was expected and what came.
+- **Metrics:** `soyyo.scenarios`, `soyyo.scenario.duration`, `soyyo.step.duration`, `soyyo.step.retries` and `soyyo.checks`.
+- **Your application, too:** `http` and the steps of a contract send the `traceparent` header. If the application sends its traces to the same place, they appear inside the step that called it. `exec` and plugins receive the same in the variable `TRACEPARENT`.
+- The bodies of the requests and of the answers do not go, and what is `secret` goes as `***`. If a comparison fails, the two values go, so mark as `secret` what can't leave.
+- If the address does not answer, there is a warning and the result of the tests stays the same.
+
+In the CI, the standard variables work in place of the option:
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: the address, as in `--otel`
+- `OTEL_EXPORTER_OTLP_HEADERS`: headers, such as the key of the service: `api-key=abc`
+- `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`: the whole address for the traces; alone, the metrics are not sent
+- `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`: the whole address for the metrics, if they go to another place
+- `OTEL_SERVICE_NAME`: the name that appears in the tool; the default is `soyyo`
+- `OTEL_RESOURCE_ATTRIBUTES`: more information, such as `deployment.environment.name=staging`
+- `TRACEPARENT`: links each scenario to the trace of the pipeline
 
 ## Messages
 

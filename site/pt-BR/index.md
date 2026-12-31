@@ -32,8 +32,8 @@ features:
     linkText: Esperar sem sleep
   - title: Resultados para pessoas e máquinas
     details: Relatórios HTML, JUnit e JSON, limites de tempo, comparação com a execução anterior e OpenTelemetry.
-    link: /pt-BR/recipes#definir-um-limite-de-tempo
-    linkText: Limites de tempo e comparação
+    link: /pt-BR/guide/reports
+    linkText: Relatórios e telemetria
 ---
 
 ## Diga o que você espera
