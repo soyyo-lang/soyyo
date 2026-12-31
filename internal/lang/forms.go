@@ -111,8 +111,6 @@ func (t *translator) form(u *Use, s *Select, parts []string, at []Pos, ops []ope
 	switch {
 	case len(ops) == 0:
 		return noOperation(u, t.out.ops, parts[0], at[0])
-	case t.out.doc.api == "2.0":
-		return NewDiag(at[0], "contract.swagger", "name", parts[0])
 	case len(ops) > 1:
 		return NewDiag(at[0], "contract.twice", "name", parts[0], "line", ops[0].at.Line, "example", Dotted([]string{u.As, ops[0].route()}))
 	}

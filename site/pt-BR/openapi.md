@@ -241,7 +241,7 @@ O `exact` recusa campos que o contrato não cita. Sem ele, são aceitos, como di
 - **Um contrato vago confere pouco.** Um campo que não está em `required` pode faltar, e o `soyyo check` avisa quando um contrato quase não exige nada.
 - **Um contrato gerado do código da API** muda junto com os erros dela. Mantenha no `expect` os valores que importam.
 - **Dos cabeçalhos da resposta,** só o `content-type` é conferido.
-- **OpenAPI 3.0, 3.1 e 3.2** funcionam com tudo desta página, em YAML ou JSON. Do **Swagger 2.0**, só os esquemas: use-os como formas no `http`.
+- **OpenAPI 3.0, 3.1 e 3.2** funcionam com tudo desta página, em YAML ou JSON. O **Swagger 2.0** também, desde que o contrato esteja em um arquivo só; apenas os esquemas podem ficar em outros.
 - **Não é preciso mudar tudo.** O `http` e as operações funcionam lado a lado: comece por uma operação.
 - **Só tem um JSON Schema?** Ele vale como forma em qualquer passo: veja [Conferir com um JSON Schema](/pt-BR/recipes#conferir-com-um-json-schema).
 

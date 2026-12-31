@@ -57,9 +57,6 @@ func (s *Schema) Root(name string) About {
 
 // Ops são as operações do contrato, sem os parâmetros. ID é o nome mais curto que serve para chamar cada uma.
 func (s *Schema) Ops() (out []*Operation) {
-	if s.root.doc.api == "2.0" {
-		return nil
-	}
 	all, times := s.reader().operations(s.root.doc), map[string]int{}
 	for _, o := range all {
 		times[o.id]++
@@ -79,7 +76,7 @@ func (s *Schema) Op(id string) *Operation {
 	t := s.reader()
 	for _, o := range t.operations(s.root.doc) {
 		at, ok := o.called(id)
-		if !ok || s.root.doc.api == "2.0" {
+		if !ok {
 			continue
 		}
 		out := &Operation{ID: id, Method: o.method, Path: o.path, Pos: at, Doc: o.doc(), Params: t.params(o)}
@@ -102,7 +99,7 @@ func (s *Schema) Op(id string) *Operation {
 func (s *Schema) Forms(id string) (out []About) {
 	t := s.reader()
 	for _, o := range t.operations(s.root.doc) {
-		if _, ok := o.called(id); !ok || s.root.doc.api == "2.0" {
+		if _, ok := o.called(id); !ok {
 			continue
 		}
 		for _, x := range t.formsOf(o) {
@@ -132,7 +129,7 @@ func (s *Schema) Kind() string {
 	switch {
 	case !s.root.doc.whole:
 		return "JSON Schema"
-	case s.root.doc.api == "2.0":
+	case s.root.doc.was != nil:
 		return "Swagger"
 	}
 	return "OpenAPI"

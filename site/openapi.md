@@ -241,7 +241,7 @@ scenario "the total is right" {
 - **A vague contract checks little.** A field that is not in `required` may be missing, and `soyyo check` warns when a contract requires almost nothing.
 - **A contract generated from the code of the API** changes together with its mistakes. Keep the values that matter in `expect`.
 - **Of the headers of the answer,** only the `content-type` is checked.
-- **OpenAPI 3.0, 3.1 and 3.2** work with everything on this page, in YAML or JSON. From **Swagger 2.0**, only the schemas do: use them as shapes in `http`.
+- **OpenAPI 3.0, 3.1 and 3.2** work with everything on this page, in YAML or JSON. **Swagger 2.0** too, as long as the contract is in a single file; only the schemas may stay in others.
 - **You don't have to change everything.** `http` and the operations work side by side: start with one operation.
 - **Only have a JSON Schema?** It works as a shape in any step: see [Check against a JSON Schema](/recipes#check-against-a-json-schema).
 

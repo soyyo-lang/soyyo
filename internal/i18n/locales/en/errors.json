@@ -413,7 +413,7 @@
   },
   "contract.no_forms": {
     "message": "the contract describes no body in `{name}`, so it has no shapes",
-    "hint": "describe it in content, or write the shape in the test"
+    "hint": "describe its schema in the contract, or write the shape in the test"
   },
   "contract.which_status": {
     "message": "`{name}.response` needs a status",
@@ -435,10 +435,6 @@
     "message": "`{path}` is a JSON Schema, and only an OpenAPI contract has operations to list",
     "hint": "to use it as a shape: use \"{path}\" as Name"
   },
-  "list.swagger": {
-    "message": "listing the operations of Swagger 2.0, as in `{path}`, is not supported yet",
-    "hint": "its schemas already work as shapes: use \"{path}\" as api"
-  },
   "query.object": {
     "message": "`{name}` is an object, and there is no single way to send one in the query",
     "hint": "write each part as the API expects it, as in query: { \"{name}[{field}]\": 1 }, or send JSON with to_json"
@@ -459,10 +455,6 @@
     "message": "the operationId `{name}` appears twice in the contract, and the first is on line {line}",
     "hint": "give a different name to one of them, or call it by the path, as in {example}"
   },
-  "contract.swagger": {
-    "message": "operations of Swagger 2.0, such as `{name}`, are not supported yet",
-    "hint": "use http, with the schemas of the contract in body and expect"
-  },
   "contract.colon": {
     "message": "`:{name}` in {path} is not a parameter in OpenAPI, so it goes as it is",
     "hint": "write {{name}} in the contract"
@@ -473,7 +465,11 @@
   },
   "contract.no_body": {
     "message": "the contract does not describe the body of {status} in `{name}`, so it will not be checked",
-    "hint": "describe it in content, or say what matters in expect"
+    "hint": "describe its schema in the contract, or say what matters in expect"
+  },
+  "contract.elsewhere": {
+    "message": "this part of the Swagger 2.0 contract is in another file, so it will not be checked",
+    "hint": "join the contract in a single file, or convert it to OpenAPI 3; schemas may stay in other files"
   },
   "contract.no_responses": {
     "message": "the contract does not say what `{name}` answers, so nothing will be checked",

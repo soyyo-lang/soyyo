@@ -413,7 +413,7 @@
   },
   "contract.no_forms": {
     "message": "o contrato não descreve nenhum corpo em `{name}`, então ele não tem formas",
-    "hint": "descreva em content, ou escreva a forma no teste"
+    "hint": "descreva o esquema dele no contrato, ou escreva a forma no teste"
   },
   "contract.which_status": {
     "message": "`{name}.response` precisa de um status",
@@ -435,10 +435,6 @@
     "message": "`{path}` é um JSON Schema, e só um contrato OpenAPI tem operações para listar",
     "hint": "para usar como forma: use \"{path}\" as Nome"
   },
-  "list.swagger": {
-    "message": "listar as operações do Swagger 2.0, como em `{path}`, ainda não é possível",
-    "hint": "os esquemas dele já valem como formas: use \"{path}\" as api"
-  },
   "query.object": {
     "message": "`{name}` é um objeto, e não há um jeito só de mandar um na query",
     "hint": "escreva cada parte como a API espera, como em query: { \"{name}[{field}]\": 1 }, ou mande JSON com to_json"
@@ -459,10 +455,6 @@
     "message": "o operationId `{name}` aparece duas vezes no contrato, e o primeiro está na linha {line}",
     "hint": "dê outro nome a um deles, ou chame pelo caminho, como em {example}"
   },
-  "contract.swagger": {
-    "message": "operações do Swagger 2.0, como `{name}`, ainda não são aceitas",
-    "hint": "use http, com os esquemas do contrato em body e expect"
-  },
   "contract.colon": {
     "message": "`:{name}` em {path} não é um parâmetro no OpenAPI, então vai como está",
     "hint": "escreva {{name}} no contrato"
@@ -473,7 +465,11 @@
   },
   "contract.no_body": {
     "message": "o contrato não descreve o corpo de {status} em `{name}`, então ele não será conferido",
-    "hint": "descreva em content, ou diga o que importa no expect"
+    "hint": "descreva o esquema dele no contrato, ou diga o que importa no expect"
+  },
+  "contract.elsewhere": {
+    "message": "esta parte do contrato Swagger 2.0 está em outro arquivo, então não será conferida",
+    "hint": "junte o contrato em um arquivo só, ou converta para OpenAPI 3; os esquemas podem ficar em outros arquivos"
   },
   "contract.no_responses": {
     "message": "o contrato não diz o que `{name}` responde, então nada será conferido",

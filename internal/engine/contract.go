@@ -127,7 +127,7 @@ func inQuery(q *Object, p lang.Parameter, v any) error {
 		q.Set(p.Name, string(b))
 		return nil
 	}
-	sep := map[string]string{"spaceDelimited": " ", "pipeDelimited": "|"}[p.Style]
+	sep := map[string]string{"spaceDelimited": " ", "pipeDelimited": "|", "tabDelimited": "\t"}[p.Style]
 	if sep == "" {
 		sep = ","
 	}

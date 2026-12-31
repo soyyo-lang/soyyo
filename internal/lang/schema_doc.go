@@ -19,10 +19,12 @@ import (
 type schemaDoc struct {
 	path   string
 	src    []byte
-	orig   []byte   // como está no arquivo
-	api    string   // de um contrato OpenAPI: 2.0, 3.0 ou 3.1; "" em um JSON Schema
-	whole  bool     // é o contrato, e não um esquema que ele cita
-	places []place  // de um YAML: onde está cada parte
+	orig   []byte     // como está no arquivo
+	api    string     // de um contrato OpenAPI: 3.0 ou 3.1; 2.0 só no arquivo que um Swagger cita; "" em um JSON Schema
+	whole  bool       // é o contrato, e não um esquema que ele cita
+	places []place    // de um YAML: onde está cada parte
+	was    *schemaDoc // de um Swagger 2.0: como estava antes de virar um 3.0, e de onde veio cada pedaço
+	pieces []piece
 	base   *url.URL // o $id da raiz, ou o caminho do arquivo
 	draft  int      // 4, 6, 7, 2019, 2020
 	once   sync.Once
@@ -61,6 +63,9 @@ func (n node) raw() []byte { return n.doc.src[n.from:n.to] }
 
 func (n node) at(p int) Pos {
 	d := n.doc
+	if d.was != nil {
+		return d.original(p)
+	}
 	if d.places != nil {
 		return d.placed(p)
 	}
@@ -342,6 +347,9 @@ func (d *schemaDoc) check() *Diag {
 			u.Fragment = ""
 			d.base = d.base.ResolveReference(u)
 		}
+	}
+	if d.api == "2.0" && d.whole {
+		d.upgraded()
 	}
 	return nil
 }

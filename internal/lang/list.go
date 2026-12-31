@@ -47,9 +47,6 @@ func ListContract(path, shown string, match *regexp.Regexp, read func(string) ([
 	if !doc.whole {
 		return nil, i18n.E("list.not_contract", "path", shown)
 	}
-	if doc.api == "2.0" {
-		return nil, i18n.E("list.swagger", "path", shown)
-	}
 	s := &Schema{root: doc.root(), read: read}
 	t := s.reader()
 	all, ops := t.operations(doc), s.Ops()

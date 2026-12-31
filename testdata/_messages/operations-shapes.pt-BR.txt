@@ -26,6 +26,6 @@ testdata/_messages/operations-shapes.soyyo:10:22: erro: `schemas/shop.yaml` não
 testdata/_messages/operations-shapes.soyyo:11:34: erro: o contrato não descreve nenhum corpo em `shop.deleteOrder`, então ele não tem formas  [contract.no_forms]
     11 |   check body is shop.deleteOrder.response.200
        |                                  ^^^^^^^^
-  dica: descreva em content, ou escreva a forma no teste
+  dica: descreva o esquema dele no contrato, ou escreva a forma no teste
 
 6 erros

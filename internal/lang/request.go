@@ -97,6 +97,8 @@ func (t *translator) security(o operation) (out [][]scheme, at Pos) {
 			}
 			s := scheme{text("in"), text("name")}
 			switch typ := text("type"); {
+			case typ == "apiKey" && s.kind == "header" && strings.EqualFold(s.name, "authorization"): // é como o Swagger 2.0 descreve um bearer
+				s = scheme{"bearer", ""}
 			case typ == "oauth2" || typ == "openIdConnect" || typ == "http" && strings.EqualFold(text("scheme"), "bearer"):
 				s = scheme{"bearer", ""}
 			case typ == "http" && strings.EqualFold(text("scheme"), "basic"):

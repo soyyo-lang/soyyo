@@ -295,6 +295,21 @@ func TestRenameEverything(t *testing.T) {
 	t.Log(n, "nomes")
 }
 
+const oldYAML = `swagger: "2.0"
+paths:
+  /items:
+    post:
+      operationId: add
+      parameters:
+        - { name: item, in: body, schema: { $ref: '#/definitions/Item' } }
+        - { name: dry, in: query, type: boolean }
+      responses:
+        201: { description: ok, schema: { $ref: '#/definitions/Item' } }
+definitions:
+  Item:
+    { type: object, required: [sku], properties: { sku: { type: string } } }
+`
+
 func TestSchemaInEditor(t *testing.T) {
 	const use = "use \"schemas/order.json\"\nuse \"lib.soyyo\" as lib\nlet Plain = { id: int, sub?: { x: 1 } }\n"
 	for _, x := range []struct{ src, has, not, hover, def string }{
@@ -386,10 +401,16 @@ func TestSchemaInEditor(t *testing.T) {
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { | })\n", "id note", "", "", ""},
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { no|te: 1 })\n", "note", "", "note?: string | null", "api.yaml:24:9"},
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.\"Order-Item\", { | })\n", "sku", "", "", ""},
+		{"use \"schemas/old.yaml\" as old\nscenario \"a\" {\n  old.|\n}\n", "add", "Item", "", ""},
+		{"use \"schemas/old.yaml\" as old\nscenario \"a\" {\n  old.a|dd { }\n}\n", "add", "", "**POST /items**", "old.yaml:5:20"},
+		{"use \"schemas/old.yaml\" as old\nscenario \"a\" {\n  old.add { query: { | } }\n}\n", "dry", "item", "", ""},
+		{"use \"schemas/old.yaml\" as old\nscenario \"a\" {\n  let r = old.add { url: \"x\" }\n  log r.body.s|ku\n}\n", "sku", "", "sku: string", "old.yaml:13:52"},
+		{"use \"schemas/old.yaml\" as old\nlet o = fake(old.add.request, { s|ku: 1 })\n", "sku", "", "sku: string", "old.yaml:13:52"},
+		{"use \"schemas/old.yaml\" as old\nlet o = fake(o|ld.Item)\n", "", "", "Swagger `schemas/old.yaml`", "old.yaml:1:1"},
 		{"scenario \"a\" {\n  |\n}\n", "http", "order", "", ""},
 		{"scenario \"a\" {\n  check 1 is |\n}\n", "order int", "", "", ""},
 	} {
-		s, dir := project(t, map[string]string{"schemas/api.yaml": apiYAML, "schemas/order.json": orderSchema, "lib.soyyo": "use \"schemas/order.json\" as o\nlet Order = o & { extra: 1 }\n"})
+		s, dir := project(t, map[string]string{"schemas/api.yaml": apiYAML, "schemas/old.yaml": oldYAML, "schemas/order.json": orderSchema, "lib.soyyo": "use \"schemas/order.json\" as o\nlet Order = o & { extra: 1 }\n"})
 		src := use + x.src
 		i := strings.Index(src, "|")
 		p := filepath.Join(dir, "t.soyyo")

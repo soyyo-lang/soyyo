@@ -1,6 +1,6 @@
 # Plano: OpenAPI
 
-Situação: as etapas 2 e 3 estão prontas, menos as operações do Swagger 2.0. Escrito em 30/12/2026, sobre a versão 0.7.0.
+Situação: as etapas 2 e 3 estão prontas. Escrito em 30/12/2026, sobre a versão 0.7.0.
 
 Continua o plano de [JSON Schema](esquemas.md), que traz os princípios, a tradução para formas, a leitura e o tratamento de arquivos errados. Aqui ficam as etapas 2 e 3.
 
@@ -124,7 +124,7 @@ Cuidados na conversão:
 
 **Quinta entrega:** `soyyo list` com contratos, em `internal/lang/list.go`, também no MCP; listas e objetos em `query` conforme `style` e `explode`; a dica de `follow: false`. São o resto dos itens 6 e 8.
 
-**Falta:** operações do Swagger 2.0, o item 7. No lugar de uma lição, o site ganhou uma página própria, "Teste a partir do seu contrato OpenAPI".
+O Swagger 2.0, o item 7, é convertido para 3.0 ao abrir (`internal/lang/swagger.go`), e cada pedaço guarda de onde veio, para os erros apontarem o arquivo original. Parâmetros e respostas em outro arquivo não são convertidos, e o `soyyo check` avisa. No lugar de uma lição, o site ganhou uma página própria, "Teste a partir do seu contrato OpenAPI".
 
 ## O que é um passo de operação
 

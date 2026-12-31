@@ -160,6 +160,11 @@ func (t *translator) deref(n node) (node, bool) {
 	return n, false
 }
 
+// elsewhere avisa do que um Swagger 2.0 descreve em outro arquivo: só o contrato em si é convertido.
+func (t *translator) elsewhere(at Pos) {
+	t.warn(at, "contract.elsewhere")
+}
+
 func (t *translator) params(o operation) (out []Parameter) {
 	for _, from := range []node{o.item, o.node} { // o que a operação diz vence o que vale para o caminho todo
 		l, ok := from.get("parameters")
@@ -170,6 +175,10 @@ func (t *translator) params(o operation) (out []Parameter) {
 			at := x.pos()
 			x, ok := t.deref(x)
 			if !ok {
+				continue
+			}
+			if x.doc.api == "2.0" {
+				t.elsewhere(at)
 				continue
 			}
 			text := func(k string) string {
@@ -298,6 +307,11 @@ func (t *translator) call(o operation, name string) *Operation {
 		if s.Status == "DEFAULT" {
 			s.Status = "default"
 		}
+		if _, ok := x.get("schema"); ok && x.doc.api == "2.0" {
+			t.elsewhere(s.Pos)
+			out.Responses = append(out.Responses, s)
+			continue
+		}
 		c, ok := x.get("content")
 		if !ok || c.val.kind() != '{' || len(c.val.members()) == 0 {
 			if strings.HasPrefix(s.Status, "2") && s.Status != "204" && o.method != "HEAD" {
@@ -398,8 +412,6 @@ func (t *translator) calls(f *File, as string, doc *schemaDoc) {
 		t.need = use{s.Parts[1], Dotted([]string{as, id})}
 		switch {
 		case len(found) == 0:
-		case doc.api == "2.0":
-			t.err(s.Parts[1], "contract.swagger", "name", id)
 		case len(found) > 1:
 			d := t.err(found[1].at, "contract.twice", "name", id, "line", found[0].at.Line, "example", Dotted([]string{as, found[0].route()}))
 			t.blame(d, t.need)

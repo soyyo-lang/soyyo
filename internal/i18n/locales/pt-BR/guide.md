@@ -435,7 +435,7 @@ scenario "paga um pedido" {
 }
 ```
 
-- Valem o OpenAPI 3.0, 3.1 e 3.2 e o Swagger 2.0, em YAML ou JSON.
+- Valem o OpenAPI 3.0, 3.1 e 3.2 e o Swagger 2.0, em YAML ou JSON. Os parâmetros e as respostas de um contrato Swagger 2.0 precisam estar no próprio contrato; o `soyyo check` avisa quando estão em outro arquivo.
 - O contrato não é uma forma: diga sempre qual esquema, como em `api.Order`. Um nome com hífen vai entre aspas: `api."order-item"`.
 - `nullable` aceita `null`, `format: int32` confere a faixa e, com um `discriminator`, a falha fala só da alternativa que o campo escolhe.
 - Um campo com `format: password` é um `secret`: o valor não aparece na saída nem nos relatórios.

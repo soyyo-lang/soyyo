@@ -124,7 +124,7 @@ var (
 func definitions(root node) (out []member) {
 	seen := map[string]bool{}
 	places := []string{"$defs", "definitions"}
-	if root.doc.whole && root.doc.api != "2.0" {
+	if root.doc.whole {
 		c, _ := root.get("components")
 		if c.val.doc == nil {
 			return nil
@@ -1469,6 +1469,13 @@ func (t *translator) find(from node, ref string) (node, string, *Diag) {
 	if frag == "" {
 		return n, "", nil
 	}
+	if root.doc.was != nil { // o contrato mudou de lugar o que o $ref cita
+		for from, to := range map[string]string{"/definitions/": "/components/schemas/", "/responses/": "/components/responses/"} {
+			if s, ok := strings.CutPrefix(frag, from); ok {
+				frag = to + s
+			}
+		}
+	}
 	for _, k := range strings.Split(frag[1:], "/") {
 		k = strings.NewReplacer("~1", "/", "~0", "~").Replace(k)
 		name = k
@@ -1523,7 +1530,11 @@ func (t *translator) file(from node, u, target *url.URL, ref string) (*schemaDoc
 	if err != nil {
 		return nil, NewDiag(at, "schema.ref_file", "path", path, "full", filepath.ToSlash(p))
 	}
-	return openSchema(p, src, from.doc.api)
+	api := from.doc.api
+	if from.doc.was != nil {
+		api = "2.0"
+	}
+	return openSchema(p, src, api)
 }
 
 // ---- o que um arquivo usa de um módulo ----
