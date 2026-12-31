@@ -30,7 +30,7 @@ scenario "cria e lê um pedido" {
 }
 ```
 
-Veja como em [Teste a partir do seu contrato OpenAPI](https://soyyo.dev/pt-BR/openapi).
+Veja como em [Teste a partir do seu contrato OpenAPI](https://soyyo.dev/pt-BR/openapi). Um JSON Schema também vira uma forma, com `use "pedido.json" as Pedido`, e vale para mensagens e documentos.
 
 ## Instalar
 

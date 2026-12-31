@@ -217,7 +217,40 @@ scenario "o estoque segue o esquema" {
 }
 ```
 
-O mesmo esquema cria dados com `fake(estoque)`. Mais em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
+O mesmo esquema cria dados com `fake(estoque)`.
+
+Não é só para HTTP. Uma mensagem, que nenhum contrato OpenAPI descreve, é conferida do mesmo jeito:
+
+```json [evento-pedido.json]
+{
+  "type": "object",
+  "required": ["id", "status"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "status": { "enum": ["new", "paid"] }
+  }
+}
+```
+
+<!-- check -->
+```soyyo
+use "evento-pedido.json" as EventoPedido
+
+scenario "o evento segue o esquema" {
+  let id = uuid()
+  http { post: "http://localhost:8080/orders", body: { id: id, item: "book" } }
+
+  kafka {
+    url: "localhost:9092"
+    consume: "orders"
+    where: { value.id: id }
+    timeout: 10s
+    expect { messages: [{ value: EventoPedido & { status: "new" } }] }
+  }
+}
+```
+
+Vale também em `rabbitmq`, `mongo`, `sql` e `check`. Mais em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
 
 ### Chamar a API pelo contrato OpenAPI
 

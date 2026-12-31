@@ -97,6 +97,18 @@ scenario "lista os clientes" {
 
 Cada execução usa dados novos, então os testes não se misturam. Se um falhar, a saída traz o comando que o repete com os mesmos dados: `soyyo run clientes.soyyo:4 --seed k3f9x2m7qa@2026-12-29`. Mais em [Dados falsos](/pt-BR/guide/fake-data).
 
+Sua equipe já tem um **JSON Schema**? Traga o arquivo, e ele vira uma forma como as outras:
+
+```soyyo
+use "schemas/cliente.json" as Cliente
+
+scenario "lista os clientes" {
+  http { get: "http://localhost:8080/customers", expect { body: [...Cliente] } }
+}
+```
+
+Vale também para as mensagens de uma fila e os documentos de um banco, e `fake(Cliente)` cria os dados. Mais em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
+
 ## Saiba o que deu errado
 
 ```

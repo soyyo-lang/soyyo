@@ -217,7 +217,40 @@ scenario "the stock follows the schema" {
 }
 ```
 
-The same schema creates data with `fake(stock)`. More in [JSON Schema and OpenAPI](/guide/schemas).
+The same schema creates data with `fake(stock)`.
+
+It is not only for HTTP. A message, which no OpenAPI contract describes, is checked in the same way:
+
+```json [order-event.json]
+{
+  "type": "object",
+  "required": ["id", "status"],
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "status": { "enum": ["new", "paid"] }
+  }
+}
+```
+
+<!-- check -->
+```soyyo
+use "order-event.json" as OrderEvent
+
+scenario "the event follows the schema" {
+  let id = uuid()
+  http { post: "http://localhost:8080/orders", body: { id: id, item: "book" } }
+
+  kafka {
+    url: "localhost:9092"
+    consume: "orders"
+    where: { value.id: id }
+    timeout: 10s
+    expect { messages: [{ value: OrderEvent & { status: "new" } }] }
+  }
+}
+```
+
+It also works in `rabbitmq`, `mongo`, `sql` and `check`. More in [JSON Schema and OpenAPI](/guide/schemas).
 
 ### Call the API by its OpenAPI contract
 

@@ -97,6 +97,18 @@ scenario "lists the customers" {
 
 Every run uses new data, so tests don't collide. If one fails, the output has the command that repeats it with the same data: `soyyo run customers.soyyo:4 --seed k3f9x2m7qa@2026-12-29`. More in [Fake data](/guide/fake-data).
 
+Does your team already have a **JSON Schema**? Bring the file, and it becomes a shape like the others:
+
+```soyyo
+use "schemas/customer.json" as Customer
+
+scenario "lists the customers" {
+  http { get: "http://localhost:8080/customers", expect { body: [...Customer] } }
+}
+```
+
+It works for the messages of a queue and the documents of a database too, and `fake(Customer)` creates the data. More in [JSON Schema and OpenAPI](/guide/schemas).
+
 ## Know what went wrong
 
 ```

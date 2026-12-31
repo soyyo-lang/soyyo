@@ -210,5 +210,6 @@ O `exact` recusa campos que o contrato não cita. Sem ele, são aceitos, como di
 - **Dos cabeçalhos da resposta,** só o `content-type` é conferido.
 - **OpenAPI 3.0, 3.1 e 3.2** funcionam com tudo desta página, em YAML ou JSON. Do **Swagger 2.0**, só os esquemas: use-os como formas no `http`.
 - **Não é preciso mudar tudo.** O `http` e as operações funcionam lado a lado: comece por uma operação.
+- **Só tem um JSON Schema?** Ele vale como forma em qualquer passo: veja [Conferir com um JSON Schema](/pt-BR/recipes#conferir-com-um-json-schema).
 
 Todos os detalhes estão em [JSON Schema e OpenAPI](/pt-BR/guide/schemas). É novo no Soyyo? Siga para [seu primeiro teste](/pt-BR/learn/first-test).

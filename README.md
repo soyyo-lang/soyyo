@@ -41,7 +41,7 @@ scenario "creates and reads an order" {
 }
 ```
 
-See how in [Test from your OpenAPI contract](https://soyyo.dev/openapi).
+See how in [Test from your OpenAPI contract](https://soyyo.dev/openapi). A JSON Schema also becomes a shape, with `use "order.json" as Order`, and works for messages and documents too.
 
 ## Install
 

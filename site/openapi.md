@@ -210,5 +210,6 @@ scenario "the total is right" {
 - **Of the headers of the answer,** only the `content-type` is checked.
 - **OpenAPI 3.0, 3.1 and 3.2** work with everything on this page, in YAML or JSON. From **Swagger 2.0**, only the schemas do: use them as shapes in `http`.
 - **You don't have to change everything.** `http` and the operations work side by side: start with one operation.
+- **Only have a JSON Schema?** It works as a shape in any step: see [Check against a JSON Schema](/recipes#check-against-a-json-schema).
 
 All the details are in [JSON Schema and OpenAPI](/guide/schemas). New to Soyyo? Go on to [your first test](/learn/first-test).

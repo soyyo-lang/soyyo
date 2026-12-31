@@ -64,6 +64,10 @@ func TestSite(t *testing.T) {
 			t.Fatal(err)
 		}
 		os.WriteFile(filepath.Join(dir, "openapi.yaml"), contract, 0o644)
+		os.Mkdir(filepath.Join(dir, "schemas"), 0o755)
+		for _, name := range []string{"customer.json", "cliente.json"} { // da página inicial
+			os.WriteFile(filepath.Join(dir, "schemas", name), []byte(`{ "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } }`), 0o644)
+		}
 		pages, _ := filepath.Glob(root + "/learn/*.md")
 		pages = append(pages, root+"/index.md", root+"/openapi.md", root+"/recipes.md", root+"/compare.md")
 		type block struct{ page, mode, want, file string }
