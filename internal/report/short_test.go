@@ -28,8 +28,19 @@ func TestShortOnlyOnScreen(t *testing.T) {
 		t.Error(s)
 	}
 	b.Reset()
+	key := "${c.n} x ${c.item} › POST */orders"
+	step := func(ms float64) []*engine.Step { return []*engine.Step{{Key: key, Name: "POST /orders", Ms: ms}} }
+	r.StepStats, r.Suites = []engine.Stat{{Key: key, Count: 2, P95: 3}, {Key: "login › enter", Count: 5, P95: 2}, {Key: "a › b", Count: 1, P95: 1}},
+		[]*engine.Suite{{Scenarios: []*engine.Scenario{{Name: "1 x pen", Steps: step(1)}, {Name: "3 x book", Steps: step(3)}}}}
+	(&Console{W: &b}).Summary(r)
+	for _, want := range []string{"3.0ms  3 x book › POST */orders  slowest of 2\n", "2.0ms  login › enter  ×5\n", "1.0ms  a › b\n"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("faltou %q em\n%s", want, b.String())
+		}
+	}
+	b.Reset()
 	WriteJSON(&b, r)
-	if !strings.Contains(b.String(), "without ${field}") {
+	if !strings.Contains(b.String(), key) {
 		t.Error("o relatório precisa do nome inteiro")
 	}
 }

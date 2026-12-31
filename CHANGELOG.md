@@ -17,7 +17,8 @@
 
 **Correções:**
 
-- No resumo dos passos mais lentos, na comparação com `--baseline` e no relatório HTML, a parte do nome que muda a cada caso de um `for` aparece como `<campo>`, e não como `${campo}`. O nome guardado no JSON não muda
+- A lista dos passos mais lentos mostra o nome real do caso mais lento de um `for`, com o que varia em destaque, e não `${campo}`. Na comparação com `--baseline` e nas tabelas do HTML, que somam os casos, aparece `<campo>`. O nome guardado no JSON não muda
+- Cores do terminal mais legíveis em fundo claro e escuro: a resposta de um passo que falhou, as dicas e o comando para repetir usam a cor normal do texto, e o nome da suite fica mais discreto
 - Editores: em um arquivo com componentes, a ajuda nas opções de `suite` dava erro
 - Editores: depois de `...`, como em `[...Pedido]`, voltam as sugestões, a ajuda e o "ir até a definição"
 - `fake` podia travar em uma forma com muitas alternativas que se contradizem, como uma condição para cada valor de `type`. Agora descarta cedo as combinações que não servem e, se não achar um valor, dá erro. Nessas formas, uma semente guardada da versão anterior pode criar outros dados

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -21,6 +22,8 @@ type Console struct {
 	Quiet   bool
 }
 
+// As cores precisam ser legíveis em fundo claro e escuro. Ciano, verde e amarelo somem em muitos temas claros: servem para
+// um símbolo ou uma palavra, e não para um texto que a pessoa vai ler. O apagado (2) fica para o que dá para pular.
 func (c *Console) p(code, s string) string {
 	if !c.Color {
 		return s
@@ -47,22 +50,22 @@ func (c *Console) Done(su *engine.Suite, s *engine.Scenario) {
 	if c.Quiet && !s.Failed() || s.Iteration > 0 && !s.Failed() && !c.Verbose {
 		return
 	}
-	name := su.Name + " › " + s.Name
+	name, suite := s.Name, c.p("2", su.Name+" ›")
 	if s.Iteration > 0 {
 		name += fmt.Sprintf(" #%d", s.Iteration)
 	}
 	switch {
 	case s.Failed():
-		fmt.Fprintf(c.W, "%s %s %s\n", c.p("31;1", "✗"), c.p("1", name), c.p("2", Dur(s.Ms)))
+		fmt.Fprintf(c.W, "%s %s %s %s\n", c.p("31;1", "✗"), suite, c.p("1", name), c.p("2", Dur(s.Ms)))
 		c.fails(s.Steps, "    ")
 		if s.TraceID != "" {
 			fmt.Fprintf(c.W, "    %s\n", c.p("2", "trace "+s.TraceID))
 		}
 		c.rerun(s.Rerun, "    ")
 	case s.Status == engine.Skipped:
-		fmt.Fprintf(c.W, "%s %s %s\n", c.p("33", "○"), name, c.p("2", s.Reason))
+		fmt.Fprintf(c.W, "%s %s %s %s\n", c.p("33", "○"), suite, name, c.p("2", s.Reason))
 	default:
-		fmt.Fprintf(c.W, "%s %s %s\n", c.p("32", "✓"), name, c.p("2", Dur(s.Ms)))
+		fmt.Fprintf(c.W, "%s %s %s %s\n", c.p("32", "✓"), suite, name, c.p("2", Dur(s.Ms)))
 	}
 	if c.Verbose {
 		c.steps(s.Steps, "    ")
@@ -78,7 +81,8 @@ func (c *Console) Done(su *engine.Suite, s *engine.Scenario) {
 // rerun mostra como repetir uma falha que dependeu de dados sorteados.
 func (c *Console) rerun(cmd, ind string) {
 	if cmd != "" {
-		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("36", i18n.T("run.rerun", "cmd", cmd)))
+		before, after, _ := strings.Cut(i18n.T("run.rerun", "cmd", "\x00"), "\x00")
+		fmt.Fprintf(c.W, "%s%s%s%s\n", ind, c.p("36", before), cmd, after)
 	}
 }
 
@@ -129,13 +133,19 @@ func (c *Console) failsIn(l []*engine.Step, ind string, callers []*engine.Step) 
 
 // fail mostra uma falha: o que houve, os dois valores alinhados e o que fazer.
 func (c *Console) fail(f engine.Failure, file, ind string) {
-	put := func(label, text, color string, w int) {
+	put := func(label, text, mark, color string, w int) {
 		pad := strings.Repeat(" ", max(0, w-utf8.RuneCountInString(label)))
 		for i, l := range strings.Split(text, "\n") {
 			if i > 0 {
 				label, pad = "", strings.Repeat(" ", w)
 			}
-			fmt.Fprintf(c.W, "%s%s%s  %s\n", ind, label, pad, c.p(color, l))
+			if label != "" && mark != "" {
+				label = strings.Repeat(" ", len(label)-len(strings.TrimLeft(label, " "))) + c.p(mark, strings.TrimLeft(label, " "))
+			}
+			if color != "" {
+				l = c.p(color, l)
+			}
+			fmt.Fprintf(c.W, "%s%s%s  %s\n", ind, label, pad, l)
 		}
 	}
 	if f.Message != "" {
@@ -151,11 +161,11 @@ func (c *Console) fail(f engine.Failure, file, ind string) {
 			at = fmt.Sprintf("%s:%d", f.File, f.Line)
 		}
 		fmt.Fprintf(c.W, "%s%s\n", ind, strings.TrimLeft(f.Path+"  "+c.p("2", at), " "))
-		put(exp, f.Expected, "32", w)
-		put(act, f.Actual, "31", w)
+		put(exp, f.Expected, "", "32", w)
+		put(act, f.Actual, "", "31", w)
 	}
 	if f.Hint != "" {
-		put(hint, f.Hint, "36", w)
+		put(hint, f.Hint, "36", "", w)
 	}
 }
 
@@ -166,12 +176,15 @@ func (c *Console) block(ind, mark, s string, max int) {
 		extra = len(lines) - max
 		lines = lines[:max]
 	}
+	head := slices.Index(lines, "") // os cabeçalhos do HTTP vão até a linha vazia
 	for i, l := range lines {
-		m := mark
-		if i > 0 {
-			m = " "
+		m := " "
+		if i == 0 {
+			m = c.p("1", mark)
+		} else if i < head {
+			l = c.p("2", l)
 		}
-		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("2", m+" "+l))
+		fmt.Fprintf(c.W, "%s%s\n", ind, strings.TrimRight(m+" "+l, " "))
 	}
 	if extra > 0 {
 		fmt.Fprintf(c.W, "%s%s\n", ind, c.p("2", "  "+i18n.T("run.more_lines", "n", extra)))
@@ -203,8 +216,21 @@ func (c *Console) Summary(r *engine.Result) {
 	}
 	if n := len(r.StepStats); n > 0 && !c.Quiet {
 		fmt.Fprintf(c.W, "\n%s\n", c.p("1", i18n.T("run.slowest")))
-		for _, s := range r.StepStats[:min(5, n)] {
-			fmt.Fprintf(c.W, "  %9s  %s %s\n", Dur(s.P95), Short(s.Key), c.p("2", fmt.Sprintf("×%d", s.Count)))
+		top := r.StepStats[:min(5, n)]
+		names := slowest(r, top, func(s string) string { return c.p("1;35", s) })
+		for _, s := range top {
+			name, note := names[s.Key], ""
+			if name == "" {
+				name = Short(s.Key)
+			}
+			if s.Count > 1 {
+				note = "  " + fmt.Sprintf("×%d", s.Count)
+				if strings.Contains(s.Key, "${") {
+					note = "  " + i18n.T("run.slowest_of", "n", s.Count)
+				}
+				note = c.p("2", note)
+			}
+			fmt.Fprintf(c.W, "  %9s  %s%s\n", Dur(s.P95), name, note)
 		}
 	}
 	if len(r.Regressions) > 0 {

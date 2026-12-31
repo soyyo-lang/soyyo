@@ -125,7 +125,7 @@ func tell(kind string, err error) {
 	fmt.Fprintf(os.Stderr, "%s: %v\n", errColor(color, i18n.T(kind)), err)
 	var x *i18n.Error
 	if errors.As(err, &x) && x.Hint != "" {
-		fmt.Fprintf(os.Stderr, "  %s: %s\n", i18n.T("hint"), errColor("36", x.Hint))
+		fmt.Fprintf(os.Stderr, "  %s: %s\n", errColor("36", i18n.T("hint")), x.Hint)
 	}
 }
 
@@ -351,7 +351,7 @@ func render(w io.Writer, probs []lang.Problem, errColor func(code, s string) str
 		}
 		if p.Hint != "" {
 			h := i18n.T("hint")
-			fmt.Fprintf(w, "  %s: %s\n", h, errColor("36", strings.ReplaceAll(p.Hint, "\n", "\n    ")))
+			fmt.Fprintf(w, "  %s: %s\n", errColor("36", h), strings.ReplaceAll(p.Hint, "\n", "\n    "))
 		}
 		fmt.Fprintln(w)
 	}

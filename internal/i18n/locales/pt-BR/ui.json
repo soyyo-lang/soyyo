@@ -117,6 +117,7 @@
   "run.more_lines": "… mais {n} linhas no relatório",
   "run.perf_line": "{n} execuções  p50 {p50}  p95 {p95}  p99 {p99}  erros {errors}",
   "run.slowest": "Passos mais lentos (p95)",
+  "run.slowest_of": "o mais lento de {n}",
   "run.baseline": "Mudança em relação ao baseline",
   "run.flaky": "instável: {name}",
   "run.passed": "PASSOU",
