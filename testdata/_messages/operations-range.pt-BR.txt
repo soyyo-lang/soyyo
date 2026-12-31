@@ -1,0 +1,6 @@
+testdata/_messages/operations-range.soyyo:3:70: erro: `4XX` precisa de aspas  [contract.range_quotes]
+     3 | scenario "a range of status" { check {} is shop.createOrder.response.4XX }
+       |                                                                      ^^^
+  dica: escreva "4XX"
+
+1 erro

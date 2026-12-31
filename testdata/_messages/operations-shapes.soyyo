@@ -1,0 +1,14 @@
+use "schemas/shop.yaml" as shop
+
+let body = { id: 7 }
+
+scenario "shapes that the contract does not have" {
+  check body is shop.createOrder.body
+  check body is shop.createOrder.response
+  check body is shop.createOrder.response.418
+  check body is shop.createOrder.request
+  check body is shop.creatOrder.response.201
+  check body is shop.deleteOrder.response.200
+}
+
+scenario "right" { check body is shop."GET /orders/{id}".response.200 }

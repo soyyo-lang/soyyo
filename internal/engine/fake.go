@@ -159,6 +159,9 @@ func (f *faker) gen(s any, at string) (any, error) {
 		defer func() { f.level-- }()
 	}
 	parts := conj(s)
+	if slices.ContainsFunc(parts, func(p any) bool { _, ok := p.(hiddenC); return ok }) { // writeOnly: não vem em uma resposta
+		return missing{}, nil
+	}
 	for i := 0; i < len(parts); i++ {
 		if c, ok := parts[i].(secretC); ok {
 			parts = append(conj(c.x), without(parts, i)...)

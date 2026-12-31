@@ -271,7 +271,7 @@ func (t *translator) call(o operation, name string) *Operation {
 		return out
 	}
 	was := t.mode
-	if t.hides(o.node.doc) {
+	if t.marks(o.node.doc, "writeOnly") {
 		t.mode = "response"
 	}
 	defer func() { t.mode = was }()
@@ -315,12 +315,15 @@ func (t *translator) call(o operation, name string) *Operation {
 	return out
 }
 
-// hides diz se o contrato tem algum campo que não pode vir na resposta. Sem nenhum, a forma é a mesma de api.Order.
-func (t *translator) hides(doc *schemaDoc) bool {
-	return strings.Contains(string(doc.src), `"writeOnly":true`) || writeOnlyRE.Match(doc.src)
+// marks diz se o contrato tem algum campo readOnly ou writeOnly. Sem nenhum, a forma é a mesma de api.Order.
+func (t *translator) marks(doc *schemaDoc, rule string) bool {
+	return map[string]*regexp.Regexp{"readOnly": readOnlyRE, "writeOnly": writeOnlyRE}[rule].Match(doc.src)
 }
 
-var writeOnlyRE = regexp.MustCompile(`"writeOnly"\s*:\s*true`)
+var (
+	readOnlyRE  = regexp.MustCompile(`"readOnly"\s*:\s*true`)
+	writeOnlyRE = regexp.MustCompile(`"writeOnly"\s*:\s*true`)
+)
 
 // writeOnly diz se um campo só vai no pedido, como uma senha.
 func (t *translator) writeOnly(n node) bool { return t.flag(n, "writeOnly") }
@@ -385,7 +388,9 @@ func (t *translator) calls(f *File, as string, doc *schemaDoc) {
 			t.out.Ops = append(t.out.Ops, t.call(found[0], id))
 		}
 	})
-	t.out.ops = all
+	if all != nil {
+		t.out.ops = all
+	}
 }
 
 // Op acha uma operação que o teste chama.
@@ -401,23 +406,22 @@ func (f *File) Op(name string) *Operation {
 var slotRE = regexp.MustCompile(`\{[^{}/]*\}|(/):[A-Za-z_]\w*`)
 
 // noOperation diz por que o contrato não tem a operação que o teste chama, e qual ele talvez queira.
-func (c *checker) noOperation(st *Step, u *Use) {
-	given, all, at := st.Action[1], u.Mod.ops, st.Parts[1]
+func noOperation(u *Use, all []operation, given string, at Pos) *Diag {
 	if len(all) == 0 {
-		c.err(at, "contract.no_paths", "path", u.Path)
-		return
+		return NewDiag(at, "contract.no_paths", "path", u.Path)
 	}
 	fail := func(names []string) *Diag {
 		var l []string
 		for _, n := range firstOf(names, 20) {
 			l = append(l, Dotted([]string{u.As, n}))
 		}
-		return c.err(at, "contract.no_operation", "path", u.Path, "name", given, "names", list(l))
+		return NewDiag(at, "contract.no_operation", "path", u.Path, "name", given, "names", list(l))
 	}
-	mean := func(d *Diag, name string) {
+	mean := func(d *Diag, name string) *Diag {
 		if name != "" {
 			d.Fix, d.Hint = quoteName(name), i18n.T("did_you_mean", "name", Dotted([]string{u.As, name}))
 		}
+		return d
 	}
 	var ids, routes []string
 	for _, o := range all {
@@ -432,11 +436,9 @@ func (c *checker) noOperation(st *Step, u *Use) {
 	}
 	if path = strings.TrimSpace(path); !ok || !strings.HasPrefix(path, "/") {
 		if len(ids) == 0 {
-			c.err(at, "contract.no_names", "path", u.Path, "name", given, "example", Dotted([]string{u.As, routes[0]}))
-			return
+			return NewDiag(at, "contract.no_names", "path", u.Path, "name", given, "example", Dotted([]string{u.As, routes[0]}))
 		}
-		mean(fail(ids), Nearest(given, ids))
-		return
+		return mean(fail(ids), Nearest(given, ids))
 	}
 	method = strings.ToUpper(method)
 	// O caminho com outro nome entre chaves, com o valor já no lugar ou com o prefixo de servers, como /v1.
@@ -467,8 +469,7 @@ func (c *checker) noOperation(st *Step, u *Use) {
 		}
 	}
 	if len(near) == 0 {
-		mean(fail(routes), Nearest(method+" "+path, routes))
-		return
+		return mean(fail(routes), Nearest(method+" "+path, routes))
 	}
 	var methods, names []string
 	for _, o := range near {
@@ -477,7 +478,7 @@ func (c *checker) noOperation(st *Step, u *Use) {
 			if mean(d, o.route()); prefix != "" {
 				d.Hint += "; " + i18n.T("contract.hint.prefix", "prefix", prefix)
 			}
-			return
+			return d
 		}
 		methods, names = append(methods, o.method), append(names, o.route())
 	}
@@ -486,9 +487,9 @@ func (c *checker) noOperation(st *Step, u *Use) {
 		if len(names) == 1 {
 			mean(d, names[0])
 		}
-		return
+		return d
 	}
-	c.err(at, "contract.no_method", "path", near[0].path, "method", method, "methods", strings.Join(methods, ", "), "example", Dotted([]string{u.As, names[0]}))
+	return NewDiag(at, "contract.no_method", "path", near[0].path, "method", method, "methods", strings.Join(methods, ", "), "example", Dotted([]string{u.As, names[0]}))
 }
 
 // Called acha a operação de um passo, como api.createOrder. nil se o passo não é de um contrato.

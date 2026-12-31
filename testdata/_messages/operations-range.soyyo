@@ -1,0 +1,3 @@
+use "schemas/shop.yaml" as shop
+
+scenario "a range of status" { check {} is shop.createOrder.response.4XX }

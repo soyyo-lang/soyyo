@@ -374,6 +374,9 @@ func (c *checker) file(f *File) {
 	}
 	c.seen[f] = true
 	if f.FromSchema() { // um esquema: a tradução já o conferiu
+		for _, d := range f.Forms {
+			c.out = append(c.out, Problem{d, "error"})
+		}
 		for _, d := range f.Warnings {
 			c.out = append(c.out, Problem{d, "warning"})
 		}
@@ -668,7 +671,7 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 				if slices.Contains(u.Mod.Members, st.Action[1]) {
 					c.err(st.Parts[1], "contract.schema_as_step", "name", name, "schema", st.Action[1])
 				} else {
-					c.noOperation(st, u)
+					c.out = append(c.out, Problem{noOperation(u, u.Mod.ops, st.Action[1], st.Parts[1]), "error"})
 				}
 				return nil
 			}
@@ -730,6 +733,9 @@ func (c *checker) expr(e Expr, s *scope) {
 		sort.Strings(opts)
 		c.err(x.Pos, "name.undefined", "name", x.Name).Closest(x.Name, opts)
 	case *Select:
+		if x.bad || x.form != nil {
+			return
+		}
 		if id, ok := x.X.(*Ident); ok {
 			if sym, ok := s.find(id.Name); ok {
 				if sym.mod != nil {

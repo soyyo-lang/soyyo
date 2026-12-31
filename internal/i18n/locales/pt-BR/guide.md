@@ -473,6 +473,23 @@ scenario "cria e lê um pedido" {
 - O pedido não é conferido, para você poder mandar um corpo errado de propósito. Para chamar algo que o contrato não tem, use `http`.
 - Se a API recusar um pedido que o teste esperava dar certo, a dica diz o que o contrato sabe: um campo obrigatório que não foi enviado, um tipo errado, a autenticação que falta em um 401 ou o prefixo de `servers` que o `url` não tem em um 404.
 
+Cada corpo de uma operação também é uma forma, mesmo que o contrato não dê um nome a ele:
+
+```soyyo
+use "api/openapi.yaml" as api
+
+scenario "os corpos de uma operação" {
+  let enviado = fake(api.createOrder.request, { quantity: 2 })
+  check enviado is api.createOrder.request
+
+  check { status: "new" } is api.createOrder.response.201
+}
+```
+
+- `request` é o corpo que vai, sem os campos `readOnly`, como um `id` que o servidor cria. `response.201` é o corpo que vem com esse status, e recusa os `writeOnly`, como uma senha.
+- Use o status como está no contrato: `response.201`, `response.default`, `response."4XX"`. Pelo caminho, fica `api."POST /orders".request`.
+- São formas comuns: valem em `let`, `expect`, `fake`, `exact`, `&` e na mensagem de uma fila. Em um passo como `api.createOrder { }`, você não precisa delas para conferir a resposta.
+
 ## Reuso
 
 ```soyyo

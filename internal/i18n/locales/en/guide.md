@@ -473,6 +473,23 @@ scenario "creates and reads an order" {
 - The request is not checked, so you can send a wrong body on purpose. To call something that the contract does not have, use `http`.
 - If the API refuses a request that the test expected to work, the hint says what the contract knows: a required field that was not sent, a wrong type, authentication that is missing in a 401, or the prefix of `servers` that `url` does not have in a 404.
 
+Each body of an operation is a shape too, even when the contract gives it no name:
+
+```soyyo
+use "api/openapi.yaml" as api
+
+scenario "the bodies of an operation" {
+  let sent = fake(api.createOrder.request, { quantity: 2 })
+  check sent is api.createOrder.request
+
+  check { status: "new" } is api.createOrder.response.201
+}
+```
+
+- `request` is the body that goes, without the `readOnly` fields, such as an `id` that the server creates. `response.201` is the body that comes with that status, and refuses the `writeOnly` ones, such as a password.
+- Use the status as it is in the contract: `response.201`, `response.default`, `response."4XX"`. By the path, it is `api."POST /orders".request`.
+- They are ordinary shapes: they work in `let`, `expect`, `fake`, `exact`, `&`, and in the message of a queue. In a step such as `api.createOrder { }`, you don't need them to check the answer.
+
 ## Reuse
 
 ```soyyo

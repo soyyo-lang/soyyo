@@ -98,6 +98,34 @@ func (s *Schema) Op(id string) *Operation {
 	return nil
 }
 
+// Forms são as formas de uma operação, com o nome como se escreve: request, response.201, response."4XX".
+func (s *Schema) Forms(id string) (out []About) {
+	t := s.reader()
+	for _, o := range t.operations(s.root.doc) {
+		if _, ok := o.called(id); !ok || s.root.doc.api == "2.0" {
+			continue
+		}
+		for _, x := range t.formsOf(o) {
+			n := x.schema
+			for range 10 { // o nome do esquema não diz nada sobre os campos
+				r, ok := n.get("$ref")
+				if !ok {
+					break
+				}
+				ref, _ := r.val.str()
+				to, _, bad := t.find(r.val, ref)
+				if bad != nil {
+					break
+				}
+				n = to
+			}
+			out = append(out, about(x.written(), x.schema.pos(), n))
+		}
+		return
+	}
+	return
+}
+
 func (s *Schema) reader() *translator { return &translator{read: s.read, out: &File{}} }
 
 func (s *Schema) Kind() string {

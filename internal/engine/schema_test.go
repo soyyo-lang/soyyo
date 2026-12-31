@@ -516,7 +516,7 @@ func FuzzContract(f *testing.F) {
 	f.Add("openapi: 3.1.0\nservers: [{ url: '{x}/v1', variables: { x: 1 } }]\nsecurity: [{ k: [] }]\npaths: { /a: { get: { operationId: getOrder, requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/A' } } } } } } }\ncomponents: { securitySchemes: { k: { type: apiKey, in: query, name: q } }, schemas: { A: { allOf: [{ $ref: '#/components/schemas/A' }], type: [object, 1], required: [b, 2], items: { $ref: '#/components/schemas/A' }, enum: [1, x], additionalProperties: false } } }", int64(422), "a", "b")
 	f.Fuzz(func(t *testing.T, src string, status int64, ct, id string) {
 		defer time.AfterFunc(5*time.Second, func() { panic("travou: " + strconv.Quote(src)) }).Stop()
-		test := "use \"s.yaml\" as s\nscenario \"x\" { s.getOrder { url: \"http://a\", path: { id: 1 }, query: { item: 1 }, expect { status: 200 } }\n s.\"GET /orders/{id}\" { url: \"http://a\", path.id: 1 } }"
+		test := "use \"s.yaml\" as s\nscenario \"x\" { s.getOrder { url: \"http://a\", path: { id: 1 }, query: { item: 1 }, expect { status: 200 } }\n s.\"GET /orders/{id}\" { url: \"http://a\", path.id: 1 } }\nlet a = s.getOrder.request\nlet b = s.\"GET /orders/{id}\".response.200 & { x: s.getOrder.response.404 }"
 		file, err := lang.LoadWith("t.soyyo", func(p string) ([]byte, error) {
 			if p == "t.soyyo" {
 				return []byte(test), nil
@@ -530,6 +530,11 @@ func FuzzContract(f *testing.F) {
 		m, err := New(Options{}).module(file)
 		if err != nil {
 			return
+		}
+		for _, n := range []string{"a", "b"} {
+			if v, err := fake(m.vars[n], nil, newDice(&atomic.Bool{}, "x", "1"), today); err == nil && !accepts(m.vars[n], v) {
+				t.Errorf("%s: fake criou %s", src, Repr(v))
+			}
 		}
 		o := operationOf(m, []string{"s", "getOrder"})
 		if o == nil {
@@ -548,4 +553,73 @@ func FuzzContract(f *testing.F) {
 			o.check(NewObj("status", status, "headers", NewObj("content-type", ct), "body", body, "size", int64(3)), status%2 == 0)
 		}
 	})
+}
+
+func TestOperationShapes(t *testing.T) {
+	const contract = `openapi: 3.0.3
+paths:
+  /users:
+    post:
+      operationId: addUser
+      requestBody: { $ref: '#/components/requestBodies/User' }
+      responses:
+        201: { $ref: '#/components/responses/User' }
+        4XX: { description: no, content: { application/problem+json: { schema: { type: object, required: [title], properties: { title: { type: string } } } } } }
+        default: { description: other, content: { text/plain: { schema: { type: string } }, application/json: { schema: { type: integer } } } }
+    get:
+      operationId: users/list
+      responses: { 200: { description: ok, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/User' } } } } } }
+  /form:
+    post:
+      operationId: sendForm
+      requestBody: { content: { application/x-www-form-urlencoded: { schema: { type: object, required: [a], properties: { a: { type: string } } } } } }
+      responses: { 204: { description: ok } }
+components:
+  requestBodies: { User: { content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } }
+  responses: { User: { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/User' } } } } }
+  schemas:
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, name, password]
+      properties:
+        id: { type: integer, readOnly: true }
+        name: { type: string }
+        password: { type: string, writeOnly: true }
+        boss: { $ref: '#/components/schemas/User' }
+`
+	for _, x := range []struct{ shape, value, bad string }{
+		{"s.addUser.request", `{"name":"a","password":"x"}`, ""}, // id é do servidor
+		{"s.addUser.request", `{"id":1,"name":"a","password":"x"}`, ""}, // quem devolve o que leu manda o id de volta
+		{"exact(s.addUser.request)", `{"id":1,"name":"a","password":"x"}`, ""},
+		{"s.addUser.request", `{"name":"a","password":"x","boss":{"name":"b"}}`, "boss.password"},
+		{"s.addUser.response.201", `{"id":1,"name":"a"}`, ""},
+		{"s.addUser.response.201", `{"id":1,"name":"a","password":"x"}`, "password"},
+		{"s.addUser.response.201", `{"name":"a"}`, "id"},
+		{"s.User", `{"id":1,"name":"a","password":"x"}`, ""},
+		{`s.addUser.response."4XX"`, `{"title":"a"}`, ""}, {`s.addUser.response."4XX"`, `{}`, "title"},
+		{"s.addUser.response.default", `7`, ""},
+		{`s."GET /users".response.200`, `[{"id":1,"name":"a"}]`, ""}, {`s."users/list".response.200`, `[{"name":"a"}]`, "[0].id"},
+		{"s.sendForm.request", `{"a":"1"}`, ""},
+		{`s.addUser.request & { name: "b" }`, `{"name":"a","password":"x"}`, "name"},
+		{`[s.addUser.request, s."POST /users".request]`, `[{"name":"a","password":"x"},{"name":"a"}]`, "[1].password"}, // a mesma, com dois nomes
+	} {
+		shape, _, err := schemaShape(map[string]string{"t.soyyo": "use \"s.yaml\" as s\nlet x = " + x.shape, "s.yaml": contract})
+		if err != nil {
+			t.Errorf("%s: %v", x.shape, err)
+			continue
+		}
+		v, _ := parseJSON([]byte(x.value))
+		var got []string
+		mm, _ := Match(shape, v, "", lang.Pos{})
+		for _, m := range mm {
+			got = append(got, m.Path)
+		}
+		if strings.Join(got, " ") != x.bad {
+			t.Errorf("%s com %s recusou %v, e devia recusar %q", x.shape, x.value, got, x.bad)
+		}
+		if f, err := fake(shape, nil, newDice(&atomic.Bool{}, "x", "1"), today); err != nil || !accepts(shape, f) {
+			t.Errorf("fake(%s): %s %v", x.shape, Repr(f), err)
+		}
+	}
 }

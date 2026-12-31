@@ -61,7 +61,7 @@ testdata/_messages/operations-path.soyyo:26:41: error: there is no action `order
 testdata/_messages/operations-path.soyyo:28:45: error: `shop."GET /orders"` is an operation, so it has to be called as a step  [contract.op_as_value]
     28 | scenario "a path is not a value" { log shop."GET /orders" }
        |                                             ^^^^^^^^^^^^^
-  hint: write shop."GET /orders" { url: base }, or let result = shop."GET /orders" { url: base }
+  hint: write shop."GET /orders" { url: base }, or let result = shop."GET /orders" { url: base }; its bodies are shop."GET /orders".request and shop."GET /orders".response
 
 testdata/_messages/schemas/shop.yaml:16:20: warning: `id` is in /orders/{id}, but not in the parameters of the operation  [contract.undeclared]
     16 |       operationId: getOrder

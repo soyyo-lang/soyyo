@@ -407,20 +407,44 @@
     "message": "`{name}` needs quotes, because it is not a simple name",
     "hint": "write {module}.\"{name}\""
   },
+  "contract.form_part": {
+    "message": "`{name}` has no `{part}`",
+    "hint": "it has: {forms}"
+  },
+  "contract.no_forms": {
+    "message": "the contract describes no body in `{name}`, so it has no shapes",
+    "hint": "describe it in content, or write the shape in the test"
+  },
+  "contract.which_status": {
+    "message": "`{name}.response` needs a status",
+    "hint": "it has: {forms}"
+  },
+  "contract.no_request": {
+    "message": "the contract describes no request body in `{name}`",
+    "hint": "it has: {forms}"
+  },
+  "contract.no_answer": {
+    "message": "the contract describes no body for the answer {status} of `{name}`",
+    "hint": "it has: {forms}"
+  },
+  "contract.range_quotes": {
+    "message": "`{text}` needs quotes",
+    "hint": "write \"{range}\""
+  },
   "contract.schema_as_step": {
     "message": "`{name}` is a schema, not an operation",
     "hint": "use it as a shape, as in: expect { body: {name} }"
   },
   "contract.op_as_value": {
     "message": "`{name}` is an operation, so it has to be called as a step",
-    "hint": "write {name} { url: base }, or let result = {name} { url: base }"
+    "hint": "write {name} { url: base }, or let result = {name} { url: base }; its bodies are {name}.request and {name}.response"
   },
   "contract.twice": {
     "message": "the operationId `{name}` appears twice in the contract, and the first is on line {line}",
     "hint": "give a different name to one of them, or call it by the path, as in {example}"
   },
   "contract.swagger": {
-    "message": "calling operations of Swagger 2.0, such as `{name}`, is not supported yet",
+    "message": "operations of Swagger 2.0, such as `{name}`, are not supported yet",
     "hint": "use http, with the schemas of the contract in body and expect"
   },
   "contract.colon": {

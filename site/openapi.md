@@ -70,6 +70,7 @@ You wrote no shape, and there were 36 checks. Almost all of them came from the c
 | `operationId`, method and path | the step: `shop.getOrder`, or `shop."GET /orders/{id}"` if there is no `operationId` |
 | `parameters` | the names that `path` and `query` accept |
 | schemas | shapes: `fake(shop.NewOrder)` creates a valid body, and `expect { body: shop.Order }` works in any step |
+| the body of an operation | a shape too, even with no name: `shop.createOrder.request`, `shop.createOrder.response.201` |
 | `responses` | the status, the `content-type` and the body, checked in every answer |
 | `format: password` | a `secret`: the value never appears in the output |
 

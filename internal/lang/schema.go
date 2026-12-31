@@ -54,6 +54,7 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 	} else if slices.Contains(t.out.Members, u.As) {
 		t.out.Root = u.As + "#"
 	}
+	t.forms(f, u, doc)
 	uses, whole := f.usesOf(u.As)
 	for _, m := range defs { // antes da raiz, para ficarem com o próprio nome
 		if at, ok := uses[m.name]; ok {
@@ -1290,6 +1291,10 @@ func (t *translator) object(n node, has map[string]member) Expr {
 		for _, f := range m.val.members() {
 			names = append(names, f.name)
 			_, must := need[f.name]
+			if t.mode == "request" && t.flag(f.val, "readOnly") { // o servidor é que preenche
+				seen[f.name] = true
+				continue
+			}
 			if t.mode == "response" && t.writeOnly(f.val) {
 				add(f.name, n.at(f.key), true, &Rule{Pos: n.at(f.key), Kind: "hidden"})
 				continue

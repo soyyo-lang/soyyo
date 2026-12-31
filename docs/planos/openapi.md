@@ -120,7 +120,9 @@ Cuidados na conversão:
 
 **Terceira entrega:** dicas sobre o pedido, o `servers` e a autenticação, em `internal/lang/request.go`. É o item 6. `oneOf` e `anyOf` ficam de fora: qual alternativa a pessoa queria seria um palpite. Um 404 igual ao que o contrato descreve não ganha a dica do prefixo, porque veio da própria API.
 
-**Falta:** `.request` e `.response`, Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false`. No lugar de uma lição, o site ganhou uma página própria, "Teste a partir do seu contrato OpenAPI".
+**Quarta entrega:** `.request` e `.response`, em `internal/lang/forms.go`. É o item 4. O `.request` não exige nem cria os campos `readOnly`, mas aceita: quem devolve o que leu manda o `id` de volta. O status é o que está escrito no contrato: `response.404` não vale por `"4XX"` nem por `default`.
+
+**Falta:** Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false`. No lugar de uma lição, o site ganhou uma página própria, "Teste a partir do seu contrato OpenAPI".
 
 ## O que é um passo de operação
 

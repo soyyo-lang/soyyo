@@ -698,7 +698,7 @@ func TestGuideExamples(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "api/openapi.yaml"), []byte(`openapi: 3.0.3
 paths:
   /orders:
-    post: { operationId: createOrder, responses: { "201": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } } }
+    post: { operationId: createOrder, requestBody: { content: { application/json: { schema: { $ref: "#/components/schemas/NewOrder" } } } }, responses: { "201": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } } }
   /orders/{id}:
     parameters: [{ name: id, in: path, required: true }, { name: details, in: query }]
     get: { operationId: getOrder, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } } }

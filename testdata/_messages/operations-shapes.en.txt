@@ -1,0 +1,31 @@
+testdata/_messages/operations-shapes.soyyo:6:34: error: `shop.createOrder` has no `body`  [contract.form_part]
+     6 |   check body is shop.createOrder.body
+       |                                  ^^^^
+  hint: it has: shop.createOrder.response.201
+
+testdata/_messages/operations-shapes.soyyo:7:34: error: `shop.createOrder.response` needs a status  [contract.which_status]
+     7 |   check body is shop.createOrder.response
+       |                                  ^^^^^^^^
+  hint: it has: shop.createOrder.response.201
+
+testdata/_messages/operations-shapes.soyyo:8:43: error: the contract describes no body for the answer 418 of `shop.createOrder`  [contract.no_answer]
+     8 |   check body is shop.createOrder.response.418
+       |                                           ^^^
+  hint: it has: shop.createOrder.response.201
+
+testdata/_messages/operations-shapes.soyyo:9:34: error: the contract describes no request body in `shop.createOrder`  [contract.no_request]
+     9 |   check body is shop.createOrder.request
+       |                                  ^^^^^^^
+  hint: it has: shop.createOrder.response.201
+
+testdata/_messages/operations-shapes.soyyo:10:22: error: `schemas/shop.yaml` has no operation `creatOrder`  [contract.no_operation]
+    10 |   check body is shop.creatOrder.response.201
+       |                      ^^^^^^^^^^
+  hint: did you mean `shop.createOrder`?
+
+testdata/_messages/operations-shapes.soyyo:11:34: error: the contract describes no body in `shop.deleteOrder`, so it has no shapes  [contract.no_forms]
+    11 |   check body is shop.deleteOrder.response.200
+       |                                  ^^^^^^^^
+  hint: describe it in content, or write the shape in the test
+
+6 errors

@@ -3,6 +3,7 @@ package lang
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -233,6 +234,9 @@ func (l *lexer) number(rest string) error {
 	for {
 		mul, ok := units[u]
 		if !ok {
+			if l.off > 0 && l.src[l.off-1] == '.' && rangeRE.MatchString(rest[:i]) { // api.getOrder.response.4XX
+				return NewDiag(l.pos, "contract.range_quotes", "text", rest[:i], "range", strings.ToUpper(rest[:i]))
+			}
 			return NewDiag(l.pos, "syntax.unknown_unit", "unit", u, "text", rest[:i])
 		}
 		total += time.Duration(f * float64(mul))
@@ -417,3 +421,5 @@ func lexAll(src string, start Pos) (toks []Token, open int, errs Diags) {
 		l.adv(n)
 	}
 }
+
+var rangeRE = regexp.MustCompile(`^[1-5][xX]{2}$`)

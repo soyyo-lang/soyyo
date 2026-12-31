@@ -1,0 +1,6 @@
+testdata/_messages/operations-range.soyyo:3:70: error: `4XX` needs quotes  [contract.range_quotes]
+     3 | scenario "a range of status" { check {} is shop.createOrder.response.4XX }
+       |                                                                      ^^^
+  hint: write "4XX"
+
+1 error

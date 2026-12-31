@@ -41,7 +41,7 @@ testdata/_messages/operations.soyyo:19:8: erro: `shop.Order` é um esquema, e n�
 testdata/_messages/operations.soyyo:20:12: erro: `shop.createOrder` é uma operação, então precisa ser chamada como passo  [contract.op_as_value]
     20 |   log shop.createOrder
        |            ^^^^^^^^^^^
-  dica: escreva shop.createOrder { url: base }, ou let resultado = shop.createOrder { url: base }
+  dica: escreva shop.createOrder { url: base }, ou let resultado = shop.createOrder { url: base }; os corpos dela são shop.createOrder.request e shop.createOrder.response
 
 testdata/_messages/schemas/shop.yaml:9:9: aviso: o contrato não descreve o corpo de 200 em `listOrders`, então ele não será conferido  [contract.no_body]
      9 |         "200": { description: every order }

@@ -21,6 +21,9 @@ type (
 		Pos
 		X    Expr
 		Name string
+
+		form []string // a forma de uma operação que este nome é, em partes: createOrder, response, 201
+		bad  bool     // uma forma que não existe: o erro já foi dito
 	}
 	Index struct {
 		Pos
@@ -188,6 +191,7 @@ type File struct {
 	Members  []string
 	Warnings Diags
 	Ops      []*Operation // de um contrato: as que o teste chama
+	Forms    Diags        // e o que ele cita de errado das formas delas
 	ops      []operation  // todas
 	doc      *schemaDoc
 	nodes    map[Pos]schemaField // o esquema de cada campo, para o editor

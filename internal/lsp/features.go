@@ -123,6 +123,12 @@ func (s *server) follow(d *doc, v *sym, way []string, from, to int) (*index, []*
 	objs := b.val.objs
 	if b.mod != nil {
 		k := b.mod.Root
+		for _, n := range []int{3, 2} { // createOrder.response.201 é um nome só
+			if len(way) >= n && x.top(b.mod).vars[strings.Join(way[:n], ".")] != nil {
+				way = append([]string{strings.Join(way[:n], ".")}, way[n:]...)
+				break
+			}
+		}
 		if len(way) > 0 && x.top(b.mod).vars[way[0]] != nil {
 			k, way = way[0], way[1:]
 		}
@@ -161,6 +167,22 @@ func (s *server) op(d *doc, sc *scan, a []string) *lang.Operation {
 		return x.Op(a[1])
 	}
 	return nil
+}
+
+// forms são as formas da operação que está sendo escrita, com o nome sob o cursor, como response.201, e onde a palavra começa.
+func (s *server) forms(d *doc, p *point, off int, whole bool) (name string, from int, l []lang.About) {
+	mod, op, before, word, from := formAt(d.text, off, whole)
+	if mod == "" {
+		return
+	}
+	v := p.find(mod)
+	if v == nil {
+		return "", 0, nil
+	}
+	if x := s.schema(d, v); x != nil {
+		return before + word, from, x.Forms(op)
+	}
+	return "", 0, nil
 }
 
 func opMD(o *lang.Operation) string {
@@ -378,6 +400,13 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 	p := at(d.text, d.offset(at0), true)
 	if p.comment {
 		return nil
+	}
+	if o, _, l := s.forms(d, p, d.offset(at0), true); o != "" {
+		for _, x := range l {
+			if x.Name == o {
+				return &targetInfo{aboutMD(x), x.Pos.File, x.Pos}
+			}
+		}
 	}
 	if p.inStr {
 		if st := p.top().stmt; p.top().kind == "top" && len(st) == 1 && isID(st[0], "use") {
@@ -623,6 +652,19 @@ func (s *server) complete(d *doc, at0 position) any {
 		return done()
 	}
 	f := p.top()
+	if _, from, l := s.forms(d, p, off, false); len(l) > 0 {
+		before := ""
+		if strings.HasSuffix(d.text[:from], ".response.") {
+			before = "response."
+		}
+		p.start = from
+		for _, x := range l {
+			if n, ok := strings.CutPrefix(x.Name, before); ok {
+				add(1, n, kType, "", aboutMD(x), "")
+			}
+		}
+		return done()
+	}
 	if p.inStr {
 		if f.kind == "top" && len(f.stmt) == 1 && isID(f.stmt[0], "use") {
 			s.completePath(d, p, off, add, 0, ".soyyo")
@@ -713,6 +755,11 @@ func (s *server) complete(d *doc, at0 position) any {
 				}
 				if len(f.stmt) == 0 {
 					return done()
+				}
+			}
+			for _, o := range x.Ops() { // api.createOrder.request
+				if f.kind != "body" || len(f.stmt) > 0 {
+					add(2, key(o.ID), kFunc, o.Method+" "+o.Path, "", "")
 				}
 			}
 			l := x.Names()

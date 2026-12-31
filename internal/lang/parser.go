@@ -803,12 +803,12 @@ func (p *parser) postfix(x Expr) Expr {
 				p.want("member")
 			}
 			if n.Kind == STRING {
-				x = &Select{n.Pos, x, p.plainStr("key")}
+				x = &Select{Pos: n.Pos, X: x, Name: p.plainStr("key")}
 				continue
 			}
 			p.i++
 			for _, part := range strings.Split(n.Text, ".") { // .0.1 é lido como um número só
-				x = &Select{n.Pos, x, part}
+				x = &Select{Pos: n.Pos, X: x, Name: part}
 			}
 		case p.accept("["):
 			p.skipNL()

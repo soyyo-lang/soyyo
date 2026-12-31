@@ -70,6 +70,7 @@ Você não escreveu nenhuma forma, e houve 36 verificações. Quase todas vieram
 | `operationId`, método e caminho | o passo: `loja.getOrder`, ou `loja."GET /orders/{id}"` se não houver `operationId` |
 | `parameters` | os nomes que `path` e `query` aceitam |
 | esquemas | formas: `fake(loja.NewOrder)` cria um corpo válido, e `expect { body: loja.Order }` vale em qualquer passo |
+| o corpo de uma operação | também uma forma, mesmo sem nome: `loja.createOrder.request`, `loja.createOrder.response.201` |
 | `responses` | o status, o `content-type` e o corpo, conferidos em toda resposta |
 | `format: password` | um `secret`: o valor nunca aparece na saída |
 

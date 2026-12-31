@@ -30,6 +30,18 @@ scenario "explains what is missing" {
   shop.createOrder { url: api.base, auth: auth, body: {}, expect { status: 422 } }
 }
 
+# The bodies of an operation are shapes. They help when the contract doesn't give them a name.
+scenario "uses the bodies as shapes" {
+  let sent = fake(shop.createOrder.request, { quantity: 2 })
+  let created = http {
+    post: "${api.base}/orders"
+    auth: auth
+    body: sent
+    expect { status: 201, body: shop.createOrder.response.201 & { quantity: 2 } }
+  }
+  check created.body.item == sent.item
+}
+
 # Without an operationId, or when its name has other characters, use the method and the path, as they are in the contract.
 scenario "calls by the path" {
   shop."GET /orders" { url: api.base, auth: auth }

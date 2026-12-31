@@ -182,7 +182,7 @@ func (f *frame) open(br string) *frame {
 // tail é o nome com pontos no fim de uma instrução, como r.body em check r.body is.
 func tail(s []lang.Token) []string {
 	i := len(s)
-	for i > 0 && (s[i-1].Kind == lang.IDENT || s[i-1].Kind == lang.STRING) {
+	for i > 0 && (s[i-1].Kind == lang.IDENT || s[i-1].Kind == lang.STRING || s[i-1].Kind == lang.VALUE) {
 		if i--; i > 0 && isOp(s[i-1], ".") {
 			i--
 			continue
@@ -200,6 +200,8 @@ func dots(s []lang.Token) (o []string) {
 			o = append(o, t.Text)
 		case i%2 == 0 && i > 0 && t.Kind == lang.STRING:
 			o = append(o, strings.Trim(t.Text, `"'`))
+		case i%2 == 0 && i > 0 && t.Kind == lang.VALUE: // api.createOrder.response.201
+			o = append(o, t.Text)
 		case i%2 == 0 || !isOp(t, "."):
 			return nil
 		}
@@ -329,6 +331,31 @@ func steps(s string) (o []string) {
 
 var wordRE = regexp.MustCompile(`^[\p{L}\p{N}_]+`)
 var lineForRE = regexp.MustCompile(`for\s+([\p{L}_][\p{L}\p{N}_]*)\s+in\b`)
+
+// formRE é a forma de uma operação até o cursor: api.createOrder.response.20 ou api."GET /orders".requ.
+var formRE = regexp.MustCompile(`([\p{L}_][\p{L}\p{N}_]*)\.([\p{L}_][\p{L}\p{N}_]*|"[^"\n]*")\.(?:(response)\.)?("?[\p{L}\p{N}_]*"?)$`)
+
+// formAt acha a forma de uma operação que está sendo escrita: o módulo, a operação, o que vem antes da palavra e onde ela começa.
+func formAt(src string, off int, whole bool) (mod, op, before, word string, from int) {
+	if whole {
+		off += len(regexp.MustCompile(`^[\p{L}\p{N}_]*"?`).FindString(src[off:]))
+	}
+	line := strings.LastIndexByte(src[:off], '\n') + 1
+	m := formRE.FindStringSubmatchIndex(src[line:off])
+	if m == nil {
+		return
+	}
+	at := func(i int) string {
+		if m[2*i] < 0 {
+			return ""
+		}
+		return src[line+m[2*i] : line+m[2*i+1]]
+	}
+	if before = at(3); before != "" {
+		before += "."
+	}
+	return at(1), strings.Trim(at(2), `"`), before, at(4), line + m[8]
+}
 
 // quoted é o módulo antes de um nome entre aspas, como em api."GET /ord|ers", e onde o nome começa. O ponto precisa ser um passo.
 func (p *point) quoted(src string, off int) (mod string, from int) {

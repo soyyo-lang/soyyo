@@ -41,7 +41,7 @@ testdata/_messages/operations.soyyo:19:8: error: `shop.Order` is a schema, not a
 testdata/_messages/operations.soyyo:20:12: error: `shop.createOrder` is an operation, so it has to be called as a step  [contract.op_as_value]
     20 |   log shop.createOrder
        |            ^^^^^^^^^^^
-  hint: write shop.createOrder { url: base }, or let result = shop.createOrder { url: base }
+  hint: write shop.createOrder { url: base }, or let result = shop.createOrder { url: base }; its bodies are shop.createOrder.request and shop.createOrder.response
 
 testdata/_messages/schemas/shop.yaml:9:9: warning: the contract does not describe the body of 200 in `listOrders`, so it will not be checked  [contract.no_body]
      9 |         "200": { description: every order }
