@@ -439,8 +439,36 @@ scenario "pays an order" {
 - The contract is not a shape: always say which schema, as in `api.Order`. A name with a hyphen goes in quotes: `api."order-item"`.
 - `nullable` accepts `null`, `format: int32` checks the range, and with a `discriminator` the failure talks only about the alternative that the field chooses.
 - A field with `format: password` is a `secret`: its value is hidden in the output and in the reports.
-- `readOnly` and `writeOnly` change nothing: the shape has every field.
-- Paths, parameters and status codes are not checked: say them in the `http`, as usual.
+- `readOnly` and `writeOnly` change nothing in `api.Order`: the shape has every field.
+
+In OpenAPI 3, you can also call each operation by its `operationId`. The method and the path come from the contract, and the answer is always checked against it:
+
+```soyyo
+use "api/openapi.yaml" as api
+
+let base = "http://localhost:8080"
+
+scenario "creates and reads an order" {
+  let created = api.createOrder {
+    url: base
+    body: fake(api.NewOrder, { quantity: 2 })
+    expect { status: 201, body.status: "new" }
+  }
+
+  api.getOrder {
+    url: base
+    path: { id: created.body.id }
+    query: { details: true }
+  }
+}
+```
+
+- `url` is the address of the API, without the path. If the contract has a prefix in `servers`, such as `/v1`, include it: `url: "${base}/v1"`.
+- `path` has the values that go between braces in the path, and `query` accepts only what the contract declares. `soyyo check` finds a wrong name, or a missing value in `path`, without calling the API.
+- The other fields are the ones of `http`: `body`, `headers`, `auth`, `expect`, `eventually` and so on. The result is the same too: `created.body.id`, `created.status`.
+- A status that the contract does not have, another `content-type` or a body that does not fit is a failure, even with no `expect`. A `writeOnly` field in the answer is one too.
+- A status of 400 or more still has to be expected, as in `http`: `expect { status: 404 }`. The body is then checked against what the contract says about 404.
+- The request is not checked, so you can send a wrong body on purpose. To call something that the contract does not have, use `http`.
 
 ## Reuse
 

@@ -6,7 +6,7 @@ testdata/_messages/schemas/api.yaml:10:38: aviso: `1.10` em `enum` nunca será a
 testdata/_messages/schemas/api.yaml:17:7: aviso: 2 definições usadas aqui não têm nenhum campo obrigatório, como `Customer`, então {} passa nelas  [schema.vague]
     17 |       properties: { name: { type: string } }
        |       ^^^^^^^^^^
-  dica: diga com required quais precisam existir, ou confira os que importam: api.Customer & { campo: string }
+  dica: diga com required quais precisam existir, ou diga no teste os que importam, como em { campo: string }
 
 ✗ OpenAPI › the alternative that the type chooses <...>
     check { id: 1, payment: { type: "card", number: "12" } } is api.Order  testdata/_messages/running-openapi.soyyo:6

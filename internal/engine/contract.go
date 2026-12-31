@@ -1,0 +1,215 @@
+package engine
+
+import (
+	"context"
+	"net/url"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/soyyo-lang/soyyo/internal/i18n"
+	"github.com/soyyo-lang/soyyo/internal/lang"
+)
+
+// operation é uma chamada descrita em um contrato OpenAPI: um http com o método e o caminho já preenchidos, e com a resposta
+// conferida contra o que o contrato promete.
+type operation struct {
+	*lang.Operation
+	mod *Module
+}
+
+func operationOf(m *Module, action []string) *operation {
+	if o := lang.Called(m.File, action); o != nil {
+		return &operation{o, m.uses[action[0]]}
+	}
+	return nil
+}
+
+func (o *operation) run(ctx context.Context, c *callCtx, f *Object) (*Object, error) {
+	g, _, err := o.request(f)
+	if err != nil {
+		return nil, err
+	}
+	out, err := doHTTP(ctx, c, g)
+	if c.step.Attrs != nil {
+		c.step.Attrs["http.route"] = o.Path
+	}
+	return out, err
+}
+
+// request monta os campos de um http. where é o caminho preenchido.
+func (o *operation) request(f *Object) (g *Object, where string, err error) {
+	name := o.mod.File.Name + "." + o.ID
+	base, err := strField(f, "url")
+	if err != nil {
+		return nil, "", err
+	}
+	if base == "" {
+		return nil, "", i18n.E("contract.no_url", "name", name)
+	}
+	values, err := objField(f, "path")
+	if err != nil {
+		return nil, "", err
+	}
+	in := o.InPath()
+	where = o.Path
+	for _, n := range in {
+		v, ok := values.M[n]
+		if _, gone := v.(missing); !ok || gone {
+			return nil, "", i18n.E("contract.no_path", "name", name, "param", n, "path", o.Path)
+		}
+		switch v.(type) {
+		case *Object, []any:
+			return nil, "", badField("path."+n, v, "string", n+": 7")
+		}
+		s := Text(v)
+		if v == nil || s == "" { // seria outra rota: /orders/ no lugar de /orders/7
+			return nil, "", i18n.E("contract.empty_path", "param", n, "path", o.Path)
+		}
+		where = strings.ReplaceAll(where, "{"+n+"}", url.PathEscape(s))
+	}
+	for _, n := range values.Keys {
+		if !slices.Contains(in, n) {
+			return nil, "", i18n.E("contract.unknown_param", "name", name, "in", "path", "param", n, "params", strings.Join(in, ", "))
+		}
+	}
+	g = NewObj(strings.ToLower(o.Method), strings.TrimRight(base, "/")+where)
+	for _, k := range f.Keys {
+		if k != "url" && k != "path" {
+			g.Set(k, f.M[k])
+		}
+	}
+	if q, ok := f.M["query"].(*Object); ok {
+		q2 := NewObj()
+		for _, k := range q.Keys {
+			v := q.M[k]
+			if l, isList := v.([]any); isList && slices.ContainsFunc(o.Params, func(p lang.Parameter) bool { return p.In == "query" && p.Name == k && p.Joined }) {
+				var s []string
+				for _, x := range l {
+					s = append(s, Text(x))
+				}
+				v = strings.Join(s, ",")
+			}
+			q2.Set(k, v)
+		}
+		g.Set("query", q2)
+	}
+	if _, has := f.M["body"]; has && o.BodyType != "" && o.BodyType != "application/json" {
+		h, err := objField(f, "headers")
+		if err != nil {
+			return nil, "", err
+		}
+		if !slices.ContainsFunc(h.Keys, func(k string) bool { return strings.EqualFold(k, "content-type") }) {
+			h2 := NewObj("content-type", o.BodyType)
+			for _, k := range h.Keys {
+				h2.Set(k, h.M[k])
+			}
+			g.Set("headers", h2)
+		}
+	}
+	return g, where, nil
+}
+
+// promised é o que o contrato diz para um status: o exato, a faixa (2XX) ou default, nesta ordem.
+func (o *operation) promised(status int64) *lang.Response {
+	s := strconv.FormatInt(status, 10)
+	for _, want := range []string{s, s[:1] + "XX", "default"} {
+		for i := range o.Responses {
+			if o.Responses[i].Status == want {
+				return &o.Responses[i]
+			}
+		}
+	}
+	return nil
+}
+
+// media escolhe, entre os corpos prometidos, o do tipo que veio.
+func media(r *lang.Response, ct string) *lang.Media {
+	ct, _, _ = strings.Cut(strings.ToLower(ct), ";")
+	ct = strings.TrimSpace(ct)
+	group, _, _ := strings.Cut(ct, "/")
+	for _, want := range []string{ct, group + "/*", "*/*"} {
+		for i := range r.Media {
+			t, _, _ := strings.Cut(strings.ToLower(r.Media[i].Type), ";")
+			if strings.TrimSpace(t) == want {
+				return &r.Media[i]
+			}
+		}
+	}
+	return nil
+}
+
+// shapeFor é a forma do corpo que veio, ou nil se não há o que conferir.
+func (o *operation) shapeFor(out *Object) (any, bool) {
+	status, _ := out.M["status"].(int64)
+	r := o.promised(status)
+	if n, _ := out.M["size"].(int64); r == nil || n == 0 { // um corpo vazio não tem o que conferir nem o que esconder
+		return nil, false
+	}
+	m := media(r, contentType(out))
+	if m == nil || m.Shape == "" {
+		return nil, false
+	}
+	if _, text := out.M["body"].(string); text && !strings.Contains(contentType(out), "json") {
+		return nil, false // */* com um corpo que não é JSON
+	}
+	s, ok := o.mod.vars[m.Shape]
+	return s, ok
+}
+
+func contentType(out *Object) string {
+	h, _ := out.M["headers"].(*Object)
+	if h == nil {
+		return ""
+	}
+	s, _ := h.M["content-type"].(string)
+	return s
+}
+
+// check confere a resposta com o contrato.
+func (o *operation) check(out *Object, hidden bool) (fs []Failure, checks int) {
+	if len(o.Responses) == 0 {
+		return nil, 0
+	}
+	status, _ := out.M["status"].(int64)
+	r := o.promised(status)
+	if r == nil {
+		var l []string
+		for _, x := range o.Responses {
+			l = append(l, x.Status)
+		}
+		x := i18n.E("contract.status", "name", o.mod.File.Name+"."+o.ID, "status", status, "statuses", strings.Join(l, ", "), "at", filepath.ToSlash(o.Pos.File)+":"+strconv.Itoa(o.Pos.Line))
+		return []Failure{{Kind: "assertion", Code: x.Code, Message: x.Text, Hint: x.Hint, File: o.Pos.File, Line: o.Pos.Line}}, 1
+	}
+	if len(r.Media) == 0 || o.Method == "HEAD" || status == 204 || status == 304 {
+		return nil, 1
+	}
+	var types []string
+	for _, m := range r.Media {
+		types = append(types, m.Type)
+	}
+	ct := contentType(out)
+	if n, _ := out.M["size"].(int64); n == 0 {
+		return []Failure{{Kind: "assertion", Path: "body", Expected: strings.Join(types, " | "), Actual: i18n.T("got.empty_body"), Hint: i18n.T("contract.hint.empty", "status", status), File: r.Pos.File, Line: r.Pos.Line}}, 2
+	}
+	if media(r, ct) == nil {
+		return []Failure{{Kind: "assertion", Path: `headers."content-type"`, Expected: strings.Join(types, " | "), Actual: orNone(ct), Hint: i18n.T("contract.hint.type"), File: r.Pos.File, Line: r.Pos.Line}}, 2
+	}
+	shape, ok := o.shapeFor(out)
+	if !ok {
+		return nil, 2
+	}
+	mm, n := Match(shape, out.M["body"], "body", r.Pos)
+	if hidden {
+		mm = hideValues(mm)
+	}
+	return mismatches(mm), n + 2
+}
+
+func orNone(s string) string {
+	if s == "" {
+		return i18n.T("got.missing")
+	}
+	return s
+}

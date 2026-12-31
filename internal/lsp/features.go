@@ -148,6 +148,78 @@ func (s *server) follow(d *doc, v *sym, way []string, from, to int) (*index, []*
 	return x, objs
 }
 
+// op acha a operação de um contrato que um passo chama, como api.createOrder.
+func (s *server) op(d *doc, sc *scan, a []string) *lang.Operation {
+	if len(a) != 2 {
+		return nil
+	}
+	v := sc.find(a[0])
+	if v == nil {
+		return nil
+	}
+	if x := s.schema(d, v); x != nil {
+		return x.Op(a[1])
+	}
+	return nil
+}
+
+func opMD(o *lang.Operation) string {
+	md := "**" + o.Method + " " + o.Path + "**"
+	if o.Doc != "" {
+		md += "\n\n" + o.Doc
+	}
+	if len(o.Params) > 0 {
+		md += "\n"
+		for _, p := range o.Params {
+			md += "\n- " + paramDoc(p)
+		}
+	}
+	var l []string
+	for _, r := range o.Responses {
+		l = append(l, r.Status)
+	}
+	if len(l) > 0 {
+		md += "\n\n" + i18n.T("lsp.op_status", "list", strings.Join(l, ", "))
+	}
+	return md
+}
+
+func paramDoc(p lang.Parameter) string {
+	name := p.Name
+	if p.Optional {
+		name += "?"
+	}
+	md := "`" + p.In + "` `" + name + ": " + p.Shape + "`"
+	if p.Doc != "" {
+		md += ": " + p.Doc
+	}
+	return md
+}
+
+// opSnippet é o passo com o que não pode faltar.
+func opSnippet(o *lang.Operation) string {
+	n := 1
+	next := func() string { n++; return fmt.Sprintf("$%d", n) }
+	b := o.ID + " {\n  url: ${1:base}\n"
+	if in := o.InPath(); len(in) > 0 {
+		var l []string
+		for _, p := range in {
+			l = append(l, key(p)+": "+next())
+		}
+		b += "  path: { " + strings.Join(l, ", ") + " }\n"
+	}
+	if o.BodyType != "" {
+		b += "  body: " + next() + "\n"
+	}
+	for _, r := range o.Responses {
+		if strings.HasPrefix(r.Status, "2") && len(r.Status) == 3 && r.Status[1] != 'X' && r.Status[1] != 'x' {
+			b += "  expect { status: " + r.Status + " }\n"
+			break
+		}
+	}
+	return b + "}$0"
+}
+
 // component resolve `login` ou `auth.login` e diz em que arquivo está.
 func (s *server) component(d *doc, sc *scan, a []string) (*lang.Component, string) {
 	if len(a) == 0 {
@@ -178,6 +250,9 @@ func (s *server) outputs(d *doc, sc *scan, a []string) (o []lang.FieldSpec) {
 	}
 	if x := s.reg.Actions[strings.Join(a, ".")]; x != nil {
 		return x.Outputs
+	}
+	if s.op(d, sc, a) != nil {
+		return s.reg.Actions["http"].Outputs
 	}
 	if c, _ := s.component(d, sc, a); c != nil && len(c.Body) > 0 {
 		if r, ok := c.Body[len(c.Body)-1].(*lang.Return); ok {
@@ -215,7 +290,13 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 			for _, k := range s.reg.Options[f.field] {
 				o = append(o, lang.FieldSpec{Name: k, Doc: s.reg.Funcs[f.field]})
 			}
-		} else if a := s.reg.Actions[strings.Join(f.action, ".")]; a != nil {
+		} else if op := s.op(d, sc, f.action); op != nil && (f.field == "path" || f.field == "query") {
+			for _, p := range op.Params {
+				if p.In == f.field {
+					o = append(o, lang.FieldSpec{Name: p.Name, Doc: paramDoc(p)})
+				}
+			}
+		} else if a := s.action(d, sc, f.action); a != nil {
 			for _, x := range a.Fields {
 				if x.Name == f.field {
 					for _, k := range x.Keys {
@@ -225,7 +306,17 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 			}
 		}
 	case "step":
-		if a := s.reg.Actions[strings.Join(f.action, ".")]; a != nil {
+		if s.op(d, sc, f.action) != nil {
+			for _, n := range lang.CallFields {
+				spec := lang.FieldSpec{Name: n, Doc: map[string]string{"url": i18n.T("lsp.op.url"), "path": i18n.T("lsp.op.path")}[n]}
+				for _, x := range s.reg.Actions["http"].Fields {
+					if x.Name == n {
+						spec = x
+					}
+				}
+				o = append(o, spec)
+			}
+		} else if a := s.reg.Actions[strings.Join(f.action, ".")]; a != nil {
 			o = append(o, a.Fields...)
 		} else if c, _ := s.component(d, sc, f.action); c != nil {
 			for _, p := range c.Params {
@@ -239,6 +330,14 @@ func (s *server) fields(d *doc, sc *scan) (o []lang.FieldSpec) {
 		meta(lang.StepMeta)
 	}
 	return
+}
+
+// action são os campos de uma ação nativa. Uma operação de um contrato é um http.
+func (s *server) action(d *doc, sc *scan, a []string) *lang.ActionSpec {
+	if s.op(d, sc, a) != nil {
+		return s.reg.Actions["http"]
+	}
+	return s.reg.Actions[strings.Join(a, ".")]
 }
 
 func componentMD(c *lang.Component) string {
@@ -313,6 +412,13 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 					}
 				}
 			}
+			if o := s.op(d, p.scan, f.action); o != nil && f.kind == "object" {
+				for _, x := range o.Params {
+					if x.Name == w && x.In == f.field {
+						t.path, t.pos = x.Pos.File, x.Pos
+					}
+				}
+			}
 			return t
 		}
 		for _, x := range s.given(d, p) {
@@ -339,6 +445,9 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 		}
 		if c, path := s.component(d, p.scan, p.chain[:p.idx+1]); c != nil {
 			return &targetInfo{componentMD(c), path, c.NamePos}
+		}
+		if o := s.op(d, p.scan, p.chain[:p.idx+1]); o != nil {
+			return &targetInfo{opMD(o), o.Pos.File, o.Pos}
 		}
 	}
 	if p.idx == 0 {
@@ -374,7 +483,7 @@ func (s *server) target(d *doc, at0 position) *targetInfo {
 	if v == nil {
 		return nil
 	}
-	if p.idx == 1 && s.reg.Actions[strings.Join(v.action, ".")] != nil {
+	if p.idx == 1 && s.action(d, p.scan, v.action) != nil {
 		if t := spec(s.outputs(d, p.scan, v.action), p.chain[0]+"."); t != nil {
 			return t
 		}
@@ -571,8 +680,19 @@ func (s *server) complete(d *doc, at0 position) any {
 			return done()
 		}
 		if x := s.schema(d, v); x != nil {
-			if len(f.stmt) == 0 && p.actionPos() {
-				return done()
+			if p.actionPos() {
+				ops := x.Ops()
+				for _, o := range ops {
+					ins := o.ID + " { $0 }"
+					if len(ops) <= docsShown {
+						o = x.Op(o.ID)
+						ins = opSnippet(o)
+					}
+					add(1, o.ID, kFunc, o.Method+" "+o.Path, opMD(o), ins)
+				}
+				if len(f.stmt) == 0 {
+					return done()
+				}
 			}
 			l := x.Names()
 			for _, n := range l {
@@ -639,7 +759,11 @@ func (s *server) complete(d *doc, at0 position) any {
 		}
 		comps("", s.file(d.path))
 		for _, v := range p.visible() {
-			if v.kind == "module" && !lang.IsSchema(v.path) {
+			if x := s.schema(d, &v); x != nil {
+				if len(x.Ops()) > 0 {
+					add(2, v.name, kModule, v.path, "", "")
+				}
+			} else if v.kind == "module" {
 				m, _ := s.module(d, &v)
 				comps(v.name+".", m)
 				add(2, v.name, kModule, v.path, "", "")

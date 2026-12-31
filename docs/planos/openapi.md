@@ -114,6 +114,10 @@ Cuidados na conversão:
 
 # Etapa 3: operações
 
+**Primeira entrega:** passo pelo `operationId`, com `url`, `path` e `query`; conferência da resposta; editor; `http.route` e agrupamento pela rota do contrato; guia, receita e exemplo. São os itens 1, 2, 3 e 9 da ordem do trabalho, e parte do 8 e do 10.
+
+**Falta:** nome entre aspas, `.request` e `.response`, dicas sobre o pedido, o `servers` e a autenticação, Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false` e a lição no site.
+
 ## O que é um passo de operação
 
 Um `http` com método e caminho já preenchidos. Aceita os campos do `http`, menos o do método, e mais dois:

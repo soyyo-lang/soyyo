@@ -6,7 +6,7 @@ testdata/_messages/schemas/api.yaml:10:38: warning: `1.10` in `enum` will never 
 testdata/_messages/schemas/api.yaml:17:7: warning: 2 definitions used here have no required field, such as `Customer`, so {} passes in them  [schema.vague]
     17 |       properties: { name: { type: string } }
        |       ^^^^^^^^^^
-  hint: list the ones that must exist with required, or check the ones that matter: api.Customer & { field: string }
+  hint: list the ones that must exist with required, or say in the test the ones that matter, as in { field: string }
 
 ✗ OpenAPI › the alternative that the type chooses <...>
     check { id: 1, payment: { type: "card", number: "12" } } is api.Order  testdata/_messages/running-openapi.soyyo:6

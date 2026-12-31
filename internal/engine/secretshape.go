@@ -119,6 +119,8 @@ func secretIn(s any, seen map[*Object]bool) bool {
 		return in(x.x)
 	case openList:
 		return in(x.head) || in(x.rest)
+	case hiddenC:
+		return true
 	case condC:
 		return in(x.cond) || in(x.yes) || in(x.no)
 	case oneC:
@@ -199,6 +201,9 @@ func reveal(s, v any) (lost bool) {
 		return revealList(x, nil, v) || lost
 	case openList:
 		return revealList(x.head, x.rest, v)
+	case hiddenC:
+		secretC{eng: x.eng, pos: x.pos}.mark(v)
+		return false
 	case condC:
 		reveal(x.cond, v)
 		if accepts(x.cond, v) {

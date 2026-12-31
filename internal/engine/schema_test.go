@@ -507,3 +507,36 @@ func FuzzYAML(f *testing.F) {
 		}
 	})
 }
+
+// FuzzContract chama uma operação de um contrato qualquer, com respostas que ele pode ou não prever.
+func FuzzContract(f *testing.F) {
+	b, _ := os.ReadFile("../../examples/api/openapi.yaml")
+	f.Add(string(b), int64(200), "application/json", "7")
+	f.Add("openapi: 3.1.0\npaths: { '/a/{id}/:x': { $ref: '#/paths/~1b' }, /b: { get: { operationId: getOrder, parameters: [{ $ref: '#/x' }, 1], responses: { 2XX: { content: { '*/*': { schema: { writeOnly: true } } } }, default: { $ref: '#/paths' } } } } }", int64(404), "text/plain", "")
+	f.Fuzz(func(t *testing.T, src string, status int64, ct, id string) {
+		defer time.AfterFunc(5*time.Second, func() { panic("travou: " + strconv.Quote(src)) }).Stop()
+		test := "use \"s.yaml\" as s\nscenario \"x\" { s.getOrder { url: \"http://a\", path: { id: 1 }, query: { item: 1 }, expect { status: 200 } } }"
+		file, err := lang.LoadWith("t.soyyo", func(p string) ([]byte, error) {
+			if p == "t.soyyo" {
+				return []byte(test), nil
+			}
+			return []byte(src), nil
+		})
+		if err != nil {
+			return
+		}
+		lang.CheckFile(file, Registry())
+		m, err := New(Options{}).module(file)
+		if err != nil {
+			return
+		}
+		o := operationOf(m, []string{"s", "getOrder"})
+		if o == nil {
+			return
+		}
+		o.request(NewObj("url", "http://a", "path", NewObj("id", id)))
+		for _, body := range []any{nil, "x", NewObj("id", id), []any{int64(1)}} {
+			o.check(NewObj("status", status, "headers", NewObj("content-type", ct), "body", body, "size", int64(3)), status%2 == 0)
+		}
+	})
+}

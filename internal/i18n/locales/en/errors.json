@@ -359,6 +359,70 @@
     "message": "{count} with an error, which these tests do not use: {why}",
     "hint": "nothing stops now, but a test that uses it will"
   },
+  "contract.status": {
+    "message": "the contract does not have the status {status} for `{name}`",
+    "hint": "it has: {statuses} ({at}); fix the API, or add the status to the contract"
+  },
+  "contract.no_url": {
+    "message": "`{name}` needs the address of the API",
+    "hint": "for example: url: \"http://localhost:8080\"; the path comes from the contract"
+  },
+  "contract.no_path": {
+    "message": "`{name}` needs `{param}`, which is part of {path}",
+    "hint": "write: path: { {param}: 7 }"
+  },
+  "contract.empty_path": {
+    "message": "`{param}` is empty, and {path} would be another address",
+    "hint": "check where the value comes from"
+  },
+  "contract.unknown_param": {
+    "message": "`{name}` has no `{param}` in `{in}`",
+    "hint": "it has: {params}; to send something that the contract does not have, use http"
+  },
+  "contract.no_params": {
+    "message": "`{name}` has nothing in `{in}`, so `{param}` does not exist",
+    "hint": "remove it, or use http to send something that the contract does not have"
+  },
+  "contract.no_operation": {
+    "message": "`{path}` has no operation `{name}`",
+    "hint": "it has: {names}"
+  },
+  "contract.no_names": {
+    "message": "no operation in `{path}` has an operationId that works as a name here, so `{name}` does not exist",
+    "hint": "give it an operationId with only letters, numbers and _, such as createOrder, or use http"
+  },
+  "contract.schema_as_step": {
+    "message": "`{name}` is a schema, not an operation",
+    "hint": "use it as a shape, as in: expect { body: {name} }"
+  },
+  "contract.op_as_value": {
+    "message": "`{name}` is an operation, so it has to be called as a step",
+    "hint": "write {name} { url: base }, or let result = {name} { url: base }"
+  },
+  "contract.twice": {
+    "message": "the operationId `{name}` appears twice in the contract, and the first is on line {line}",
+    "hint": "give a different name to one of them"
+  },
+  "contract.swagger": {
+    "message": "calling operations of Swagger 2.0, such as `{name}`, is not supported yet",
+    "hint": "use http, with the schemas of the contract in body and expect"
+  },
+  "contract.colon": {
+    "message": "`:{name}` in {path} is not a parameter in OpenAPI, so it goes as it is",
+    "hint": "write {{name}} in the contract"
+  },
+  "contract.undeclared": {
+    "message": "`{name}` is in {path}, but not in the parameters of the operation",
+    "hint": "it works, but the contract is incomplete: declare it with in: path"
+  },
+  "contract.no_body": {
+    "message": "the contract does not describe the body of {status} in `{name}`, so it will not be checked",
+    "hint": "describe it in content, or say what matters in expect"
+  },
+  "contract.no_responses": {
+    "message": "the contract does not say what `{name}` answers, so nothing will be checked",
+    "hint": "list the status codes in responses, or say what matters in expect"
+  },
   "schema.typo": {
     "message": "`{rule}` is not a JSON Schema rule, so it does nothing",
     "hint": "see the name of the rule"
@@ -373,7 +437,7 @@
   },
   "schema.vague": {
     "message": "{count} used here have no required field, such as `{name}`, so {} passes in them",
-    "hint": "list the ones that must exist with required, or check the ones that matter: {module}.{name} & { field: string }"
+    "hint": "list the ones that must exist with required, or say in the test the ones that matter, as in { field: string }"
   },
   "schema.root_open": {
     "message": "`{name}` has definitions, but nothing about the whole data, so it accepts anything",
@@ -1344,7 +1408,7 @@
     "hint": "only names written in your files can change"
   },
   "rename.schema": {
-    "message": "`{name}` comes from the schema `{file}`",
+    "message": "`{name}` comes from `{file}`",
     "hint": "change it there and in the tests that use it"
   },
   "rename.outside": {

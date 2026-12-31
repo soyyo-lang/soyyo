@@ -70,6 +70,7 @@ func (f *File) schema(u *Use, up string, read func(string) ([]byte, error)) (*Fi
 		t.define(root, t.out.Root)
 		t.drain()
 	}
+	t.calls(f, u.As, doc)
 	t.finish()
 	byPlace := func(a, b *Diag) int {
 		return cmp.Or(strings.Compare(a.File, b.File), a.Line-b.Line, a.Col-b.Col)
@@ -214,6 +215,7 @@ type job struct {
 	n    node
 	v    *VarDecl
 	need use
+	mode string
 }
 
 type translator struct {
@@ -230,7 +232,8 @@ type translator struct {
 	order     []string
 	weak      map[string]bool // definições em que alguma regra ficou de fora
 	guards    []*guard
-	vague     int // definições de um contrato sem nenhum campo obrigatório, e a primeira
+	mode      string // "response": os campos writeOnly não podem vir
+	vague     int    // definições de um contrato sem nenhum campo obrigatório, e a primeira
 	vagueAt   Pos
 	vagueName string
 	assume    string // o tipo que o esquema em volta já exige, e que vale para allOf, if e not
@@ -292,7 +295,7 @@ func (t *translator) skip(p Pos, rule string) {
 
 // define dá um nome a um esquema e o põe na fila.
 func (t *translator) define(n node, name string) string {
-	key := n.doc.path + "#" + strconv.Itoa(n.from)
+	key := n.doc.path + "#" + strconv.Itoa(n.from) + t.mode
 	if have := t.names[key]; have != "" {
 		return have
 	}
@@ -302,14 +305,16 @@ func (t *translator) define(n node, name string) string {
 	t.names[key], t.taken[name] = name, true
 	v := &VarDecl{Pos: n.pos(), Name: name}
 	t.out.Vars = append(t.out.Vars, v)
-	t.queue = append(t.queue, job{n, v, t.need})
+	t.queue = append(t.queue, job{n, v, t.need, t.mode})
 	return name
 }
 
 func (t *translator) drain() {
+	mode := t.mode
+	defer func() { t.mode = mode }()
 	for len(t.queue) > 0 {
 		j := t.queue[0]
-		t.queue, t.need, t.now = t.queue[1:], j.need, j.v.Name
+		t.queue, t.need, t.now, t.mode = t.queue[1:], j.need, j.v.Name, j.mode
 		before := len(t.errs)
 		j.v.Val = t.shape(j.n)
 		t.open(j.n)
@@ -378,7 +383,7 @@ func (t *translator) finish() {
 	if t.vague == 1 {
 		t.warn(t.vagueAt, "schema.nothing_required", "name", t.vagueName)
 	} else if t.vague > 1 {
-		t.warn(t.vagueAt, "schema.vague", "count", i18n.N("definitions", t.vague), "name", t.vagueName, "module", t.out.Name)
+		t.warn(t.vagueAt, "schema.vague", "count", i18n.N("definitions", t.vague), "name", t.vagueName)
 	}
 	if len(t.errs) > 0 {
 		return
@@ -1285,6 +1290,10 @@ func (t *translator) object(n node, has map[string]member) Expr {
 		for _, f := range m.val.members() {
 			names = append(names, f.name)
 			_, must := need[f.name]
+			if t.mode == "response" && t.writeOnly(f.val) {
+				add(f.name, n.at(f.key), true, &Rule{Pos: n.at(f.key), Kind: "hidden"})
+				continue
+			}
 			t.field = f.name
 			val := t.shape(f.val)
 			t.field = ""
@@ -1537,7 +1546,9 @@ func (f *File) usesOf(as string) (defs map[string]Pos, whole *Pos) {
 }
 
 // exprs visita as expressões do arquivo. fn devolve false para não entrar em uma.
-func (f *File) exprs(fn func(Expr) bool) {
+func (f *File) exprs(fn func(Expr) bool) { f.visit(fn, func(*Step) {}) }
+
+func (f *File) visit(fn func(Expr) bool, onStep func(*Step)) {
 	var expr func(e Expr)
 	expr = func(e Expr) {
 		if e == nil || !fn(e) {
@@ -1584,6 +1595,7 @@ func (f *File) exprs(fn func(Expr) bool) {
 		}
 	}
 	step := func(s *Step) {
+		onStep(s)
 		expr(s.Desc)
 		loop(s.For)
 		fields(s.Fields)

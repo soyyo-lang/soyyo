@@ -1,0 +1,31 @@
+# Calls the API by the names in its OpenAPI contract: the method and the path come from it, and every answer is checked.
+suite "OpenAPI operations"
+
+use "lib/server.soyyo" as server
+use "api/openapi.yaml" as shop
+
+before {
+  let api = server.start {}
+  let session = shop.login { url: api.base, body: { user: "ana", password: secret("secret123") } }
+  let auth = { bearer: session.body.token }
+}
+
+scenario "creates, reads and deletes an order" {
+  let created = shop.createOrder {
+    url: api.base
+    auth: auth
+    body: fake(shop.NewOrder, { quantity: 2 })
+    expect { status: 201, body: { quantity: 2, status: "new" } }
+  }
+  let id = created.body.id
+
+  shop.getOrder { url: api.base, auth: auth, path: { id: id }, expect { body.item: created.body.item } }
+  shop.listOrders { url: api.base, auth: auth, query: { item: created.body.item }, expect { body.count: 1 } }
+  shop.deleteOrder { url: api.base, auth: auth, path: { id: id } }
+
+  shop.getOrder "is gone" { url: api.base, auth: auth, path: { id: id }, expect { status: 404 } }
+}
+
+scenario "explains what is missing" {
+  shop.createOrder { url: api.base, auth: auth, body: {}, expect { status: 422 } }
+}

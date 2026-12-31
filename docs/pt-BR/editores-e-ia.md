@@ -71,6 +71,7 @@ O LSP segue o idioma do editor (`locale`). Para fixar um, defina `SOYYO_LANG` ou
 - completar por contexto: ações, componentes, campos, resultados de passos, variáveis, tipos, funções e caminhos em `use`; funciona com o arquivo incompleto
 - em `fake(Pedido, { })`, `Pedido & { }` e `pedido is { }`, os campos que podem ir ali; depois de `pedido.`, os campos que o valor tem, também em `r.body.` quando o `expect` do passo descreve o `body`
 - de um JSON Schema ou de um contrato OpenAPI: nomes das definições, campos, descrições e a linha em que cada um está; os erros do teste mudam assim que o arquivo do esquema muda
+- das operações de um contrato OpenAPI: depois de `api.`, cada operação como um passo pronto para preencher; em `path` e `query`, os nomes que ela declara; em `r.body.`, os campos da resposta
 - ajuda ao passar o mouse e ir para definição, inclusive entre arquivos
 - renomear variáveis, componentes, parâmetros, módulos e campos, em todos os arquivos da pasta aberta
 - correção rápida para "você quis dizer", formatação e lista de símbolos

@@ -13,6 +13,7 @@ import (
 type Schema struct {
 	root node
 	defs []member
+	read func(string) ([]byte, error)
 }
 
 // About descreve uma definição ou um campo.
@@ -39,7 +40,7 @@ func OpenSchema(path string, read func(string) ([]byte, error)) *Schema {
 	if bad != nil || doc.root().kind() != '{' {
 		return nil
 	}
-	return &Schema{doc.root(), definitions(doc.root())}
+	return &Schema{doc.root(), definitions(doc.root()), read}
 }
 
 // Root descreve o arquivo inteiro. Um contrato não tem uma forma sua, mas tem um título.
@@ -53,6 +54,44 @@ func (s *Schema) Root(name string) About {
 	}
 	return about(name, s.root.pos(), s.root)
 }
+
+// Ops são as operações do contrato que dá para chamar pelo nome, sem os parâmetros.
+func (s *Schema) Ops() (out []*Operation) {
+	if s.root.doc.api == "2.0" {
+		return nil
+	}
+	for _, o := range s.reader().operations(s.root.doc) {
+		if identRE.MatchString(o.id) {
+			out = append(out, &Operation{ID: o.id, Method: o.method, Path: o.path, Pos: o.at, Doc: o.doc()})
+		}
+	}
+	return
+}
+
+// Op descreve uma operação, com os parâmetros e os status que ela prevê.
+func (s *Schema) Op(id string) *Operation {
+	t := s.reader()
+	for _, o := range t.operations(s.root.doc) {
+		if o.id != id || s.root.doc.api == "2.0" {
+			continue
+		}
+		out := &Operation{ID: o.id, Method: o.method, Path: o.path, Pos: o.at, Doc: o.doc(), Params: t.params(o)}
+		if _, ok := o.node.get("requestBody"); ok {
+			out.BodyType = "body"
+		}
+		if rs, ok := o.node.get("responses"); ok {
+			for _, r := range rs.val.members() {
+				if !strings.HasPrefix(r.name, "x-") {
+					out.Responses = append(out.Responses, Response{Pos: rs.val.at(r.key), Status: r.name})
+				}
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func (s *Schema) reader() *translator { return &translator{read: s.read, out: &File{}} }
 
 func (s *Schema) Kind() string {
 	switch {

@@ -32,6 +32,7 @@ The suites start the demo API in [`api/`](api) by themselves, so you need Go. To
 | [18-fake-data](18-fake-data.soyyo) | `fake`, `one_of`, `format` and `check_digits`: test data from shapes; needs no server |
 | [19-json-schema](19-json-schema.soyyo) | shapes and test data from [a JSON Schema](schemas/order.json) |
 | [20-openapi](20-openapi.soyyo) | the answers checked against the schemas of [an OpenAPI contract](api/openapi.yaml) |
+| [21-openapi-operations](21-openapi-operations.soyyo) | the API called by the names in the contract, with every answer checked |
 | [lib/](lib) | the components the others import; [br](lib/br.soyyo) (CPF, CNPJ, CEP...) and [codes](lib/codes.soyyo) (EAN, ISBN, IMEI) are ready to copy |
 
 To see what the messages look like when something is wrong, read [`testdata/_messages`](../testdata/_messages).

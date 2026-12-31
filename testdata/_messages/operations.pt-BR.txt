@@ -1,0 +1,66 @@
+testdata/_messages/operations.soyyo:6:8: erro: `schemas/shop.yaml` não tem a operação `creatOrder`  [contract.no_operation]
+     6 |   shop.creatOrder { url: base }
+       |        ^^^^^^^^^^
+  dica: você quis dizer `createOrder`?
+
+testdata/_messages/operations.soyyo:7:38: erro: `shop.getOrder` não tem `ide` em `path`  [contract.unknown_param]
+     7 |   shop.getOrder { url: base, path: { ide: 7 } }
+       |                                      ^^^
+  dica: você quis dizer `id`?
+
+testdata/_messages/operations.soyyo:8:41: erro: `shop.listOrders` não tem `itm` em `query`  [contract.unknown_param]
+     8 |   shop.listOrders { url: base, query: { itm: "book" } }
+       |                                         ^^^
+  dica: você quis dizer `item`?
+
+testdata/_messages/operations.soyyo:9:41: erro: `shop.createOrder` não tem nada em `path`, então `id` não existe  [contract.no_params]
+     9 |   shop.createOrder { url: base, path: { id: 7 } }
+       |                                         ^^
+  dica: retire, ou use http para mandar algo que o contrato não tem
+
+testdata/_messages/operations.soyyo:10:33: erro: shop.createOrder não tem o campo `bdy`  [field.unknown]
+    10 |   shop.createOrder { url: base, bdy: {} }
+       |                                 ^^^
+  dica: você quis dizer `body`?
+
+testdata/_messages/operations.soyyo:14:3: erro: `shop.getOrder` precisa do endereço da API  [contract.no_url]
+    14 |   shop.getOrder { path: { id: 7 } }
+       |   ^^^^
+  dica: por exemplo: url: "http://localhost:8080"; o caminho vem do contrato
+
+testdata/_messages/operations.soyyo:15:3: erro: `shop.getOrder` precisa de `id`, que faz parte de /orders/{id}  [contract.no_path]
+    15 |   shop.getOrder { url: base }
+       |   ^^^^
+  dica: escreva: path: { id: 7 }
+
+testdata/_messages/operations.soyyo:19:8: erro: `shop.Order` é um esquema, e não uma operação  [contract.schema_as_step]
+    19 |   shop.Order { url: base }
+       |        ^^^^^
+  dica: use como forma, como em: expect { body: shop.Order }
+
+testdata/_messages/operations.soyyo:20:12: erro: `shop.createOrder` é uma operação, então precisa ser chamada como passo  [contract.op_as_value]
+    20 |   log shop.createOrder
+       |            ^^^^^^^^^^^
+  dica: escreva shop.createOrder { url: base }, ou let resultado = shop.createOrder { url: base }
+
+testdata/_messages/schemas/shop.yaml:9:9: aviso: o contrato não descreve o corpo de 200 em `listOrders`, então ele não será conferido  [contract.no_body]
+     9 |         "200": { description: every order }
+       |         ^
+  dica: descreva em content, ou diga o que importa no expect
+
+testdata/_messages/schemas/shop.yaml:16:20: aviso: `id` está em /orders/{id}, mas não nos parâmetros da operação  [contract.undeclared]
+    16 |       operationId: getOrder
+       |                    ^^^^^^^^
+  dica: funciona, mas o contrato está incompleto: declare com in: path
+
+testdata/_messages/schemas/shop.yaml:20:20: aviso: o contrato não diz o que `deleteOrder` responde, então nada será conferido  [contract.no_responses]
+    20 |       operationId: deleteOrder
+       |                    ^^^^^^^^^^^
+  dica: liste os códigos de status em responses, ou diga o que importa no expect
+
+testdata/_messages/schemas/shop.yaml:24:20: aviso: `:id` em /orders/:id/pay não é um parâmetro no OpenAPI, então vai como está  [contract.colon]
+    24 |       operationId: payOrder
+       |                    ^^^^^^^^
+  dica: escreva {id} no contrato
+
+9 erros

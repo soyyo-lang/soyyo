@@ -695,7 +695,19 @@ func TestGuideExamples(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "schemas/pedido.json"), []byte(`{ "type": "object", "required": ["quantidade"], "properties": { "quantidade": { "type": "integer" } }, "$defs": { "Novo": { "$ref": "#" } } }`), 0o644)
 	os.WriteFile(filepath.Join(dir, "schemas/order.json"), []byte(`{ "type": "object", "required": ["quantity"], "properties": { "quantity": { "type": "integer" } }, "$defs": { "New": { "$ref": "#" } } }`), 0o644)
 	os.Mkdir(filepath.Join(dir, "api"), 0o755)
-	os.WriteFile(filepath.Join(dir, "api/openapi.yaml"), []byte("openapi: 3.0.3\ncomponents:\n  schemas:\n    Order: { type: object, required: [status], properties: { status: { type: string } } }\n    Payment: { type: object, required: [type], properties: { type: { type: string } } }\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "api/openapi.yaml"), []byte(`openapi: 3.0.3
+paths:
+  /orders:
+    post: { operationId: createOrder, responses: { "201": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } } }
+  /orders/{id}:
+    parameters: [{ name: id, in: path, required: true }, { name: details, in: query }]
+    get: { operationId: getOrder, responses: { "200": { description: ok, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } } }
+components:
+  schemas:
+    NewOrder: { type: object, required: [quantity], properties: { quantity: { type: integer } } }
+    Order: { type: object, required: [status], properties: { id: { type: integer }, status: { type: string } } }
+    Payment: { type: object, required: [type], properties: { type: { type: string } } }
+`), 0o644)
 	count := map[string]int{}
 	for _, tag := range i18n.Tags() {
 		b, _ := os.ReadFile("internal/i18n/locales/" + tag + "/guide.md")

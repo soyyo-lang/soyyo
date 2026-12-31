@@ -1,0 +1,27 @@
+use "schemas/shop.yaml" as shop
+
+let base = "http://localhost:8080"
+
+scenario "wrong names" {
+  shop.creatOrder { url: base }
+  shop.getOrder { url: base, path: { ide: 7 } }
+  shop.listOrders { url: base, query: { itm: "book" } }
+  shop.createOrder { url: base, path: { id: 7 } }
+  shop.createOrder { url: base, bdy: {} }
+}
+
+scenario "something is missing" {
+  shop.getOrder { path: { id: 7 } }
+  shop.getOrder { url: base }
+}
+
+scenario "a schema and an operation are not the same" {
+  shop.Order { url: base }
+  log shop.createOrder
+}
+
+scenario "a contract that says little" {
+  shop.listOrders { url: base }
+  shop.deleteOrder { url: base, path: { id: 7 } }
+  shop.payOrder { url: base }
+}

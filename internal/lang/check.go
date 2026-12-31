@@ -626,6 +626,14 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 				c.err(st.Pos, "param.missing", "param", p.Name, "component", name)
 			}
 		}
+	} else if o := Called(c.f, st.Action); o != nil {
+		c.operation(st, o)
+		allowed, outputs = CallFields, names(c.reg.Actions["http"].Outputs)
+		for _, k := range []string{"expect", "while"} {
+			if e := FindField(st.Fields, k); e != nil {
+				c.keys(e.Val, outputs, i18n.T("where.result_of", "action", name))
+			}
+		}
 	} else if len(st.Action) == 1 && slices.ContainsFunc(c.f.Plugins, func(p *VarDecl) bool { return p.Name == name }) {
 		return nil // vem antes das nativas: uma ação nova não pode tomar o nome de um plugin que já existe
 	} else if a := c.reg.Actions[name]; a != nil {
@@ -655,6 +663,20 @@ func (c *checker) step(st *Step, s *scope) (outputs []string) {
 			}
 		}
 		sort.Strings(opts)
+		for _, u := range c.f.Uses {
+			if len(st.Action) == 2 && u.As == st.Action[0] && u.Mod != nil && u.Mod.Contract() {
+				l := u.Mod.OpNames()
+				switch {
+				case slices.Contains(u.Mod.Members, st.Action[1]):
+					c.err(st.Parts[1], "contract.schema_as_step", "name", name, "schema", st.Action[1])
+				case len(l) == 0:
+					c.err(st.Parts[1], "contract.no_names", "path", u.Path, "name", st.Action[1])
+				default:
+					c.err(st.Parts[1], "contract.no_operation", "path", u.Path, "name", st.Action[1], "names", list(firstOf(l, 20))).Closest(st.Action[1], l)
+				}
+				return nil
+			}
+		}
 		if d := Foreign(st.Pos, name); d != nil {
 			c.out = append(c.out, Problem{d, "error"})
 			return nil
@@ -729,6 +751,10 @@ func (c *checker) expr(e Expr, s *scope) {
 					if !slices.Contains(opts, x.Name) {
 						if slices.ContainsFunc(sym.mod.Components, func(k *Component) bool { return k.Name == x.Name }) {
 							c.err(x.Pos, "module.component_as_value", "name", id.Name+"."+x.Name)
+							return
+						}
+						if sym.mod.Contract() && slices.ContainsFunc(sym.mod.ops, func(o operation) bool { return o.id == x.Name }) {
+							c.err(x.Pos, "contract.op_as_value", "name", id.Name+"."+x.Name)
 							return
 						}
 						all := slices.Clone(opts)

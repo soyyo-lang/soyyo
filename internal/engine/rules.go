@@ -95,6 +95,8 @@ func (e *Env) rule(x *lang.Rule) (any, error) {
 		return condC{x.Pos, args[0], args[1], args[2]}, nil
 	case "one":
 		return oneC{x.Pos, args}, nil
+	case "hidden":
+		return hiddenC{x.Pos, e.eng}, nil
 	case "either":
 		var o any
 		for i, a := range args {
@@ -211,6 +213,17 @@ func orThis(at string) string {
 		return i18n.T("rule.value")
 	}
 	return "`" + at + "`"
+}
+
+// hiddenC é um campo writeOnly em uma resposta: não devia vir, e costuma ser uma senha.
+type hiddenC struct {
+	pos lang.Pos
+	eng *Engine
+}
+
+func (c hiddenC) String() string { return i18n.T("want.write_only") }
+func (c hiddenC) match(v any, at string, m *matcher) {
+	m.from(c.pos, func() { m.fail(at, c.String(), describe(v)) })
 }
 
 // ---- alternativas ----

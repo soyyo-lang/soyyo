@@ -30,6 +30,7 @@ type schemaDoc struct {
 	marks  []int                // quantas letras há antes de cada pedaço de markEvery bytes
 	ids    map[string]*resource // só quando um $ref precisa: percorre o arquivo todo
 	mu     sync.Mutex
+	ops    []operation         // de um contrato
 	long   map[int]*bigMembers // os campos dos objetos grandes, como $defs: relê-los a cada tecla se sentiria
 }
 

@@ -473,6 +473,11 @@ func (x *index) step(st *lang.Step, e *env, f *lang.File) []*object {
 	k := x.called(st, e, f)
 	act := strings.Join(st.Action, ".")
 	var got []*object
+	op := lang.Called(f, st.Action)
+	if o := op; o != nil {
+		x.join(x.at(st.Parts[1], o.ID), x.at(o.Pos, o.ID))
+		got = append(got, x.answer(st, o, f))
+	}
 	if k != nil {
 		got = append(got, k.ret.objs...)
 	}
@@ -504,6 +509,20 @@ func (x *index) step(st *lang.Step, e *env, f *lang.File) []*object {
 				c = x.set(o, fd.Path[1:], fd.Parts[1:])
 			}
 			x.add(c, v)
+		case op != nil && (n == "path" || n == "query"): // o nome é do contrato
+			for _, p := range op.Params {
+				if p.In != n {
+					continue
+				}
+				if len(fd.Path) > 1 && fd.Path[1] == p.Name {
+					x.join(x.at(fd.Parts[1], p.Name), x.at(p.Pos, p.Name))
+				}
+				for _, o := range v {
+					if y := o.fields[p.Name]; y != nil && len(fd.Path) == 1 {
+						x.join(y.name, x.at(p.Pos, p.Name))
+					}
+				}
+			}
 		case slices.Contains(ownedFields, n):
 			x.own(v)
 		}
@@ -514,6 +533,28 @@ func (x *index) step(st *lang.Step, e *env, f *lang.File) []*object {
 		return []*object{l}
 	}
 	return got
+}
+
+// answer é o resultado de uma operação, com o corpo que o contrato promete quando dá certo.
+func (x *index) answer(st *lang.Step, o *lang.Operation, f *lang.File) *object {
+	r := x.object(o)
+	b := x.top(f).vars[st.Action[0]]
+	if b == nil || b.mod == nil {
+		return r
+	}
+	for _, s := range o.Responses {
+		for _, m := range s.Media {
+			v := x.top(b.mod).vars[m.Shape]
+			if v == nil || !strings.HasPrefix(s.Status, "2") {
+				continue
+			}
+			if r.fields["body"] == nil { // body é um nome do Soyyo: não vai para a lista dos que dá para trocar
+				r.fields["body"] = &field{&name{text: "body", at: []site{{m.Pos.File, m.Pos.Line, m.Pos.Col}}, owned: true, declared: true}, &cell{}}
+			}
+			x.add(r.fields["body"].val, v.val.objs)
+		}
+	}
+	return r
 }
 
 // called acha o componente de um passo e liga os nomes usados na chamada.

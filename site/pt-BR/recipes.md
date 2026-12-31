@@ -217,7 +217,44 @@ scenario "o estoque segue o esquema" {
 }
 ```
 
-O mesmo esquema cria dados com `fake(estoque)`. Um contrato OpenAPI também serve, em YAML ou JSON. Mais em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
+O mesmo esquema cria dados com `fake(estoque)`. Mais em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
+
+### Chamar a API pelo contrato OpenAPI
+
+O método e o caminho vêm do contrato, e um status, um `content-type` ou um corpo que não está nele é uma falha.
+
+```json [loja.json]
+{
+  "openapi": "3.0.3",
+  "paths": {
+    "/stock": {
+      "get": {
+        "operationId": "getStock",
+        "responses": {
+          "200": {
+            "description": "O estoque",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "required": ["units"],
+              "properties": { "units": { "type": "integer", "minimum": 0 } }
+            } } }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+```soyyo
+use "loja.json" as loja
+
+scenario "o estoque segue o contrato" {
+  loja.getStock { url: "http://127.0.0.1:8099" }
+}
+```
+
+O contrato pode ser o arquivo YAML que a equipe já tem. `path`, `query` e os outros campos estão em [JSON Schema e OpenAPI](/pt-BR/guide/schemas).
 
 ### Dados que nunca se misturam
 

@@ -359,6 +359,70 @@
     "message": "{count} com erro, que estes testes não usam: {why}",
     "hint": "por enquanto nada para, mas um teste que a use vai parar"
   },
+  "contract.status": {
+    "message": "o contrato não prevê o status {status} em `{name}`",
+    "hint": "ele prevê: {statuses} ({at}); corrija a API, ou acrescente o status ao contrato"
+  },
+  "contract.no_url": {
+    "message": "`{name}` precisa do endereço da API",
+    "hint": "por exemplo: url: \"http://localhost:8080\"; o caminho vem do contrato"
+  },
+  "contract.no_path": {
+    "message": "`{name}` precisa de `{param}`, que faz parte de {path}",
+    "hint": "escreva: path: { {param}: 7 }"
+  },
+  "contract.empty_path": {
+    "message": "`{param}` está vazio, e {path} viraria outro endereço",
+    "hint": "veja de onde vem o valor"
+  },
+  "contract.unknown_param": {
+    "message": "`{name}` não tem `{param}` em `{in}`",
+    "hint": "ele tem: {params}; para mandar algo que o contrato não tem, use http"
+  },
+  "contract.no_params": {
+    "message": "`{name}` não tem nada em `{in}`, então `{param}` não existe",
+    "hint": "retire, ou use http para mandar algo que o contrato não tem"
+  },
+  "contract.no_operation": {
+    "message": "`{path}` não tem a operação `{name}`",
+    "hint": "ele tem: {names}"
+  },
+  "contract.no_names": {
+    "message": "nenhuma operação de `{path}` tem um operationId que sirva de nome aqui, então `{name}` não existe",
+    "hint": "dê a ela um operationId só com letras, números e _, como createOrder, ou use http"
+  },
+  "contract.schema_as_step": {
+    "message": "`{name}` é um esquema, e não uma operação",
+    "hint": "use como forma, como em: expect { body: {name} }"
+  },
+  "contract.op_as_value": {
+    "message": "`{name}` é uma operação, então precisa ser chamada como passo",
+    "hint": "escreva {name} { url: base }, ou let resultado = {name} { url: base }"
+  },
+  "contract.twice": {
+    "message": "o operationId `{name}` aparece duas vezes no contrato, e o primeiro está na linha {line}",
+    "hint": "dê outro nome a um deles"
+  },
+  "contract.swagger": {
+    "message": "chamar operações do Swagger 2.0, como `{name}`, ainda não é aceito",
+    "hint": "use http, com os esquemas do contrato em body e expect"
+  },
+  "contract.colon": {
+    "message": "`:{name}` em {path} não é um parâmetro no OpenAPI, então vai como está",
+    "hint": "escreva {{name}} no contrato"
+  },
+  "contract.undeclared": {
+    "message": "`{name}` está em {path}, mas não nos parâmetros da operação",
+    "hint": "funciona, mas o contrato está incompleto: declare com in: path"
+  },
+  "contract.no_body": {
+    "message": "o contrato não descreve o corpo de {status} em `{name}`, então ele não será conferido",
+    "hint": "descreva em content, ou diga o que importa no expect"
+  },
+  "contract.no_responses": {
+    "message": "o contrato não diz o que `{name}` responde, então nada será conferido",
+    "hint": "liste os códigos de status em responses, ou diga o que importa no expect"
+  },
   "schema.typo": {
     "message": "`{rule}` não é uma regra do JSON Schema, então não faz nada",
     "hint": "veja o nome da regra"
@@ -373,7 +437,7 @@
   },
   "schema.vague": {
     "message": "{count} usadas aqui não têm nenhum campo obrigatório, como `{name}`, então {} passa nelas",
-    "hint": "diga com required quais precisam existir, ou confira os que importam: {module}.{name} & { campo: string }"
+    "hint": "diga com required quais precisam existir, ou diga no teste os que importam, como em { campo: string }"
   },
   "schema.root_open": {
     "message": "`{name}` tem definições, mas nada sobre o dado inteiro, então aceita qualquer coisa",
@@ -1344,7 +1408,7 @@
     "hint": "só dá para trocar nomes escritos nos seus arquivos"
   },
   "rename.schema": {
-    "message": "`{name}` vem do esquema `{file}`",
+    "message": "`{name}` vem de `{file}`",
     "hint": "troque lá e nos testes que o usam"
   },
   "rename.outside": {

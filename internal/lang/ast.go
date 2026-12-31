@@ -187,6 +187,8 @@ type File struct {
 	Root     string
 	Members  []string
 	Warnings Diags
+	Ops      []*Operation // de um contrato: as que o teste chama
+	ops      []operation  // todas
 	doc      *schemaDoc
 	nodes    map[Pos]schemaField // o esquema de cada campo, para o editor
 }

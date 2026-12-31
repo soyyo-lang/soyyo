@@ -124,6 +124,17 @@ const apiYAML = `openapi: 3.0.3
 info:
   title: Shop
   description: The shop API
+paths:
+  /orders/{id}:
+    parameters: [{ name: id, in: path, required: true, description: Its number, schema: { type: integer } }]
+    put:
+      operationId: changeOrder
+      summary: Changes an order
+      parameters: [{ name: dry, in: query, schema: { type: boolean } }]
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+      responses:
+        200: { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        404: { description: no }
 components:
   schemas:
     Order:
@@ -158,20 +169,23 @@ const orderSchema = `{
 // O que vem do esquema não pode ser trocado só nos testes: eles passariam a conferir outro campo.
 func TestRenameSchema(t *testing.T) {
 	for src, want := range map[string]string{
-		"let o = fake(order, { i|d: 1 })\n":                      "`id` comes from the schema `order.json`",
-		"let o = fake(order)\nlet i = o.i|d\n":                   "`id` comes",
-		"let o = fake(order.It|em)\n":                            "`Item` comes",
-		"let o = fake(order, { paid|_at: \"x\" })\n":             "`paid_at` comes",
-		"let o = fake(order, { customer: { na|me: \"x\" } })\n":  "`name` comes",
-		"let o = fake(order.Pay, { pi|x: \"x\" })\n":             "`pix` comes",
-		"let o = fake(order).items\nlet s = o[0].sk|u\n":         "`sku` comes",
-		"let P = order & { i|d: >5 }\n":                          "`id` comes",
-		"let o = fake(ord|er)\n":                                 "",
-		"let o|o = fake(order)\n":                                "",
-		"let o = fake(order)\nlet n = { id: 1, ot|her: o.id }\n": "",
+		"let o = fake(order, { i|d: 1 })\n":                                    "`id` comes from `order.json`",
+		"let o = fake(order)\nlet i = o.i|d\n":                                 "`id` comes",
+		"let o = fake(order.It|em)\n":                                          "`Item` comes",
+		"let o = fake(order, { paid|_at: \"x\" })\n":                           "`paid_at` comes",
+		"let o = fake(order, { customer: { na|me: \"x\" } })\n":                "`name` comes",
+		"let o = fake(order.Pay, { pi|x: \"x\" })\n":                           "`pix` comes",
+		"let o = fake(order).items\nlet s = o[0].sk|u\n":                       "`sku` comes",
+		"scenario \"a\" { api.change|Order { url: \"\", path: { id: 1 } } }\n": "`changeOrder` comes from `api.yaml`",
+		"scenario \"a\" { api.changeOrder { url: \"\", path: { i|d: 1 } } }\n": "`id` comes from `api.yaml`",
+		"scenario \"a\" { api.changeOrder { url: \"\", path.i|d: 1 } }\n":      "`id` comes from `api.yaml`",
+		"let P = order & { i|d: >5 }\n":                                        "`id` comes",
+		"let o = fake(ord|er)\n":                                               "",
+		"let o|o = fake(order)\n":                                              "",
+		"let o = fake(order)\nlet n = { id: 1, ot|her: o.id }\n":               "",
 	} {
-		s, dir := project(t, map[string]string{"order.json": orderSchema})
-		src = "use \"order.json\" as order\n" + src
+		s, dir := project(t, map[string]string{"order.json": orderSchema, "api.yaml": apiYAML})
+		src = "use \"order.json\" as order\nuse \"api.yaml\" as api\n" + src
 		i := strings.Index(src, "|")
 		p := filepath.Join(dir, "t.soyyo")
 		d := &doc{uri: toURI(p), path: p, text: src[:i] + src[i+1:]}
@@ -315,6 +329,19 @@ func TestSchemaInEditor(t *testing.T) {
 		{"scenario \"a\" {\n  let l = { x: fake(order) }\n  log l[\"x\"].|\n}\n", "status", "", "", ""},
 		{"scenario \"a\" {\n  check fake(order) |\n}\n", "is", "order", "", ""},
 		{"scenario \"a\" {\n  http { get: \"/\" } |\n}\n", "", "is for order", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.|\n}\n", "changeOrder", "Order", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.|\n}\n", "changeOrder Order", "", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  |\n}\n", "api http", "order", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.change|Order { }\n}\n", "changeOrder", "", "**PUT /orders/{id}**", "api.yaml:9:20"},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.changeOrder { | }\n}\n", "url path query body auth expect eventually", "get put insecure2", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.changeOrder { path: { | } }\n}\n", "id", "dry", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.changeOrder { path: { i|d: 1 } }\n}\n", "id", "", "Its number", "api.yaml:7:18"},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.changeOrder { query: { | } }\n}\n", "dry", "id", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.changeOrder { auth: { | } }\n}\n", "bearer", "", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  api.changeOrder { url: \"x\", expect { | } }\n}\n", "status body", "", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.changeOrder { url: \"x\", path: { id: 1 } }\n  log r.|\n}\n", "status body headers", "id", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.changeOrder { url: \"x\", path: { id: 1 } }\n  log r.body.|\n}\n", "id note", "status", "", ""},
+		{"use \"schemas/api.yaml\" as api\nscenario \"a\" {\n  let r = api.changeOrder { url: \"x\", path: { id: 1 } }\n  log r.body.i|d\n}\n", "id", "", "The number", "api.yaml:23:9"},
 		{"let C = check_digits(string, { | })\n", "mod weights", "", "", ""},
 		{"let C = check_digits(string, { we|ights: [1] })\n", "weights", "", "check_digits", ""},
 		{"component c() {\n  do|c: \"x\"\n  return 1\n}\n", "doc", "", "doc", ""},
@@ -333,10 +360,10 @@ func TestSchemaInEditor(t *testing.T) {
 		{"use \"schemas/|", "api.yaml order.json", "", "", ""},
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.|)\n", "Order \"Order-Item\"", "id", "", ""},
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(a|pi.Order)\n", "", "", "OpenAPI `schemas/api.yaml`", "api.yaml:1:1"},
-		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Or|der)\n", "Order", "", "An order", "api.yaml:7:5"},
-		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order)\nlet i = o.i|d\n", "id", "", "The number", "api.yaml:12:9"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Or|der)\n", "Order", "", "An order", "api.yaml:18:5"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order)\nlet i = o.i|d\n", "id", "", "The number", "api.yaml:23:9"},
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { | })\n", "id note", "", "", ""},
-		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { no|te: 1 })\n", "note", "", "note?: string | null", "api.yaml:13:9"},
+		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.Order, { no|te: 1 })\n", "note", "", "note?: string | null", "api.yaml:24:9"},
 		{"use \"schemas/api.yaml\" as api\nlet o = fake(api.\"Order-Item\", { | })\n", "sku", "", "", ""},
 		{"scenario \"a\" {\n  |\n}\n", "http", "order", "", ""},
 		{"scenario \"a\" {\n  check 1 is |\n}\n", "order int", "", "", ""},

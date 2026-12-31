@@ -1028,7 +1028,13 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 	env = env.with(env.dice.fork()) // o número de tentativas não muda o que vem depois
 	act := strings.Join(st.Action, ".")
 	s := &Step{Action: act, Phase: x.phase, File: st.File, Line: st.Line, Start: time.Now(), SpanID: hexID(8), Status: Passed}
+	op := operationOf(env.mod, st.Action)
 	s.Name, s.Key = stepLabel(st, nil)
+	if op != nil {
+		if s.Name = op.Method + " " + op.Path; st.Desc == nil {
+			s.Key = s.Name
+		}
+	}
 	s.Key = x.trail + " › " + s.Key
 	n.add(s)
 	t0 := time.Now()
@@ -1084,8 +1090,12 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 	if err != nil {
 		return end(toFailure(st.Pos, err))
 	}
-	if st.Desc == nil {
+	if st.Desc == nil && op == nil {
 		s.Name, _ = stepLabel(st, fields)
+	} else if st.Desc == nil {
+		if _, where, err := op.request(fields); err == nil {
+			s.Name = op.Method + " " + where
+		}
 	}
 	dur := func(k string, def time.Duration) (time.Duration, error) {
 		v, ok := m.M[k]
@@ -1107,7 +1117,10 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 
 	comp, cmod := resolve(env.mod, st.Action)
 	var a *action
-	if comp == nil {
+	if op != nil {
+		h := actions["http"]
+		a = &action{run: op.run, implicitField: h.implicitField, implicit: h.implicit}
+	} else if comp == nil {
 		for _, p := range env.mod.File.Plugins {
 			if p.Name == act {
 				v, err := (&Env{vars: map[string]any{}, mod: env.mod, eng: x.eng, dice: env.dice}).eval(p.Val)
@@ -1191,9 +1204,14 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		if limited {
 			reveal(again, out)
 		}
+		if op != nil {
+			if shape, ok := op.shapeFor(out.(*Object)); ok && reveal(shape, out.(*Object).M["body"]) {
+				lost = true
+			}
+		}
 		if o, ok := out.(*Object); ok && comp == nil {
 			// Uma resposta de erro não traz o segredo, e diz o que houve: { "error": "wrong password" }.
-			if (act == "http" || act == "grpc") && !accepts(a.implicit, o.M[a.implicitField]) {
+			if (act == "http" || act == "grpc" || op != nil) && !accepts(a.implicit, o.M[a.implicitField]) {
 				lost = false
 			}
 			if lost {
@@ -1213,18 +1231,26 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 				}
 			}
 		}
-		if expect == nil {
-			return out, nil
-		}
 		if wantErr != nil {
 			return nil, []Failure{toFailure(expect.Pos, wantErr)}
 		}
-		mm, c := Match(want, out, "", expect.Pos)
-		if lost {
-			mm = hideValues(mm)
+		var mm []Mismatch
+		if expect != nil {
+			var c int
+			mm, c = Match(want, out, "", expect.Pos)
+			if lost {
+				mm = hideValues(mm)
+			}
+			s.Checks += c
 		}
-		s.Checks += c
-		l := mismatches(mm)
+		var promise []Failure
+		// Com outro status, o corpo é outro: o que o contrato diz dele não ajudaria.
+		if op != nil && !slices.ContainsFunc(mm, func(m Mismatch) bool { return m.Path == "status" }) {
+			var c int
+			promise, c = op.check(out.(*Object), lost)
+			s.Checks += c
+		}
+		l := append(promise, mismatches(mm)...)
 		if len(l) > 0 && hint != "" {
 			l[len(l)-1].Hint = hint // conhece a causa melhor que a dica genérica da comparação
 		}

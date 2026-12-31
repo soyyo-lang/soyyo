@@ -217,7 +217,44 @@ scenario "the stock follows the schema" {
 }
 ```
 
-The same schema creates data with `fake(stock)`. An OpenAPI contract works too, in YAML or JSON. More in [JSON Schema and OpenAPI](/guide/schemas).
+The same schema creates data with `fake(stock)`. More in [JSON Schema and OpenAPI](/guide/schemas).
+
+### Call the API by its OpenAPI contract
+
+The method and the path come from the contract, and a status, a `content-type` or a body that is not in it is a failure.
+
+```json [shop.json]
+{
+  "openapi": "3.0.3",
+  "paths": {
+    "/stock": {
+      "get": {
+        "operationId": "getStock",
+        "responses": {
+          "200": {
+            "description": "The stock",
+            "content": { "application/json": { "schema": {
+              "type": "object",
+              "required": ["units"],
+              "properties": { "units": { "type": "integer", "minimum": 0 } }
+            } } }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+```soyyo
+use "shop.json" as shop
+
+scenario "the stock follows the contract" {
+  shop.getStock { url: "http://127.0.0.1:8099" }
+}
+```
+
+The contract can be the YAML file that the team already has. `path`, `query` and the other fields are in [JSON Schema and OpenAPI](/guide/schemas).
 
 ### Data that never collides
 

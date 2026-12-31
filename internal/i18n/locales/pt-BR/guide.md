@@ -439,8 +439,36 @@ scenario "paga um pedido" {
 - O contrato não é uma forma: diga sempre qual esquema, como em `api.Order`. Um nome com hífen vai entre aspas: `api."order-item"`.
 - `nullable` aceita `null`, `format: int32` confere a faixa e, com um `discriminator`, a falha fala só da alternativa que o campo escolhe.
 - Um campo com `format: password` é um `secret`: o valor não aparece na saída nem nos relatórios.
-- `readOnly` e `writeOnly` não mudam nada: a forma tem todos os campos.
-- Caminhos, parâmetros e códigos de status não são conferidos: diga no `http`, como sempre.
+- `readOnly` e `writeOnly` não mudam nada em `api.Order`: a forma tem todos os campos.
+
+No OpenAPI 3, também dá para chamar cada operação pelo `operationId`. O método e o caminho vêm do contrato, e a resposta é sempre conferida com ele:
+
+```soyyo
+use "api/openapi.yaml" as api
+
+let base = "http://localhost:8080"
+
+scenario "cria e lê um pedido" {
+  let criado = api.createOrder {
+    url: base
+    body: fake(api.NewOrder, { quantity: 2 })
+    expect { status: 201, body.status: "new" }
+  }
+
+  api.getOrder {
+    url: base
+    path: { id: criado.body.id }
+    query: { details: true }
+  }
+}
+```
+
+- `url` é o endereço da API, sem o caminho. Se o contrato tem um prefixo em `servers`, como `/v1`, inclua: `url: "${base}/v1"`.
+- `path` tem os valores que ficam entre chaves no caminho, e `query` só aceita o que o contrato declara. `soyyo check` aponta um nome errado, ou um valor que falta em `path`, sem chamar a API.
+- Os outros campos são os de `http`: `body`, `headers`, `auth`, `expect`, `eventually` e assim por diante. O resultado também é igual: `criado.body.id`, `criado.status`.
+- Um status que o contrato não prevê, outro `content-type` ou um corpo que não se encaixa é uma falha, mesmo sem `expect`. Um campo `writeOnly` na resposta também.
+- Um status de 400 para cima ainda precisa ser esperado, como em `http`: `expect { status: 404 }`. O corpo é então conferido com o que o contrato diz sobre o 404.
+- O pedido não é conferido, para você poder mandar um corpo errado de propósito. Para chamar algo que o contrato não tem, use `http`.
 
 ## Reuso
 

@@ -1,0 +1,66 @@
+testdata/_messages/operations.soyyo:6:8: error: `schemas/shop.yaml` has no operation `creatOrder`  [contract.no_operation]
+     6 |   shop.creatOrder { url: base }
+       |        ^^^^^^^^^^
+  hint: did you mean `createOrder`?
+
+testdata/_messages/operations.soyyo:7:38: error: `shop.getOrder` has no `ide` in `path`  [contract.unknown_param]
+     7 |   shop.getOrder { url: base, path: { ide: 7 } }
+       |                                      ^^^
+  hint: did you mean `id`?
+
+testdata/_messages/operations.soyyo:8:41: error: `shop.listOrders` has no `itm` in `query`  [contract.unknown_param]
+     8 |   shop.listOrders { url: base, query: { itm: "book" } }
+       |                                         ^^^
+  hint: did you mean `item`?
+
+testdata/_messages/operations.soyyo:9:41: error: `shop.createOrder` has nothing in `path`, so `id` does not exist  [contract.no_params]
+     9 |   shop.createOrder { url: base, path: { id: 7 } }
+       |                                         ^^
+  hint: remove it, or use http to send something that the contract does not have
+
+testdata/_messages/operations.soyyo:10:33: error: `bdy` does not exist in shop.createOrder  [field.unknown]
+    10 |   shop.createOrder { url: base, bdy: {} }
+       |                                 ^^^
+  hint: did you mean `body`?
+
+testdata/_messages/operations.soyyo:14:3: error: `shop.getOrder` needs the address of the API  [contract.no_url]
+    14 |   shop.getOrder { path: { id: 7 } }
+       |   ^^^^
+  hint: for example: url: "http://localhost:8080"; the path comes from the contract
+
+testdata/_messages/operations.soyyo:15:3: error: `shop.getOrder` needs `id`, which is part of /orders/{id}  [contract.no_path]
+    15 |   shop.getOrder { url: base }
+       |   ^^^^
+  hint: write: path: { id: 7 }
+
+testdata/_messages/operations.soyyo:19:8: error: `shop.Order` is a schema, not an operation  [contract.schema_as_step]
+    19 |   shop.Order { url: base }
+       |        ^^^^^
+  hint: use it as a shape, as in: expect { body: shop.Order }
+
+testdata/_messages/operations.soyyo:20:12: error: `shop.createOrder` is an operation, so it has to be called as a step  [contract.op_as_value]
+    20 |   log shop.createOrder
+       |            ^^^^^^^^^^^
+  hint: write shop.createOrder { url: base }, or let result = shop.createOrder { url: base }
+
+testdata/_messages/schemas/shop.yaml:9:9: warning: the contract does not describe the body of 200 in `listOrders`, so it will not be checked  [contract.no_body]
+     9 |         "200": { description: every order }
+       |         ^
+  hint: describe it in content, or say what matters in expect
+
+testdata/_messages/schemas/shop.yaml:16:20: warning: `id` is in /orders/{id}, but not in the parameters of the operation  [contract.undeclared]
+    16 |       operationId: getOrder
+       |                    ^^^^^^^^
+  hint: it works, but the contract is incomplete: declare it with in: path
+
+testdata/_messages/schemas/shop.yaml:20:20: warning: the contract does not say what `deleteOrder` answers, so nothing will be checked  [contract.no_responses]
+    20 |       operationId: deleteOrder
+       |                    ^^^^^^^^^^^
+  hint: list the status codes in responses, or say what matters in expect
+
+testdata/_messages/schemas/shop.yaml:24:20: warning: `:id` in /orders/:id/pay is not a parameter in OpenAPI, so it goes as it is  [contract.colon]
+    24 |       operationId: payOrder
+       |                    ^^^^^^^^
+  hint: write {id} in the contract
+
+9 errors
