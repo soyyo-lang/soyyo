@@ -118,7 +118,9 @@ Cuidados na conversão:
 
 **Segunda entrega:** nome entre aspas, `api."GET /orders/{id}"` e `api."repos/get"`: parser, tree-sitter, editor, guia e exemplo. O TextMate e o formatador já aceitavam. É o item 5.
 
-**Falta:** `.request` e `.response`, dicas sobre o pedido, o `servers` e a autenticação, Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false` e a lição no site.
+**Terceira entrega:** dicas sobre o pedido, o `servers` e a autenticação, em `internal/lang/request.go`. É o item 6. `oneOf` e `anyOf` ficam de fora: qual alternativa a pessoa queria seria um palpite. Um 404 igual ao que o contrato descreve não ganha a dica do prefixo, porque veio da própria API.
+
+**Falta:** `.request` e `.response`, Swagger 2.0, `soyyo list`, erro para listas e objetos em outros estilos de `query`, a dica de `follow: false` e a lição no site.
 
 ## O que é um passo de operação
 

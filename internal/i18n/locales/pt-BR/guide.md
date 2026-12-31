@@ -470,6 +470,7 @@ scenario "cria e lê um pedido" {
 - Um status que o contrato não prevê, outro `content-type` ou um corpo que não se encaixa é uma falha, mesmo sem `expect`. Um campo `writeOnly` na resposta também.
 - Um status de 400 para cima ainda precisa ser esperado, como em `http`: `expect { status: 404 }`. O corpo é então conferido com o que o contrato diz sobre o 404.
 - O pedido não é conferido, para você poder mandar um corpo errado de propósito. Para chamar algo que o contrato não tem, use `http`.
+- Se a API recusar um pedido que o teste esperava dar certo, a dica diz o que o contrato sabe: um campo obrigatório que não foi enviado, um tipo errado, a autenticação que falta em um 401 ou o prefixo de `servers` que o `url` não tem em um 404.
 
 ## Reuso
 

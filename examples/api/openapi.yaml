@@ -3,10 +3,13 @@ info:
   title: Shop
   version: "1.0"
   description: The demo API of the examples
+security:
+  - session: []
 paths:
   /login:
     post:
       operationId: login
+      security: []
       requestBody:
         content: { application/json: { schema: { $ref: "#/components/schemas/Login" } } }
       responses:
@@ -53,6 +56,8 @@ paths:
       responses:
         "204": { description: Gone, with or without the order }
 components:
+  securitySchemes:
+    session: { type: http, scheme: bearer }
   schemas:
     Login:
       type: object

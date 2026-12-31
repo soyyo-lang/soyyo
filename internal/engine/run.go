@@ -1227,6 +1227,11 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 				if len(mm) > 0 {
 					mm[0].Want = i18n.T("want.default", "want", mm[0].Want)
 					l := mismatches(mm)
+					if op != nil {
+						if h := op.explain(fields, o); h != "" {
+							hint = h
+						}
+					}
 					if hint != "" {
 						l[0].Hint = hint
 					}
@@ -1256,6 +1261,11 @@ func (x *run) once(st *lang.Step, env *Env, n *node) (any, error) {
 		l := append(promise, mismatches(mm)...)
 		if len(l) > 0 && hint != "" {
 			l[len(l)-1].Hint = hint // conhece a causa melhor que a dica genérica da comparação
+		}
+		if i := slices.IndexFunc(l, func(f Failure) bool { return f.Path == "status" }); op != nil && i >= 0 {
+			if h := op.explain(fields, out.(*Object)); h != "" {
+				l[i].Hint = h
+			}
 		}
 		return out, l
 	}

@@ -470,6 +470,7 @@ scenario "creates and reads an order" {
 - A status that the contract does not have, another `content-type` or a body that does not fit is a failure, even with no `expect`. A `writeOnly` field in the answer is one too.
 - A status of 400 or more still has to be expected, as in `http`: `expect { status: 404 }`. The body is then checked against what the contract says about 404.
 - The request is not checked, so you can send a wrong body on purpose. To call something that the contract does not have, use `http`.
+- If the API refuses a request that the test expected to work, the hint says what the contract knows: a required field that was not sent, a wrong type, authentication that is missing in a 401, or the prefix of `servers` that `url` does not have in a 404.
 
 ## Reuse
 

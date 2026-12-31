@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"math"
 	"net/url"
 	"path/filepath"
 	"slices"
@@ -205,6 +206,103 @@ func (o *operation) check(out *Object, hidden bool) (fs []Failure, checks int) {
 		mm = hideValues(mm)
 	}
 	return mismatches(mm), n + 2
+}
+
+// explain procura no contrato por que a API recusou um pedido que devia dar certo.
+func (o *operation) explain(f, out *Object) string {
+	status, _ := out.M["status"].(int64)
+	if status == 404 { // um 404 como o contrato descreve veio da própria API: o recurso é que não existe
+		if fs, _ := o.check(out, true); len(fs) == 0 && o.promised(status) != nil {
+			return ""
+		}
+	}
+	has := func(field string, same func(a, b string) bool) func(string) bool {
+		return func(name string) bool {
+			l, _ := f.M[field].(*Object)
+			return l != nil && slices.ContainsFunc(l.Keys, func(k string) bool {
+				_, gone := l.M[k].(missing)
+				return !gone && same(k, name)
+			})
+		}
+	}
+	r := lang.Request{Query: has("query", func(a, b string) bool { return a == b }), Headers: has("headers", strings.EqualFold)}
+	r.URL, _ = f.M["url"].(string)
+	auth, _ := f.M["auth"].(*Object)
+	r.Auth = auth != nil && len(auth.Keys) > 0 || r.Headers("authorization")
+	for _, k := range []string{"body", "form", "multipart"} {
+		v, ok := f.M[k]
+		if _, gone := v.(missing); !ok || gone {
+			continue
+		}
+		r.Kind = k
+		if s, text := v.(string); text { // um JSON já escrito
+			if v, ok = parsedBody(s); !ok {
+				break
+			}
+		}
+		r.Body = sent{v}
+	}
+	return o.Explain(status, r)
+}
+
+func parsedBody(s string) (any, bool) {
+	v, err := parseJSON([]byte(s))
+	return v, err == nil
+}
+
+// sent mostra um valor a quem lê o contrato.
+type sent struct{ v any }
+
+func (s sent) Type() string {
+	switch v := s.v.(type) {
+	case nil:
+		return "null"
+	case string:
+		return "string"
+	case int64:
+		return "integer"
+	case float64:
+		if v == math.Trunc(v) { // 2.0 é um inteiro no JSON Schema
+			return "integer"
+		}
+		return "number"
+	case bool:
+		return "boolean"
+	case []any:
+		return "array"
+	case *Object:
+		return "object"
+	}
+	return ""
+}
+
+func (s sent) Text() string { t, _ := s.v.(string); return t }
+
+func (s sent) Names() []string {
+	if o, ok := s.v.(*Object); ok {
+		return o.Keys
+	}
+	return nil
+}
+
+func (s sent) Field(name string) (lang.Sent, bool) {
+	o, ok := s.v.(*Object)
+	if !ok {
+		return nil, false
+	}
+	v, ok := o.M[name]
+	if _, gone := v.(missing); !ok || gone {
+		return nil, false
+	}
+	return sent{v}, true
+}
+
+func (s sent) Items() (out []lang.Sent) {
+	l, _ := s.v.([]any)
+	for _, v := range l {
+		out = append(out, sent{v})
+	}
+	return
 }
 
 func orNone(s string) string {

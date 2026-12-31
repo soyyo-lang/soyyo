@@ -513,6 +513,7 @@ func FuzzContract(f *testing.F) {
 	b, _ := os.ReadFile("../../examples/api/openapi.yaml")
 	f.Add(string(b), int64(200), "application/json", "7")
 	f.Add("openapi: 3.1.0\npaths: { '/a/{id}/:x': { $ref: '#/paths/~1b' }, /b: { get: { operationId: getOrder, parameters: [{ $ref: '#/x' }, 1], responses: { 2XX: { content: { '*/*': { schema: { writeOnly: true } } } }, default: { $ref: '#/paths' } } } } }", int64(404), "text/plain", "")
+	f.Add("openapi: 3.1.0\nservers: [{ url: '{x}/v1', variables: { x: 1 } }]\nsecurity: [{ k: [] }]\npaths: { /a: { get: { operationId: getOrder, requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/A' } } } } } } }\ncomponents: { securitySchemes: { k: { type: apiKey, in: query, name: q } }, schemas: { A: { allOf: [{ $ref: '#/components/schemas/A' }], type: [object, 1], required: [b, 2], items: { $ref: '#/components/schemas/A' }, enum: [1, x], additionalProperties: false } } }", int64(422), "a", "b")
 	f.Fuzz(func(t *testing.T, src string, status int64, ct, id string) {
 		defer time.AfterFunc(5*time.Second, func() { panic("travou: " + strconv.Quote(src)) }).Stop()
 		test := "use \"s.yaml\" as s\nscenario \"x\" { s.getOrder { url: \"http://a\", path: { id: 1 }, query: { item: 1 }, expect { status: 200 } }\n s.\"GET /orders/{id}\" { url: \"http://a\", path.id: 1 } }"
@@ -538,6 +539,11 @@ func FuzzContract(f *testing.F) {
 			return
 		}
 		o.request(NewObj("url", "http://a", "path", NewObj("id", id)))
+		for _, code := range []int64{400, 401, 404, status} {
+			for _, body := range []any{nil, id, `{"item":1}`, NewObj("item", id, "quantity", 1.5), []any{int64(1), NewObj()}} {
+				o.explain(NewObj("url", "http://a/"+id, "body", body), NewObj("status", code, "headers", NewObj(), "body", nil, "size", int64(0)))
+			}
+		}
 		for _, body := range []any{nil, "x", NewObj("id", id), []any{int64(1)}} {
 			o.check(NewObj("status", status, "headers", NewObj("content-type", ct), "body", body, "size", int64(3)), status%2 == 0)
 		}

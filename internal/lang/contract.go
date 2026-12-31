@@ -21,6 +21,7 @@ type Operation struct {
 	Params    []Parameter
 	BodyType  string // o tipo do corpo, quando ele só aceita um tipo de JSON
 	Responses []Response
+	from      *source
 }
 
 // Parameter é um parâmetro do caminho, da query ou de um cabeçalho.
@@ -192,6 +193,14 @@ func (t *translator) params(o operation) (out []Parameter) {
 			}
 		}
 	}
+	ways, at := t.security(o) // uma chave na query não costuma estar em parameters
+	for _, all := range ways {
+		for _, s := range all {
+			if s.kind == "query" && !slices.ContainsFunc(out, func(y Parameter) bool { return y.In == "query" && y.Name == s.name }) {
+				out = append(out, Parameter{In: "query", About: About{Name: s.name, Pos: at, Shape: "string", Optional: true}})
+			}
+		}
+	}
 	return out
 }
 
@@ -227,7 +236,7 @@ func isJSON(media string) bool {
 // call traduz uma operação que o teste chama.
 func (t *translator) call(o operation, name string) *Operation {
 	at, _ := o.called(name)
-	out := &Operation{ID: name, Method: o.method, Path: o.path, Pos: at, Doc: o.doc(), Params: t.params(o)}
+	out := &Operation{ID: name, Method: o.method, Path: o.path, Pos: at, Doc: o.doc(), Params: t.params(o), from: &source{o, t.read}}
 	declared := out.InPath()
 	for _, p := range out.Params {
 		if p.In == "path" {
@@ -314,9 +323,11 @@ func (t *translator) hides(doc *schemaDoc) bool {
 var writeOnlyRE = regexp.MustCompile(`"writeOnly"\s*:\s*true`)
 
 // writeOnly diz se um campo só vai no pedido, como uma senha.
-func (t *translator) writeOnly(n node) bool {
+func (t *translator) writeOnly(n node) bool { return t.flag(n, "writeOnly") }
+
+func (t *translator) flag(n node, name string) bool {
 	for range 10 {
-		if m, ok := n.get("writeOnly"); ok {
+		if m, ok := n.get(name); ok {
 			return m.val.kind() == 't'
 		}
 		r, ok := n.get("$ref")

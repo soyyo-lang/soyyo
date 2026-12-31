@@ -61,10 +61,15 @@ components:
 // contractRun executa o corpo de um cenário contra um servidor que responde o que o teste mandar em /things.
 func contractRun(t *testing.T, step string, answer func(w http.ResponseWriter, r *http.Request)) (*engine.Result, string) {
 	t.Helper()
+	return contractRunWith(t, shopContract, step, answer)
+}
+
+func contractRunWith(t *testing.T, contract, step string, answer func(w http.ResponseWriter, r *http.Request)) (*engine.Result, string) {
+	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(answer))
 	defer srv.Close()
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "api.yaml"), []byte(shopContract), 0o644)
+	os.WriteFile(filepath.Join(dir, "api.yaml"), []byte(contract), 0o644)
 	p := filepath.Join(dir, "t.soyyo")
 	os.WriteFile(p, []byte("use \"api.yaml\" as api\nlet base = \""+srv.URL+"\"\nscenario \"x\" {\n"+step+"\n}\n"), 0o644)
 	f, err := lang.Load(p)
@@ -188,5 +193,111 @@ func TestContractInReports(t *testing.T) {
 	s := r.Suites[0].Scenarios[0].Steps
 	if len(r.StepStats) != 1 || r.StepStats[0].Key != "x › GET /things/{id}/{account-id}" || len(s) != 2 || s[1].Name != "GET /things/2/2" || s[0].Attrs["http.route"] != "/things/{id}/{account-id}" {
 		t.Errorf("%+v %+v", r.StepStats, s)
+	}
+}
+
+const hintContract = `openapi: 3.1.0
+servers: [{ url: "https://{env}.shop.test/api/{v}", variables: { v: { default: v1 } } }]
+security: [{ token: [] }]
+paths:
+  /orders:
+    post:
+      operationId: addOrder
+      parameters:
+        - { name: tenant, in: query, required: true, schema: { type: string } }
+        - { name: X-Trace, in: header, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf: [{ $ref: '#/components/schemas/Order' }]
+      responses: { 201: { description: ok } }
+  /form:
+    post:
+      operationId: sendForm
+      security: [{ key: [] }, { user: [] }]
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema: { type: object, required: [a, b], properties: { a: { type: integer } } }
+      responses: { 201: { description: ok } }
+  /open: { get: { operationId: open, security: [{}, { token: [] }], responses: { 200: { description: ok } } } }
+  /key: { get: { operationId: byKey, security: [{ inQuery: [] }], responses: { 200: { description: ok } } } }
+  /found: { get: { operationId: find, responses: { 200: { description: ok }, 404: { description: no, content: { application/json: { schema: { type: object, required: [error] } } } } } } }
+components:
+  securitySchemes:
+    token: { type: http, scheme: bearer }
+    user: { type: http, scheme: basic }
+    key: { type: apiKey, in: header, name: X-Key }
+    inQuery: { type: apiKey, in: query, name: api_key }
+  schemas:
+    Order:
+      type: object
+      required: [id, item, quantity]
+      properties:
+        id: { type: integer, readOnly: true }
+        item: { type: string }
+        quantity: { type: [integer, "null"] }
+        size: { enum: [s, m] }
+        lines: { type: array, items: { type: object, additionalProperties: false, required: [sku], properties: { sku: { type: string }, next: { $ref: '#/components/schemas/Order' } } } }
+`
+
+// Quando a API recusa o que devia dar certo, a dica vem do contrato; nunca com os valores enviados.
+func TestContractExplainsRefusal(t *testing.T) {
+	const order = `api.addOrder { url: base, query: { tenant: "a" }, headers: { "x-trace": "1" }, body: `
+	for _, x := range []struct {
+		step   string
+		status int
+		want   []string // vazio: sem dica do contrato
+	}{
+		{order + `{ item: "a" } }`, 422, []string{"without `body.quantity`", "api.yaml:"}},
+		{order + `{} }`, 400, []string{"without `body.item`, `body.quantity`"}},
+		{order + `{ item: 7, quantity: null } }`, 400, []string{"`body.item` went as an integer, and the contract asks for `string`"}},
+		{order + `{ item: "a", quantity: 2.0 } }`, 400, nil},
+		{order + `{ item: "a", quantity: 2.5 } }`, 400, []string{"`body.quantity` went as a number", "`int` | `null`"}},
+		{order + `{ item: "a", quantity: 1, size: "hunter2" } }`, 400, []string{"`body.size` went with a value", `it accepts "s", "m"`}},
+		{order + `{ item: "a", quantity: 1, lines: [{ sku: "1" }, { skuu: "1" }] } }`, 422, []string{"without `body.lines[1].sku`", "does not have `body.lines[1].skuu`", "did you mean `sku`"}},
+		{order + `{ item: "a", quantity: 1, lines: [{ sku: "1", next: {} }] } }`, 422, []string{"`body.lines[0].next.item`"}},
+		{`api.sendForm { url: base, form: { a: "x", bb: 1 } }`, 422, []string{"without `form.b`", "does not have `form.bb`; did you mean `b`"}},
+		{order + `'{ "item": "a" }' } `, 422, []string{"without `body.quantity`"}},
+		{order + `"not json" }`, 422, nil},
+		{order + `{} , expect { status: 422 } }`, 422, nil},
+		{order + `{}, expect { status: 201 } }`, 422, []string{"without `body.item`"}},
+		{order + `{} }`, 409, nil},
+		{order + `{} }`, 500, nil},
+		{`api.addOrder { url: base }`, 400, []string{"without `query.tenant`, `headers.\"X-Trace\"`", "without a body"}},
+		{`api.sendForm { url: base, form: { a: "1" } }`, 400, []string{"without `form.b`"}},
+		{`api.addOrder { url: base, body: {} }`, 401, []string{"asks for authentication", "auth: { bearer: token }"}},
+		{`api.addOrder { url: base, body: {}, auth: { bearer: "x" } }`, 401, nil},
+		{`api.addOrder { url: base, body: {}, headers: { Authorization: "x" } }`, 403, nil},
+		{`api.sendForm { url: base }`, 401, []string{`headers: { "X-Key": key }`}},
+		{`api.sendForm { url: base, auth: { basic: ["a", "b"] } }`, 401, nil},
+		{`api.byKey { url: base }`, 401, []string{`query: { api_key: key }`}},
+		{`api.byKey { url: base, query: { api_key: "k" } }`, 401, nil},
+		{`api.open { url: base }`, 401, nil},
+		{`api.open { url: base }`, 404, []string{"ends in /api/v1", "api.yaml:2"}},
+		{`api.open { url: "${base}/api/v1/" }`, 404, nil},
+		{`api.find { url: base }`, 404, nil},
+	} {
+		r, all := contractRunWith(t, hintContract, x.step, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("content-type", "application/json")
+			w.WriteHeader(x.status)
+			io.WriteString(w, `{"error":"no"}`)
+		})
+		hint := ""
+		for _, f := range r.Suites[0].Scenarios[0].Steps[0].Failures {
+			hint += f.Hint
+		}
+		for _, w := range x.want {
+			if !strings.Contains(hint, w) {
+				t.Errorf("%s -> %d\n dica %s\n faltou %s", x.step, x.status, hint, w)
+			}
+		}
+		if len(x.want) == 0 && strings.Contains(hint, "contract") && !strings.Contains(hint, "add the status") {
+			t.Errorf("%s -> %d: dica sobrando: %s", x.step, x.status, hint)
+		}
+		if strings.Contains(hint, "hunter2") {
+			t.Errorf("a dica mostra o valor: %s\n%s", hint, all)
+		}
 	}
 }
